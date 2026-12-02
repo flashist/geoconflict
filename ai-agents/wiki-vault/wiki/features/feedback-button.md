@@ -77,6 +77,7 @@ Submissions land in a simple list view: category, free text, attached context, t
 
 ## Related
 
+- [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: the owner confirmed in-game feedback arrived in the intended topic; `0518` still needs to check the `Player:` lines.
 - [[systems/analytics]] — analytics events from this feature
 - [[decisions/sprint-1]] — sprint where feedback button was built
 - [[decisions/hotfix-post-sprint2]] — HF-3 added `UI:Tap:*` events for tutorial skip buttons (same `UI:Tap` convention)

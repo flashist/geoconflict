@@ -57,3 +57,11 @@ Decision recorded: 2026-11-07 09:40:40 UTC.
 Deployment gate — owner-reported evidence, 2026-11-07, same live channel:
 "Confirmed from first-hand deployment knowledge — current live production includes the complete 0509 game-client and feedback-server change."
 Owner first-hand attestation; not independently established by local release records. The draft and returned review record preserve their earlier pending-gate statements; this subsequent owner attestation resolves that gate without rewriting the reviewed plan. Historical production-version context is retained. No deployment or agent message transmission is authorized.
+
+## Attempt 2 — 2026-11-24 (unchanged plan re-presented)
+
+Sprint 9 run started 13:09:26 UTC. The lead re-presented the unchanged plan and Attempt 1 review record in interactive chat. No new planning or review round. Approved plan blob: `f9d149697f0114d7fe18184b91ac70e3e56b7786`.
+
+Owner decision, typed in the live lead chat after the unanswered dialog: “Approve the unchanged 0518 plan for this run”. Recorded 13:17:20 UTC. This approves the walkthrough, not a feedback submission or a verification result. Applicability of the November 7 deployment attestation to the current release is a separate gate; neither live case has been reported for this run.
+
+Deployment gate for this run (2026-11-24, live lead chat): asked whether the November 7 confirmation still holds for both the 0509 game-client change and the Telegram formatter in the current live release, the owner replied “Both are still live.” Accepted as owner-reported deployment knowledge, not independent verification, authorization to send feedback, or a result for either live case.

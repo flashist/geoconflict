@@ -5159,3 +5159,6 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 - Skipped (already covered): `ai-agents/tasks/done/0513-verify-0507-live-the-one-player-message-popup-shows-for-the-flagged-name-and-switches-off-when-the-flag-is-cleared/brief.md` → already covered by [[wiki/tasks/one-player-message-popup-live-check]]; individual checks not run or unproven
 - Skipped (already covered): `ai-agents/tasks/done/0516-verify-the-2026-10-27-purchase-and-rewarded-ad-deploys-through-gameanalytics-metrics-read-on-or-after-2026-11-03/brief.md` → already covered by [[wiki/tasks/purchase-rewarded-metrics-2026-11]]; aggregate results only
 - Skipped (already covered): `ai-agents/tasks/done/0521-prove-ownership-and-design-receipt-assisted-identity-repointing/brief.md` → already covered by [[wiki/tasks/receipt-assisted-identity-recovery]]; no trusted ownership proof
+
+## 2026-12-02 — ingest
+- Ingested: `ai-agents/tasks/done/0524-restore-game-server-telegram-feedback-delivery/brief.md` → created [[wiki/tasks/restore-game-server-telegram-feedback-delivery]]; updated [[wiki/features/feedback-button]] with the receipt result from the owner handoff.

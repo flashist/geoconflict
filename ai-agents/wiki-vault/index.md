@@ -133,6 +133,8 @@
 - [[decisions/paid-items-purchase-rules]] — 🆕 **2026-10-24 (owner rulings in `0343`/`0477`).** Every purchase: anyone may buy; buying makes the buyer a full paid citizen; priced above paid citizenship (249 Yan); a guest logs in first and goes straight into the purchase "if possible". Per-item exceptions possible (badges: never sold); no new verification gate
 
 ## Tasks
+
+- [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: owner confirmed in-game feedback reached the intended Telegram topic; `0518` message contents remain unverified.
 - [[tasks/purchase-rewarded-metrics-2026-11]] — task 0516, done (agent-closed — not owner-verified): purchase/rewarded aggregate read; checks 1–5/8 FLAG / UNPROVEN, 6/7 aggregate PASS; nine scoped owner dispositions, evidence gaps retained.
 
 - [[tasks/profile-privacy-grant-telemetry]] — 0522 Sprint 9 in progress, plan only; proposed profile privacy and committed-grant server metrics.

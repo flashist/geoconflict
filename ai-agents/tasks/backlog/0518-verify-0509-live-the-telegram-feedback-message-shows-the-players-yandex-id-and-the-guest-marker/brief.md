@@ -27,7 +27,7 @@ Sprint 9
 > inserted (ADR-035); no row renumbered.
 
 ## Status
-🔲 Backlog
+🚧 Blocked — waiting on 0524: human-confirmed receipt through the game-server feedback path in the intended Telegram topic
 
 ## Owner
 fkit-producer
@@ -87,9 +87,9 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
    "the id matched one record", never the id itself.
 
 ## Notes
-
-- **Depends on:** 0509 — plus the game deploy that ships it (not a task)
+- **Depends on:** 0509, 0524
 - **Blocks:** nothing
+- **2026-11-24 owner ruling:** 0509 confirmed live; neither a submission nor receipt was reported. No resend. Keep 0518 blocked until human-confirmed receipt in the intended topic via the affected game-server path. That receipt does not verify either `Player:` case.
 - **Ships by:** nothing ships; it follows the game deploy that carries `0509`.
 - **Related:** `0519` (live check of `0515`, same deploy; the owner may batch the sessions), `0513` (same deploy),
   `0502` / `0507` (the incident this helps with next time), ADR-113 (the clarification note at `0509`'s close is
@@ -101,3 +101,4 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
   does not re-open it.
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.
 - **No secrets, no personal data** in this folder.
+
