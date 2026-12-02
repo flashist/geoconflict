@@ -27,7 +27,7 @@ Sprint 9
 > inserted (ADR-035); no row renumbered.
 
 ## Status
-🚧 Blocked — waiting on 0524: human-confirmed receipt through the game-server feedback path in the intended Telegram topic
+🚧 Blocked — Waiting for a game client/server release containing 0509. Current production tag 0.0.167 predates 0509; logged-in feedback arrived without Player:, guest not run.
 
 ## Owner
 fkit-producer
