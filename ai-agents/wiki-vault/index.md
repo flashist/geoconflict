@@ -137,7 +137,7 @@
 - [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: owner confirmed in-game feedback reached the intended Telegram topic; `0518` message contents remain unverified.
 - [[tasks/purchase-rewarded-metrics-2026-11]] — task 0516, done (agent-closed — not owner-verified): purchase/rewarded aggregate read; checks 1–5/8 FLAG / UNPROVEN, 6/7 aggregate PASS; nine scoped owner dispositions, evidence gaps retained.
 
-- [[tasks/profile-privacy-grant-telemetry]] — 0522 Sprint 9 in progress, plan only; proposed profile privacy and committed-grant server metrics.
+- [[tasks/profile-privacy-grant-telemetry]] — 0522 Sprint 9 done (agent-closed — not owner-verified): server metrics distinguish serialized profile privacy and fresh committed citizenship grants; live verification remains with 0523.
 - [[tasks/profile-privacy-grant-metrics-verification]] — 0523 Sprint 9 backlog; approved post-arrival monitoring criteria, not observed results.
 - [[tasks/entitlements-privacy-live-check]] — 0497 blocked on 0523; two owner-run PASS reports preserved, original manual privacy/purchase checks NOT RUN.
 - [[tasks/receipt-assisted-identity-recovery]] — 0521, done (agent-closed — not owner-verified): ownership proof unestablished, automatic linking NO-GO; conditional repoint-only design.

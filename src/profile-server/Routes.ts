@@ -9,6 +9,15 @@ import express, {
   type RequestHandler,
   type Response,
 } from "express";
+import {
+  arrayShape,
+  completeReason,
+  observeResponse,
+  profileContext,
+  profileVerification,
+  type Lookup,
+} from "./ProfileObservation";
+import { guardedMetrics } from "./Telemetry";
 import rateLimit from "express-rate-limit";
 import {
   CreditBatchRequestSchema,
@@ -187,7 +196,10 @@ export interface PaymentsRepo {
   getProcessedPurchase(
     purchaseToken: string,
   ): Promise<ProcessedPurchase | null>;
-  grantPaidPurchase(grant: PaidPurchaseGrant): Promise<GrantOutcome>;
+  grantPaidPurchase(
+    grant: PaidPurchaseGrant,
+    source?: PaymentsShadowRoute | "other",
+  ): Promise<GrantOutcome>;
   /** Owned durable product ids (task 0496). */
   listEntitlements(playerId: string): Promise<string[]>;
   /** Evidence for the manual merge (task 0506); the route treats it as best-effort. */
@@ -589,7 +601,7 @@ export function createApp(
   const sessionSecret = session?.secret ?? "";
   const sessionEnabled = isUsableSessionSecret(sessionSecret);
   // Task 0274 (S5). Both default to "as before": creation on, nothing recorded.
-  const metrics = options?.metrics ?? noopProfileMetrics;
+  const metrics = guardedMetrics(options?.metrics ?? noopProfileMetrics);
   const loginCreateEnabled = options?.loginCreateEnabled ?? true;
   // Task 0277. Undefined ⇒ no route, which is how every existing test and caller
   // keeps its behaviour unchanged without opting out of anything.
@@ -753,7 +765,22 @@ export function createApp(
     next();
   });
 
+  app.use((req, res, next) => {
+    observeResponse(req.method, req.path, res, metrics);
+    next();
+  });
   app.use(express.json());
+  app.use(
+    (
+      error: unknown,
+      _req: Request,
+      res: Response,
+      next: import("express").NextFunction,
+    ) => {
+      completeReason(res, "parser_rejected");
+      next(error);
+    },
+  );
 
   // Liveness — dependency-free, never rate-limited (probes hit it constantly). Task 0355:
   // it also says WHICH build is running. The compose healthcheck reads the status code only.
@@ -824,16 +851,17 @@ export function createApp(
    */
   const readEntitlements = async (
     playerId: string,
-  ): Promise<string[] | null> => {
+  ): Promise<{ value: string[] | null; lookup: Lookup }> => {
     const entitlementsRepo = payments?.paymentsRepo;
     if (entitlementsRepo === undefined) {
-      return null;
+      return { value: null, lookup: "unwired" };
     }
     try {
-      return await entitlementsRepo.listEntitlements(playerId);
+      const value = await entitlementsRepo.listEntitlements(playerId);
+      return { value, lookup: arrayShape(value) };
     } catch (error) {
       log.error(`entitlements lookup failed: ${formatError(error)}`);
-      return null;
+      return { value: null, lookup: "failed" };
     }
   };
   app.options("/v1/profile", profileCors);
@@ -845,6 +873,7 @@ export function createApp(
       }
       // A valid token whose player row is gone (a restore without rotating the
       // session key) is 404 — never a silently created profile.
+      profileVerification(res, caller.verified);
       const profile = await repo.getProfile(caller.playerId);
       if (!profile) {
         res.status(404).json({ error: "not_found" });
@@ -854,12 +883,16 @@ export function createApp(
       // true values and paid facts when verified, the equalized S1 view otherwise.
       // Entitlements are read for every caller so the query pattern says nothing
       // about the token; only the owner view uses them.
-      const body = profileForCaller(
-        profile,
-        await readNameChangeState(caller.playerId),
+      const name = await readNameChangeState(caller.playerId);
+      const ent = await readEntitlements(caller.playerId);
+      profileContext(
+        res,
         caller.verified,
-        await readEntitlements(caller.playerId),
+        profile,
+        ent.lookup,
+        ent.lookup === "unwired" ? "not_attempted" : "queried",
       );
+      const body = profileForCaller(profile, name, caller.verified, ent.value);
       // May carry purchase facts: no cache may keep it. Set for EVERY caller — it
       // depends only on the route, so it is no paid signal.
       res.set("Cache-Control", "no-store");
@@ -952,6 +985,7 @@ export function createApp(
     } catch {
       verificationOutcome = "bad_signature";
     }
+    profileVerification(res, verified);
     metrics.loginVerification(verificationOutcome);
     if (staleAgeBracket !== undefined) {
       try {
@@ -986,23 +1020,30 @@ export function createApp(
       const tenureDone =
         !resolved.created &&
         (await repo.hasXpGrant(resolved.playerId, "tenure"));
+      const name = resolved.created
+        ? undefined
+        : await readNameChangeState(resolved.playerId);
+      const ent = !resolved.created
+        ? await readEntitlements(resolved.playerId)
+        : payments?.paymentsRepo === undefined
+          ? { value: null, lookup: "unwired" as const }
+          : { value: [], lookup: "empty" as const };
+      profileContext(
+        res,
+        verified,
+        resolved.profile,
+        ent.lookup,
+        ent.lookup === "unwired"
+          ? "not_attempted"
+          : resolved.created
+            ? "created_empty"
+            : "queried",
+      );
       const body: LoginResponse = {
         created: resolved.created,
         // The SAME `verified` that is signed into the session below, so the
         // view and the token always agree (0250 S3b).
-        profile: profileForCaller(
-          resolved.profile,
-          resolved.created
-            ? undefined
-            : await readNameChangeState(resolved.playerId),
-          verified,
-          // A brand-new player owns nothing — no query, as for name change.
-          resolved.created
-            ? payments?.paymentsRepo === undefined
-              ? null
-              : []
-            : await readEntitlements(resolved.playerId),
-        ),
+        profile: profileForCaller(resolved.profile, name, verified, ent.value),
         grantChecks: { tenure: tenureDone ? "done" : "pending" },
         session: signSessionToken(sessionSecret, {
           playerId: resolved.playerId,
@@ -1184,6 +1225,7 @@ export function createApp(
   const paymentsRepo = payments?.paymentsRepo;
   const paymentsEnabled: RequestHandler = (_req, res, next) => {
     if (paymentsRepo === undefined || paymentsSecret.length === 0) {
+      completeReason(res, "unavailable");
       res.status(503).json({ error: "payments_unavailable" });
       return;
     }
@@ -1251,6 +1293,7 @@ export function createApp(
     app.post("/v1/payments/yandex/complete", async (req, res) => {
       const parsed = PurchaseCompleteRequestSchema.safeParse(req.body);
       if (!parsed.success) {
+        completeReason(res, "bad_request");
         res.status(400).json({ error: "bad_request" });
         return;
       }
@@ -1259,6 +1302,7 @@ export function createApp(
         paymentsSecret,
       );
       if (verified === null) {
+        completeReason(res, "invalid_signature");
         res.status(400).json({ error: "invalid_signature" });
         return;
       }
@@ -1274,6 +1318,7 @@ export function createApp(
         `yandex purchase payload shadow (complete): issued_at=${issuedAtBracket} statuses=${statusCounts(verified.purchases)}`,
       );
       if (verified.purchases.length !== 1) {
+        completeReason(res, "invalid_entry_count");
         res.status(400).json({ error: "invalid_signature" });
         return;
       }
@@ -1283,6 +1328,7 @@ export function createApp(
           purchase.purchaseToken,
         );
         if (processed !== null) {
+          completeReason(res, "replay");
           res.status(200).json({
             success: true,
             purchaseToken: purchase.purchaseToken,
@@ -1292,15 +1338,18 @@ export function createApp(
         }
         const intentId = purchase.developerPayload;
         if (intentId === null || !UUID_RE.test(intentId)) {
+          completeReason(res, "unmapped_payload");
           res.status(409).json({ error: "unknown_intent" });
           return;
         }
         const intent = await paymentsRepo.findIntent(intentId);
         if (intent === null) {
+          completeReason(res, "unknown_intent");
           res.status(409).json({ error: "unknown_intent" });
           return;
         }
         if (intent.productId !== purchase.productId) {
+          completeReason(res, "product_mismatch");
           res.status(409).json({ error: "product_mismatch" });
           return;
         }
@@ -1311,18 +1360,26 @@ export function createApp(
           // intents so interrupted purchases still land (accepted residual,
           // see the task's review.md). Each token is still a real paid
           // purchase and flags are idempotent, so no entitlement is gained.
+          completeReason(res, "intent_used");
           res.status(409).json({ error: "intent_used" });
           return;
         }
-        const outcome = await paymentsRepo.grantPaidPurchase({
-          purchaseToken: purchase.purchaseToken,
-          productId: purchase.productId,
-          playerId: intent.playerId,
-          intentId: intent.id,
-          rawPayload: verified.rawPayload,
-        });
+        const outcome = await paymentsRepo.grantPaidPurchase(
+          {
+            purchaseToken: purchase.purchaseToken,
+            productId: purchase.productId,
+            playerId: intent.playerId,
+            intentId: intent.id,
+            rawPayload: verified.rawPayload,
+          },
+          "complete",
+        );
         // already_processed here = a parallel /reconcile won the token race;
         // like the replay above, the field is left out rather than guessed.
+        completeReason(
+          res,
+          outcome.status === "granted" ? "granted" : "already_processed_race",
+        );
         res.status(200).json({
           success: true,
           purchaseToken: purchase.purchaseToken,
@@ -1335,6 +1392,7 @@ export function createApp(
         log.error(
           `POST /v1/payments/yandex/complete failed: ${formatError(error)}`,
         );
+        completeReason(res, "error");
         res.status(500).json({ error: "internal_error" });
       }
     });
@@ -1459,13 +1517,16 @@ export function createApp(
           }
           // Any intent state: reconcile exists precisely to land purchases whose
           // /complete never arrived — grantPaidPurchase is idempotent by token.
-          const outcome = await paymentsRepo.grantPaidPurchase({
-            purchaseToken: purchase.purchaseToken,
-            productId: purchase.productId,
-            playerId: intent.playerId,
-            intentId: intent.id,
-            rawPayload: verified.rawPayload,
-          });
+          const outcome = await paymentsRepo.grantPaidPurchase(
+            {
+              purchaseToken: purchase.purchaseToken,
+              productId: purchase.productId,
+              playerId: intent.playerId,
+              intentId: intent.id,
+              rawPayload: verified.rawPayload,
+            },
+            "reconcile",
+          );
           markProcessed(purchase.purchaseToken, purchase.productId);
           if (outcome.status !== "granted") {
             countOutcome("already_processed_race");

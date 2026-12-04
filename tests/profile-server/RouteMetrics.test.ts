@@ -29,6 +29,195 @@ const PLAYER_ID = "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e1f";
 const CANARY = "zz0274-canary-yandex-id";
 const BODY = { platform: "yandex_games", platformUserId: CANARY };
 
+test.each(["", "/", "?private=canary", "/?private=canary"])(
+  "targets the same fixed route with suffix %s",
+  async (suffix) => {
+    const metrics = recorder().metrics;
+    const profileResponse = jest.fn(),
+      profileProjection = jest.fn(),
+      completeRequest = jest.fn();
+    Object.assign(metrics, {
+      profileResponse,
+      profileProjection,
+      completeRequest,
+    });
+    const server = app(metrics);
+    await request(server)
+      .post("/v1/login" + suffix)
+      .send(BODY)
+      .expect(200);
+    await request(server)
+      .get("/v1/profile" + suffix)
+      .expect(401);
+    await request(server)
+      .post("/v1/payments/yandex/complete" + suffix)
+      .set("Content-Type", "application/json")
+      .send("{")
+      .expect(400);
+    expect(profileResponse.mock.calls.flat()).toEqual([
+      {
+        route: "login",
+        transport: "finish",
+        verification: "unverified",
+        outcome: "profile",
+      },
+      {
+        route: "get",
+        transport: "finish",
+        verification: "unknown",
+        outcome: "other",
+      },
+    ]);
+    expect(profileProjection.mock.calls).toEqual([
+      [expect.objectContaining({ lookup: "unwired", verdict: "unknown" })],
+    ]);
+    expect(completeRequest.mock.calls).toEqual([["finish", "parser_rejected"]]);
+  },
+);
+
+test("a frozen throwing recorder cannot change HTTP finish or hide later observers", async () => {
+  const httpRequest = jest.fn(() => {
+    throw new Error("recorder offline");
+  });
+  const profileResponse = jest.fn();
+  const metrics = Object.freeze({
+    ...recorder().metrics,
+    httpRequest,
+    profileResponse,
+  });
+  await request(app(metrics))
+    .get("/v1/profile")
+    .expect(401, { error: "session_invalid" });
+  expect(httpRequest).toHaveBeenCalledTimes(1);
+  expect(profileResponse).toHaveBeenCalledTimes(1);
+});
+
+test("known verification survives a missing GET profile and a paused login", async () => {
+  const profileResponse = jest.fn(),
+    profileProjection = jest.fn();
+  const server = app(
+    { ...recorder().metrics, profileResponse, profileProjection },
+    mockRepo({ getProfile: jest.fn().mockResolvedValue(null) }),
+    { loginCreateEnabled: false },
+  );
+  const token = signSessionToken(SECRET, {
+    playerId: PLAYER_ID,
+    platform: "yandex_games",
+    verified: true,
+  });
+  await request(server)
+    .get("/v1/profile")
+    .set("Authorization", `Bearer ${token.token}`)
+    .expect(404);
+  await request(server).post("/v1/login").send(BODY).expect(503);
+  expect(profileResponse.mock.calls.flat()).toEqual([
+    {
+      route: "get",
+      verification: "verified",
+      transport: "finish",
+      outcome: "other",
+    },
+    {
+      route: "login",
+      verification: "unverified",
+      transport: "finish",
+      outcome: "other",
+    },
+  ]);
+  expect(profileProjection).not.toHaveBeenCalled();
+});
+
+test.each(["", "/", "?private=canary", "/?private=canary"])(
+  "eligible projections reflect Express serialization (%s)",
+  async (suffix) => {
+    const profileProjection = jest.fn(),
+      profileResponse = jest.fn();
+    const profile = { ...fullProfile(), is_paid_citizen: true };
+    const resolved = { playerId: PLAYER_ID, profile, created: false };
+    const repo = mockRepo({
+      getProfile: jest.fn().mockResolvedValue(profile),
+      resolveOrCreatePlayer: jest
+        .fn()
+        .mockResolvedValueOnce(resolved)
+        .mockResolvedValueOnce({
+          ...resolved,
+          created: true,
+          profile: fullProfile(),
+        }),
+    });
+    const listEntitlements = jest.fn().mockResolvedValue(["private"]);
+    const paymentsRepo = {
+      listEntitlements,
+      createIntent: jest.fn(),
+      findIntent: jest.fn(),
+      getProcessedPurchase: jest.fn(),
+      grantPaidPurchase: jest.fn(),
+      recordHolderSighting: jest.fn(),
+    };
+    const server = createApp(
+      repo,
+      { paymentsRepo, yandexPaymentsSecret: "" },
+      undefined,
+      undefined,
+      { secret: SECRET },
+      {
+        metrics: { ...recorder().metrics, profileProjection, profileResponse },
+      },
+    );
+    const token = signSessionToken(SECRET, {
+      playerId: PLAYER_ID,
+      platform: "yandex_games",
+    });
+    const get = await request(server)
+      .get("/v1/profile" + suffix)
+      .set("Authorization", `Bearer ${token.token}`)
+      .expect(200);
+    expect(get.body).not.toHaveProperty("is_paid_citizen");
+    // Only the final JSON has this key: classifying the projection object would miss it.
+    const toJSON = jest.fn(() => false);
+    server.set("json replacer", (key: string, value: unknown) =>
+      key === "profile"
+        ? { ...(value as object), is_paid_citizen: { toJSON } }
+        : value,
+    );
+    for (let i = 0; i < 2; i++) {
+      const login = await request(server)
+        .post("/v1/login" + suffix)
+        .send(BODY)
+        .expect(200)
+        .expect("Cache-Control", "no-store");
+      expect(login.body.profile.is_paid_citizen).toBe(false);
+    }
+    expect(toJSON).toHaveBeenCalledTimes(2);
+    expect(profileResponse).toHaveBeenCalledTimes(3);
+    expect(profileProjection.mock.calls.flat()).toEqual([
+      expect.objectContaining({
+        route: "get",
+        eligibility: "both",
+        lookup: "nonempty",
+        lookup_origin: "queried",
+        verdict: "compliant",
+      }),
+      expect.objectContaining({
+        route: "login",
+        eligibility: "both",
+        lookup: "nonempty",
+        lookup_origin: "queried",
+        verdict: "violating",
+      }),
+      expect.objectContaining({
+        route: "login",
+        eligibility: "none",
+        lookup: "empty",
+        lookup_origin: "created_empty",
+        verdict: "violating",
+      }),
+    ]);
+    expect(listEntitlements).toHaveBeenCalledTimes(2);
+    expect(repo.getProfile).toHaveBeenCalledTimes(1);
+  },
+);
+
 type HttpCall = {
   route: string;
   method: string;

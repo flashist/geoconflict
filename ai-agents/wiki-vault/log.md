@@ -5162,3 +5162,6 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 
 ## 2026-12-02 — ingest
 - Ingested: `ai-agents/tasks/done/0524-restore-game-server-telegram-feedback-delivery/brief.md` → created [[wiki/tasks/restore-game-server-telegram-feedback-delivery]]; updated [[wiki/features/feedback-button]] with the receipt result from the owner handoff.
+
+## 2026-12-04 — ingest
+- Ingested: `ai-agents/tasks/done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md` → updated [[wiki/tasks/profile-privacy-grant-telemetry]] from plan to agent-closed implementation; live verification remains with 0523.

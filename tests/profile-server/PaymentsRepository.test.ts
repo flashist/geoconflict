@@ -45,6 +45,70 @@ function grantInput(overrides: Record<string, unknown> = {}) {
 }
 
 describe("PaymentsRepository", () => {
+  test.each(["unknown", "connect", "BEGIN", "work", "COMMIT", "release", "ok"])(
+    "grant evidence survives %s",
+    async (stage) => {
+      const grantAttempt = jest.fn(() => {
+        throw new Error("recorder");
+      });
+      const release = jest.fn(() => {
+        if (stage === "release") {
+          expect(grantAttempt).toHaveBeenCalledTimes(1);
+          throw new Error(stage);
+        }
+      });
+      const { pool } = makePool({
+        release,
+        query: jest.fn(async (sql: string) => {
+          if (
+            sql === stage ||
+            sql === "ROLLBACK" ||
+            (stage === "work" && sql.includes("INSERT INTO processed"))
+          )
+            throw new Error(sql === "ROLLBACK" ? "rollback" : stage);
+          if (sql.includes("INSERT INTO processed")) return { rows: [{}] };
+          if (sql.includes("FOR NO KEY UPDATE"))
+            return { rows: [{ is_paid_citizen: false }] };
+          if (sql.includes("UPDATE players"))
+            return {
+              rowCount: 1,
+              rows: [{ is_paid_citizen: true, is_citizen: false }],
+            };
+          return { rows: [] };
+        }),
+      });
+      if (stage === "connect")
+        (pool.connect as jest.Mock).mockRejectedValue(new Error(stage));
+      const repo = new PaymentsRepository(pool, undefined, undefined, {
+        grantAttempt,
+      });
+      const result = repo.grantPaidPurchase(
+        grantInput(stage === "unknown" ? { productId: "unknown" } : {}),
+        "complete",
+      );
+      if (stage === "ok")
+        await expect(result).resolves.toEqual({
+          status: "granted",
+          becamePaidCitizen: true,
+        });
+      else await expect(result).rejects.toThrow(stage);
+      expect(grantAttempt.mock.calls).toEqual([
+        [
+          expect.objectContaining({
+            transaction:
+              stage === "COMMIT"
+                ? "commit_unknown"
+                : ["ok", "release"].includes(stage)
+                  ? "committed"
+                  : "precommit_failure",
+            flags_after: ["ok", "release", "COMMIT"].includes(stage)
+              ? "inconsistent"
+              : "unknown",
+          }),
+        ],
+      ]);
+    },
+  );
   describe("createIntent", () => {
     it("inserts the intent for an existing player and commits — no ensure-profile step", async () => {
       const client: MockClient = {
@@ -578,7 +642,9 @@ describe("PaymentsRepository", () => {
       expect(sql).toContain(
         "ON CONFLICT (purchase_token, seen_player_id) DO UPDATE",
       );
-      expect(sql).toContain("seen_count = purchase_holder_sightings.seen_count + 1");
+      expect(sql).toContain(
+        "seen_count = purchase_holder_sightings.seen_count + 1",
+      );
       expect(params).toEqual(["tok-1", "holder-id", PLAYER_ID, issuedAt]);
       expect(client.query).not.toHaveBeenCalled();
     });

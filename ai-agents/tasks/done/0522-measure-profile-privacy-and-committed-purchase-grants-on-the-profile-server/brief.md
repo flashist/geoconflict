@@ -20,14 +20,14 @@ Sprint 9
 > Appended after rank 45; no existing rank changed, no pickup-order override.
 
 ## Status
-🔄 In progress
+✅ Done (agent-closed — not owner-verified)
 
 ## Owner
 fkit-coder
 
 ## Context
 
-[0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) lacks a safe established unverified-session workflow and an
+[0497](../../backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) lacks a safe established unverified-session workflow and an
 eligible unpaid test buyer. The owner requested measurement of natural production behavior instead
 of manufacturing test accounts or changing their state. Its remaining acceptance is now amended;
 the prior migration and fresh confirmed-GET PASS results remain owner reports.
@@ -106,13 +106,13 @@ instrument names.
    fixed-label accounting.
 6. Inspect emitted telemetry for forbidden data and high-cardinality labels.
 7. Run relevant existing tests and required project checks. Record actual execution separately from reasoning.
-8. Supply [0523](../0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md) with instrument definitions, denominator meanings,
+8. Supply [0523](../../backlog/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md) with instrument definitions, denominator meanings,
    release identification and known blind spots. Live arrival is the separate verification task.
 
 ## Notes
 
 - **Depends on:** nothing
-- **Blocks:** [0523](../0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md); [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) indirectly through 0523.
+- **Blocks:** [0523](../../backlog/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md); [0497](../../backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) indirectly through 0523.
 - Relevant B4/S1/S2 builds are closed; no hard unfinished build dependency is introduced.
 - **Knock-on:** 0523 waits on this Sprint 9 implementation and its deployed arrival; 0497 alone
   waits on 0523 in Sprint 9. No open task behind 0497 was found in current dependency declarations.

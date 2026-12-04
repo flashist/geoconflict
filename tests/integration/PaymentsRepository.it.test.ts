@@ -59,6 +59,87 @@ RUN("PaymentsRepository (integration)", () => {
     P = await createYandexPlayer(pool, "yandex-pay-1");
   });
 
+  test("distinct concurrent receipts share just one unpaid transition; retries are replays", async () => {
+    const grantAttempt = jest.fn();
+    const observed = new PaymentsRepository(pool, undefined, undefined, {
+      grantAttempt,
+    });
+    const entries = [grantFor(null, "one"), grantFor(null, "two")];
+    await Promise.all(
+      [...entries, entries[0]].map((entry) =>
+        observed.grantPaidPurchase(entry, "reconcile"),
+      ),
+    );
+    expect(grantAttempt).toHaveBeenCalledTimes(3);
+    expect(grantAttempt.mock.calls.flat()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          receipt: "fresh",
+          paid_before: "unpaid",
+          flags_after: "paid_citizen",
+          transaction: "committed",
+        }),
+        expect.objectContaining({
+          receipt: "fresh",
+          paid_before: "paid",
+          transaction: "committed",
+        }),
+        expect.objectContaining({
+          receipt: "replay",
+          paid_before: "unknown",
+          transaction: "committed",
+        }),
+      ]),
+    );
+  });
+
+  test("lost COMMIT acknowledgement is unknown even when a later read proves persistence", async () => {
+    const grantAttempt = jest.fn();
+    const forwarding = {
+      connect: async () => {
+        const client = await pool.connect();
+        return {
+          release: () => client.release(),
+          query: async (sql: string, args?: unknown[]) => {
+            const result = await client.query(sql, args);
+            if (sql === "COMMIT") throw new Error("lost acknowledgement");
+            return result;
+          },
+        };
+      },
+    } as unknown as Pool;
+    const intent = await payments.createIntent(P, "citizenship");
+    const grant = grantFor(intent);
+    await expect(
+      new PaymentsRepository(forwarding, undefined, undefined, {
+        grantAttempt,
+      }).grantPaidPurchase(grant, "complete"),
+    ).rejects.toThrow("lost acknowledgement");
+    expect(grantAttempt.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          transaction: "commit_unknown",
+          paid_before: "unpaid",
+        }),
+      ],
+    ]);
+    expect(
+      await payments.getProcessedPurchase(grant.purchaseToken),
+    ).not.toBeNull();
+    expect((await payments.findIntent(intent))?.usedAt).toEqual(expect.any(String));
+    expect((await profiles.getProfile(P))?.is_paid_citizen).toBe(true);
+    await new PaymentsRepository(pool, undefined, undefined, {
+      grantAttempt,
+    }).grantPaidPurchase(grant, "reconcile");
+    expect(grantAttempt.mock.calls[1]).toEqual([
+      expect.objectContaining({
+        transaction: "committed",
+        receipt: "replay",
+        paid_before: "unknown",
+      }),
+    ]);
+  });
+
   test("createIntent binds the intent to an existing player", async () => {
     const intentId = await payments.createIntent(P, "citizenship");
     expect(intentId).toMatch(/^[0-9a-f-]{36}$/);
@@ -94,6 +175,50 @@ RUN("PaymentsRepository (integration)", () => {
       payments.grantPaidPurchase({ ...grantFor(null), playerId: GHOST }),
     ).rejects.toThrow("no player row");
     await expect(payments.getProcessedPurchase("tok-1")).resolves.toBeNull();
+  });
+
+  test("failure after the intent update rolls back all writes and records one failed attempt", async () => {
+    const intent = await payments.createIntent(P, "citizenship");
+    const grant = grantFor(intent);
+    const before = await profiles.getProfile(P);
+    const grantAttempt = jest.fn();
+    const forwarding = {
+      connect: async () => {
+        const client = await pool.connect();
+        return {
+          release: () => client.release(),
+          query: async (sql: string, args?: unknown[]) => {
+            const result = await client.query(sql, args);
+            if (
+              sql.includes("UPDATE purchase_intents") &&
+              result.rowCount === 1
+            )
+              throw new Error("failure after intent update");
+            return result;
+          },
+        };
+      },
+    } as unknown as Pool;
+    const observed = new PaymentsRepository(forwarding, undefined, undefined, {
+      grantAttempt,
+    });
+    await expect(observed.grantPaidPurchase(grant, "complete")).rejects.toThrow(
+      "failure after intent update",
+    );
+    expect(await payments.getProcessedPurchase(grant.purchaseToken)).toBeNull();
+    expect(await profiles.getProfile(P)).toEqual(before);
+    expect(await payments.findIntent(intent)).toMatchObject({ usedAt: null });
+    expect(grantAttempt.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          source: "complete",
+          receipt: "fresh",
+          paid_before: "unpaid",
+          flags_after: "paid_citizen",
+          transaction: "precommit_failure",
+        }),
+      ],
+    ]);
   });
 
   test("grantPaidPurchase grants, satisfies CHECKs, and marks the intent used", async () => {

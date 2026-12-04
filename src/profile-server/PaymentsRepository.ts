@@ -23,6 +23,15 @@ import {
 } from "../core/profile/PaymentsContract";
 import { logInboxSendFailure, type InboxSender } from "./InboxRepository";
 
+export type GrantObservation = {
+  source: "complete" | "reconcile" | "other";
+  product_kind: "citizenship" | "other" | "unknown";
+  receipt: "fresh" | "replay" | "unknown";
+  paid_before: "unpaid" | "paid" | "unknown";
+  flags_after: "paid_citizen" | "inconsistent" | "unknown";
+  transaction: "committed" | "precommit_failure" | "commit_unknown";
+};
+
 /** A purchase_intents row, camelCased for the route layer. */
 export interface PurchaseIntent {
   id: string;
@@ -242,6 +251,7 @@ SET is_citizen = true,
     citizenship_purchased_at = coalesce(citizenship_purchased_at, now()),
     updated_at = now()
 WHERE id = $1
+RETURNING is_paid_citizen, is_citizen
 `;
 
 export class PaymentsRepository {
@@ -256,6 +266,9 @@ export class PaymentsRepository {
     private readonly grants: Readonly<
       Record<string, ProductGrant>
     > = PRODUCT_GRANTS,
+    private readonly metrics?: {
+      grantAttempt?(labels: GrantObservation): void;
+    },
   ) {}
 
   /** Owned durable product ids, sorted (task 0496). Citizenship is never here. */
@@ -472,70 +485,125 @@ export class PaymentsRepository {
    * "already_processed" WITHOUT touching flags again — safe under concurrent
    * double-submit because the conflicting INSERT serializes on the PK.
    */
-  async grantPaidPurchase(grant: PaidPurchaseGrant): Promise<GrantOutcome> {
-    // Before connect(): an unknown product never reaches the database.
-    const productGrant = productGrantFor(this.grants, grant.productId);
-    const outcome = await this.inTransaction<GrantOutcome>(async (client) => {
-      const inserted = await client.query(
-        `INSERT INTO processed_purchases
+  async grantPaidPurchase(
+    grant: PaidPurchaseGrant,
+    source: GrantObservation["source"] = "other",
+  ): Promise<GrantOutcome> {
+    const labels: GrantObservation = {
+      source,
+      product_kind: isCitizenshipProduct(grant.productId)
+        ? "citizenship"
+        : Object.prototype.hasOwnProperty.call(
+              PRODUCT_DEFINITIONS,
+              grant.productId,
+            )
+          ? "other"
+          : "unknown",
+      receipt: "unknown",
+      paid_before: "unknown",
+      flags_after: "unknown",
+      transaction: "precommit_failure",
+    };
+    let recorded = false;
+    const record = () => {
+      if (recorded) return;
+      recorded = true;
+      try {
+        this.metrics?.grantAttempt?.(labels);
+      } catch {
+        /* A recorder cannot change a grant outcome. */
+      }
+    };
+    try {
+      // Before connect(): an unknown product never reaches the database.
+      const productGrant = productGrantFor(this.grants, grant.productId);
+      const outcome = await this.inTransaction<GrantOutcome>(
+        async (client) => {
+          const inserted = await client.query(
+            `INSERT INTO processed_purchases
            (purchase_token, player_id, product_id, intent_id, raw_payload)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (purchase_token) DO NOTHING
          RETURNING purchase_token`,
-        [
-          grant.purchaseToken,
-          grant.playerId,
-          grant.productId,
-          grant.intentId,
-          grant.rawPayload,
-        ],
-      );
-      if (inserted.rows.length === 0) {
-        return { status: "already_processed" };
-      }
-      const before = await client.query(READ_WAS_PAID_SQL, [grant.playerId]);
-      const wasPaid = before.rows[0]?.is_paid_citizen === true;
-      const flags = await client.query(GRANT_FLAGS_SQL, [grant.playerId]);
-      if ((flags.rowCount ?? 0) === 0) {
-        // No players row to flag. processed_purchases.player_id has no FK (a
-        // receipt must outlive an erasure), so without this check the receipt
-        // would commit with no entitlement behind it and a retry would read
-        // "already processed". Throwing rolls the whole grant back instead.
-        // Practically unreachable: the intent's FK cascades on erasure.
-        throw new Error("grantPaidPurchase: no player row to grant");
-      }
-      await productGrant.applyEntitlement(client, grant);
-      if (grant.intentId !== null) {
-        await client.query(
-          `UPDATE purchase_intents
+            [
+              grant.purchaseToken,
+              grant.playerId,
+              grant.productId,
+              grant.intentId,
+              grant.rawPayload,
+            ],
+          );
+          if (inserted.rows.length === 0) {
+            labels.receipt = "replay";
+            return { status: "already_processed" };
+          }
+          labels.receipt = "fresh";
+          const before = await client.query(READ_WAS_PAID_SQL, [
+            grant.playerId,
+          ]);
+          const wasPaid = before.rows[0]?.is_paid_citizen === true;
+          labels.paid_before = wasPaid
+            ? "paid"
+            : before.rows[0]?.is_paid_citizen === false
+              ? "unpaid"
+              : "unknown";
+          const flags = await client.query(GRANT_FLAGS_SQL, [grant.playerId]);
+          if ((flags.rowCount ?? 0) === 0) {
+            // No players row to flag. processed_purchases.player_id has no FK (a
+            // receipt must outlive an erasure), so without this check the receipt
+            // would commit with no entitlement behind it and a retry would read
+            // "already processed". Throwing rolls the whole grant back instead.
+            // Practically unreachable: the intent's FK cascades on erasure.
+            throw new Error("grantPaidPurchase: no player row to grant");
+          }
+          const after = flags.rows?.[0];
+          labels.flags_after =
+            typeof after?.is_paid_citizen !== "boolean" ||
+            typeof after?.is_citizen !== "boolean"
+              ? "unknown"
+              : after.is_paid_citizen && after.is_citizen
+                ? "paid_citizen"
+                : "inconsistent";
+          await productGrant.applyEntitlement(client, grant);
+          if (grant.intentId !== null) {
+            await client.query(
+              `UPDATE purchase_intents
            SET used_at = coalesce(used_at, now())
            WHERE id = $1`,
-          [grant.intentId],
-        );
+              [grant.intentId],
+            );
+          }
+          return { status: "granted", becamePaidCitizen: !wasPaid };
+        },
+        (phase) => {
+          labels.transaction = phase;
+          if (phase === "committed") record();
+        },
+      );
+      if (outcome.status === "granted") {
+        // Fires AFTER commit — a hook failure must never roll back a real grant,
+        // nor misreport a durable grant as a wire error (0017 review residual R1,
+        // owner-ruled 2026-08-24): the hook never throws by contract, and this
+        // call site is guarded too (belt and suspenders). "already_processed"
+        // never reaches here, so a /reconcile re-grant never duplicates the
+        // welcome message.
+        try {
+          this.afterPaidPurchaseGranted(
+            grant,
+            welcomeTemplatesFor(
+              isCitizenshipProduct(grant.productId),
+              outcome.becamePaidCitizen,
+              productGrant.itemInboxTemplate,
+            ),
+          );
+        } catch (error) {
+          logInboxSendFailure("citizenship_paid", error);
+        }
       }
-      return { status: "granted", becamePaidCitizen: !wasPaid };
-    });
-    if (outcome.status === "granted") {
-      // Fires AFTER commit — a hook failure must never roll back a real grant,
-      // nor misreport a durable grant as a wire error (0017 review residual R1,
-      // owner-ruled 2026-08-24): the hook never throws by contract, and this
-      // call site is guarded too (belt and suspenders). "already_processed"
-      // never reaches here, so a /reconcile re-grant never duplicates the
-      // welcome message.
-      try {
-        this.afterPaidPurchaseGranted(
-          grant,
-          welcomeTemplatesFor(
-            isCitizenshipProduct(grant.productId),
-            outcome.becamePaidCitizen,
-            productGrant.itemInboxTemplate,
-          ),
-        );
-      } catch (error) {
-        logInboxSendFailure("citizenship_paid", error);
-      }
+      return outcome;
+    } finally {
+      record();
     }
-    return outcome;
   }
 
   /**
@@ -572,12 +640,15 @@ export class PaymentsRepository {
 
   private async inTransaction<T>(
     work: (client: PoolClient) => Promise<T>,
+    phase?: (value: "commit_unknown" | "committed") => void,
   ): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const result = await work(client);
+      phase?.("commit_unknown");
       await client.query("COMMIT");
+      phase?.("committed");
       return result;
     } catch (error) {
       try {

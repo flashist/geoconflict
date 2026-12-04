@@ -270,7 +270,7 @@ current 0497 telemetry focus by typing **"Continue"** after lead's explanation. 
 approval are not implementation-plan approval. Formal coder plan review and actual owner plan
 approval remain required **before any code**.
 
-- Filed [0522](../0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) (Sprint 9, append rank 46, fkit-coder)
+- Filed [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) (Sprint 9, append rank 46, fkit-coder)
   and [0523](../0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md) (Sprint 9, append rank 47, fkit-producer),
   both `🔲 Backlog` on creation. Append ranks need owner confirmation; no TOP NEXT inherited.
 - 0497 brief now **🚧 Blocked — waiting on 0523 server-metrics verification after 0522 build/deploy**;

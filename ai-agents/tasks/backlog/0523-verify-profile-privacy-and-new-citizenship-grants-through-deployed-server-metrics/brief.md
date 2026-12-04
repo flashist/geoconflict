@@ -27,7 +27,7 @@ fkit-producer
 
 ## Context
 
-Read the new [0522](../0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) server measurements after deployment.
+Read the new [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) server measurements after deployment.
 [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) remains open until this verifier completes under its amended
 acceptance. Preserve its two owner-run PASS results; historical manual checks 3/4 remain NOT RUN.
 Keep 0516's existing client/rewarded scope and window unchanged.
@@ -103,7 +103,7 @@ limits cannot silently erase evidence needed for the extension.
 
 ## Notes
 
-- **Depends on:** [0522](../0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) and its deployed profile release with confirmed metric arrival, release attribution and healthy collection.
+- **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) and its deployed profile release with confirmed metric arrival, release attribution and healthy collection.
 - **Blocks:** [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md)
 - **Knock-on accepted:** 0497 and zero open tasks behind it wait on this Sprint 9 verifier, which
   waits on the Sprint 9 build/deploy. Sprint 9 stays open at least seven full UTC days after arrival,

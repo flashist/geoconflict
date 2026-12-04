@@ -199,7 +199,7 @@ const nameChange = new NameChangeRepository(pool, inbox, {
 const app = createApp(
   repo,
   {
-    paymentsRepo: new PaymentsRepository(pool, inbox),
+    paymentsRepo: new PaymentsRepository(pool, inbox, undefined, metrics),
     yandexPaymentsSecret,
     consumePermanent: CONSUME_PERMANENT_PURCHASES,
   },

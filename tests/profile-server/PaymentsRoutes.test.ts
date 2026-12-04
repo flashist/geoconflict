@@ -28,6 +28,12 @@ jest.mock("../../src/profile-server/Logger", () => {
 });
 
 import { createHmac, randomUUID } from "crypto";
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import request from "supertest";
 import type {
   PaidPurchaseGrant,
@@ -44,6 +50,7 @@ import {
 } from "../../src/profile-server/Routes";
 import {
   noopProfileMetrics,
+  createProfileMetrics,
   type ProfileMetrics,
 } from "../../src/profile-server/Telemetry";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
@@ -305,6 +312,189 @@ describe("payments routes", () => {
   });
 
   describe("POST /v1/payments/yandex/complete", () => {
+    test.each(["", "/", "?private=canary", "/?private=canary"])(
+      "counts each complete terminal reason, not entry or grant totals (%s)",
+      async (suffix) => {
+        const completeRequest = jest.fn(() => {
+          throw new Error("record failed");
+        });
+        const grantAttempt = jest.fn();
+        const failRecord = jest.fn(() => {
+          throw new Error("record failed");
+        });
+        const metrics = {
+          ...noopProfileMetrics,
+          completeRequest,
+          grantAttempt,
+          paymentsPayloadIssuedAt: failRecord,
+          paymentsReconcileEntry: jest.fn(failRecord.getMockImplementation()),
+          paymentsReconcileCaller: jest.fn(failRecord.getMockImplementation()),
+        };
+        const getProcessedPurchase = jest.fn().mockResolvedValue(null);
+        const findIntent = jest.fn().mockResolvedValue(openIntent());
+        const grantPaidPurchase = jest
+          .fn()
+          .mockResolvedValue({ status: "granted", becamePaidCitizen: true });
+        const repo = mockPaymentsRepo({
+          getProcessedPurchase,
+          findIntent,
+          grantPaidPurchase,
+        });
+        const app = createApp(
+          mockProfileRepo(),
+          { paymentsRepo: repo, yandexPaymentsSecret: SECRET },
+          undefined,
+          undefined,
+          TEST_SESSION_CONFIG,
+          { metrics },
+        );
+        const path = "/v1/payments/yandex/complete" + suffix;
+        const post = (payload: unknown = purchasePayload()) =>
+          request(app)
+            .post(path)
+            .send({ signature: sign(payload) });
+        await request(app).options(path).expect(204);
+        await request(app).post(path).send({}).expect(400);
+        await request(app)
+          .post(path)
+          .send({ signature: "invalid" })
+          .expect(400);
+        await post({ data: [purchasePayload(), purchasePayload()] }).expect(
+          400,
+        );
+        await post(purchasePayload({ developerPayload: "missing" })).expect(
+          409,
+        );
+        findIntent
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(openIntent({ productId: "other" }))
+          .mockResolvedValueOnce(openIntent({ usedAt: "used" }));
+        for (let i = 0; i < 3; i++) await post().expect(409);
+        const success = await post().expect(200);
+        expect(success.body).toEqual({
+          success: true,
+          purchaseToken: "tok-1",
+          becamePaidCitizen: true,
+          consume: false,
+        });
+        getProcessedPurchase.mockResolvedValueOnce(processedReceipt);
+        await post().expect(200);
+        grantPaidPurchase.mockResolvedValueOnce({
+          status: "already_processed",
+        });
+        await post().expect(200);
+        getProcessedPurchase.mockRejectedValueOnce(new Error("read failed"));
+        await post().expect(500);
+        expect(grantPaidPurchase).toHaveBeenCalledTimes(2);
+        const reconcile = (data: unknown[]) =>
+          request(app)
+            .post("/v1/payments/yandex/reconcile")
+            .send({ signature: sign({ data }) });
+        await reconcile([]).expect(200, NOTHING_RECONCILED);
+        const batch = await reconcile([
+          purchasePayload(),
+          purchasePayload({ developerPayload: "missing" }),
+        ]).expect(200);
+        expect(batch.body).toEqual({
+          ...NOTHING_RECONCILED,
+          processedTokens: ["tok-1"],
+          grantedTokens: ["tok-1"],
+        });
+        expect(grantPaidPurchase).toHaveBeenCalledTimes(3);
+        expect(metrics.paymentsReconcileEntry.mock.calls).toEqual([
+          ["granted"],
+          ["skip_unmapped_payload"],
+        ]);
+        expect(metrics.paymentsReconcileCaller).toHaveBeenCalledTimes(2);
+        expect(grantAttempt).not.toHaveBeenCalled();
+        expect(completeRequest.mock.calls).toEqual(
+          [
+            "bad_request",
+            "invalid_signature",
+            "invalid_entry_count",
+            "unmapped_payload",
+            "unknown_intent",
+            "product_mismatch",
+            "intent_used",
+            "granted",
+            "replay",
+            "already_processed_race",
+            "error",
+          ].map((reason) => ["finish", reason]),
+        );
+        completeRequest.mockClear();
+        const disabled = createApp(
+          mockProfileRepo(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { metrics },
+        );
+        for (let i = 0; i < 20; i++)
+          await request(disabled).post(path).expect(503);
+        await request(disabled).post(path).expect(429);
+        expect(completeRequest.mock.calls).toEqual([
+          ...Array.from({ length: 20 }, () => ["finish", "unavailable"]),
+          ["finish", "rate_limited"],
+        ]);
+      },
+    );
+
+    test("async export loss leaves the completed purchase and next request unchanged", async () => {
+      const exporter = new InMemoryMetricExporter(AggregationTemporality.DELTA);
+      const failed = jest
+        .spyOn(exporter, "export")
+        .mockImplementationOnce((_batch, callback) => {
+          queueMicrotask(() =>
+            callback({ code: 1, error: new Error("export offline") }),
+          );
+        });
+      const reader = new PeriodicExportingMetricReader({
+        exporter,
+        exportIntervalMillis: 600000,
+      });
+      const provider = new MeterProvider({ readers: [reader] });
+      const handle = createProfileMetrics(provider.getMeter("test"), {
+        pool: { waitingCount: 0 },
+        countPlayersEstimate: async () => 1,
+        loginCreateEnabled: true,
+      });
+      const repo = mockPaymentsRepo({
+        findIntent: jest.fn().mockResolvedValue(openIntent()),
+      });
+      const app = createApp(
+        mockProfileRepo(),
+        { paymentsRepo: repo, yandexPaymentsSecret: SECRET },
+        undefined,
+        undefined,
+        TEST_SESSION_CONFIG,
+        { metrics: handle.metrics },
+      );
+      try {
+        const buy = () =>
+          request(app)
+            .post("/v1/payments/yandex/complete")
+            .send({ signature: sign(purchasePayload()) })
+            .expect(200);
+        const first = await buy();
+        expect(first.body).toEqual({
+          success: true,
+          purchaseToken: "tok-1",
+          consume: false,
+          becamePaidCitizen: true,
+        });
+        await reader.forceFlush();
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect((await buy()).body).toEqual(first.body);
+        expect(repo.grantPaidPurchase).toHaveBeenCalledTimes(2);
+      } finally {
+        handle.stop();
+        failed.mockRestore();
+        await provider.shutdown();
+      }
+    });
+
     it("grants a fresh verified purchase and returns the token", async () => {
       const repo = mockPaymentsRepo({
         findIntent: jest.fn().mockResolvedValue(openIntent()),
@@ -326,6 +516,7 @@ describe("payments routes", () => {
           playerId: PLAYER_ID,
           intentId: INTENT_ID,
         }),
+        "complete",
       );
     });
 
@@ -496,6 +687,7 @@ describe("payments routes", () => {
       expect(repo.grantPaidPurchase).toHaveBeenCalledTimes(1);
       expect(repo.grantPaidPurchase).toHaveBeenCalledWith(
         expect.objectContaining({ purchaseToken: "tok-new" }),
+        "reconcile",
       );
     });
 
@@ -1078,13 +1270,11 @@ describe("payments routes", () => {
       it("a sighting write that throws ⇒ still 200 with the right fields, no failedCount", async () => {
         logLines.length = 0;
         const repo = heldRepo(PLAYER_ID, "citizenship", {
-          recordHolderSighting: jest
-            .fn()
-            .mockRejectedValue(
-              Object.assign(new Error(`fk ${OTHER_PLAYER_ID}`), {
-                name: "DatabaseError",
-              }),
-            ),
+          recordHolderSighting: jest.fn().mockRejectedValue(
+            Object.assign(new Error(`fk ${OTHER_PLAYER_ID}`), {
+              name: "DatabaseError",
+            }),
+          ),
         });
         const res = await reconcile(
           app0506(repo),
@@ -1188,6 +1378,7 @@ describe("payments routes", () => {
         });
         expect(repo.grantPaidPurchase).toHaveBeenCalledWith(
           expect.objectContaining({ playerId: PLAYER_ID }),
+          "reconcile",
         );
         expect(repo.recordHolderSighting).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1199,7 +1390,10 @@ describe("payments routes", () => {
       });
 
       it.each([
-        ["the buyer's own verified session", bearerFor(PLAYER_ID, { verified: true })],
+        [
+          "the buyer's own verified session",
+          bearerFor(PLAYER_ID, { verified: true }),
+        ],
         ["another profile's UNVERIFIED session", bearerFor(OTHER_PLAYER_ID)],
         ["no session", undefined],
       ])("granted while %s calls ⇒ no heldElsewhere", async (_label, auth) => {
@@ -1286,17 +1480,20 @@ describe("payments routes", () => {
       it.each([
         ["fresh grant", openIntent(), null],
         ["replay", openIntent(), processedReceipt],
-      ])("ON ⇒ /complete says consume:true (%s)", async (_label, intent, receipt) => {
-        const repo = mockPaymentsRepo({
-          findIntent: jest.fn().mockResolvedValue(intent),
-          getProcessedPurchase: jest.fn().mockResolvedValue(receipt),
-        });
-        const res = await request(app0506(repo, { consumePermanent: true }))
-          .post("/v1/payments/yandex/complete")
-          .send({ signature: sign(purchasePayload()) });
-        expect(res.status).toBe(200);
-        expect(res.body.consume).toBe(true);
-      });
+      ])(
+        "ON ⇒ /complete says consume:true (%s)",
+        async (_label, intent, receipt) => {
+          const repo = mockPaymentsRepo({
+            findIntent: jest.fn().mockResolvedValue(intent),
+            getProcessedPurchase: jest.fn().mockResolvedValue(receipt),
+          });
+          const res = await request(app0506(repo, { consumePermanent: true }))
+            .post("/v1/payments/yandex/complete")
+            .send({ signature: sign(purchasePayload()) });
+          expect(res.status).toBe(200);
+          expect(res.body.consume).toBe(true);
+        },
+      );
 
       it("OFF is the default when the config leaves it out", async () => {
         const repo = mockPaymentsRepo({

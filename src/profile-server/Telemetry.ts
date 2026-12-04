@@ -34,6 +34,13 @@ import {
   ATTR_SERVICE_VERSION,
 } from "@opentelemetry/semantic-conventions";
 import * as os from "os";
+import type {
+  CompleteOutcome,
+  ProjectionObservation,
+  ResponseObservation,
+  Transport,
+} from "./ProfileObservation";
+import type { GrantObservation } from "./PaymentsRepository";
 import type { ResolveSource } from "./PlayerIdentityRepository";
 import type { ResolveVouchOutcome } from "./SessionVouch";
 
@@ -303,6 +310,10 @@ export function entryStatusLabel(status: string | null): string {
 
 /** What the routes and repositories record. Nothing here ever throws or awaits. */
 export interface ProfileMetrics {
+  profileResponse?(labels: ResponseObservation): void;
+  profileProjection?(labels: ProjectionObservation): void;
+  completeRequest?(transport: Transport, outcome: CompleteOutcome): void;
+  grantAttempt?(labels: GrantObservation): void;
   loginRequest(platform: MetricPlatform, outcome: LoginOutcome): void;
   playerCreated(platform: MetricPlatform, source: ResolveSource): void;
   httpRequest(
@@ -396,6 +407,22 @@ export const noopProfileMetrics: ProfileMetrics = {
   paymentsEntryStatus: () => {},
 };
 
+export function guardedMetrics(metrics: ProfileMetrics): ProfileMetrics {
+  // An independent target keeps frozen recorder methods from constraining the facade.
+  return new Proxy({} as ProfileMetrics, {
+    get(_target, key: keyof ProfileMetrics) {
+      return (...args: unknown[]) => {
+        try {
+          const method = metrics[key];
+          if (method) Reflect.apply(method, metrics, args);
+        } catch {
+          /* Recording failures must not affect purchases or responses. */
+        }
+      };
+    },
+  });
+}
+
 /** The one logging call this module makes. */
 export interface TelemetryLogger {
   warn(message: string): void;
@@ -443,6 +470,12 @@ export function createProfileMetrics(
   meter: Meter,
   deps: ProfileMetricsDeps,
 ): ProfileMetricsHandle {
+  const counter = (suffix: string) =>
+    meter.createCounter(`geoconflict.profile.${suffix}`, { unit: "1" });
+  const responses = counter("responses"),
+    projections = counter("projections"),
+    complete = counter("payments.complete.requests"),
+    grants = counter("payments.grant_attempts");
   const loginRequests = meter.createCounter(
     "geoconflict.profile.login.requests",
     { description: "POST /v1/login requests by platform and outcome" },
@@ -622,6 +655,11 @@ export function createProfileMetrics(
   timer.unref?.();
 
   const metrics: ProfileMetrics = {
+    profileResponse: (labels) => responses.add(1, labels),
+    profileProjection: (labels) => projections.add(1, labels),
+    completeRequest: (transport, outcome) =>
+      complete.add(1, { transport, outcome }),
+    grantAttempt: (labels) => grants.add(1, labels),
     loginRequest: (platform, outcome) => {
       loginRequests.add(1, { platform, outcome });
     },

@@ -50,6 +50,32 @@ const ALLOWED_ATTRIBUTE_KEYS: Record<string, readonly string[]> = {
   "geoconflict.profile.payments.reconcile.caller": ["state"],
   "geoconflict.profile.payments.payload.issued_at": ["route", "bracket"],
   "geoconflict.profile.payments.entry.status": ["route", "status"],
+  "geoconflict.profile.responses": [
+    "route",
+    "transport",
+    "verification",
+    "outcome",
+  ],
+  "geoconflict.profile.projections": [
+    "route",
+    "transport",
+    "verification",
+    "verdict",
+    "entitlements",
+    "paid_keys",
+    "lookup",
+    "lookup_origin",
+    "eligibility",
+  ],
+  "geoconflict.profile.payments.complete.requests": ["transport", "outcome"],
+  "geoconflict.profile.payments.grant_attempts": [
+    "source",
+    "flags_after",
+    "transaction",
+    "product_kind",
+    "paid_before",
+    "receipt",
+  ],
   "geoconflict.profile.db.pool.waiting": [],
   "geoconflict.profile.players.total": [],
   "geoconflict.profile.process.cpu.usage": [],
@@ -317,7 +343,44 @@ describe("createProfileMetrics", () => {
     handle.metrics.httpRequest("/v1/profile", "GET", "4xx", 3);
     await handle.refreshPlayersTotal();
 
-    for (const metric of await harness.collect()) {
+    handle.metrics.profileResponse?.({
+      route: "get",
+      transport: "finish",
+      verification: "unverified",
+      outcome: "profile",
+    });
+    handle.metrics.profileProjection?.({
+      route: "get",
+      transport: "finish",
+      verification: "unverified",
+      eligibility: "both",
+      paid_keys: "absent",
+      entitlements: "absent",
+      lookup: "nonempty",
+      lookup_origin: "queried",
+      verdict: "compliant",
+    });
+    handle.metrics.completeRequest?.("abort", "aborted");
+    handle.metrics.grantAttempt?.({
+      source: "reconcile",
+      transaction: "committed",
+      receipt: "fresh",
+      product_kind: "citizenship",
+      paid_before: "unpaid",
+      flags_after: "paid_citizen",
+    });
+    const collected = await harness.collect();
+    for (const suffix of [
+      "responses",
+      "projections",
+      "payments.complete.requests",
+      "payments.grant_attempts",
+    ]) {
+      const metric = find(collected, `geoconflict.profile.${suffix}`);
+      expect(metric.unit).toBe("1");
+      expect(metric.dataPoints.map((p) => p.value)).toEqual([1]);
+    }
+    for (const metric of collected) {
       const allowed = ALLOWED_ATTRIBUTE_KEYS[metric.name];
       expect(allowed).toBeDefined();
       for (const point of metric.dataPoints) {
