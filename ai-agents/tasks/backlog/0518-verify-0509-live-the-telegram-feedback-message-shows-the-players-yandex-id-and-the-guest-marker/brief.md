@@ -8,7 +8,7 @@
 > `ai-agents/tasks/` or `ai-agents/sprints/`.
 
 ## Sprint
-Sprint 9
+Sprint 10
 
 > 📌 **Filed 2026-10-28 on an OWNER RULING**, given via `AskUserQuestion` in the `fkit-lead` session (driving
 > `/fkit-sprint-ship-loop`) and relayed to a spawned `fkit-producer` with no owner channel (ADR-021/037). ⛔ Not
@@ -19,7 +19,7 @@ Sprint 9
 > cannot close in Sprint 9.
 
 ## Priority
-43
+2
 
 > ⚠️ Priority 43 is append rank, NOT a merit ranking — flagged for owner confirmation.
 > **On merit this belongs directly below `0513`**, because it checks the same next game deploy and is the same kind of
@@ -27,21 +27,15 @@ Sprint 9
 > inserted (ADR-035); no row renumbered.
 
 ## Status
-🚧 Blocked — Waiting for a game client/server release containing 0509. Current production tag 0.0.167 predates 0509; logged-in feedback arrived without Player:, guest not run.
+🚧 Blocked — waiting for the Sprint 9 game release and human-confirmed receipt in the intended Telegram topic via the affected game-server path
 
 ## Owner
 fkit-producer
 
 ## Context
+Live check of [`0509`](../../done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md) (closed 2026-10-28, agent-closed — not owner-verified), split out per its verification step 5. The `Player:` line in game feedback to Telegram (and a webhook, if configured) carries the raw Yandex id by the owner’s 2026-10-28 ruling. The client reports it as unverified: a lead, not proof (the `0424` never-automatic-merge rule).
 
-Live check of [`0509`](../../done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md)
-(closed 2026-10-28, agent-closed — not owner-verified), split out at its close per the build-vs-verify rule (its
-verification step 5). `0509` adds a labelled `Player:` line to the in-game feedback message that reaches Telegram (and
-the webhook, if one is ever set). By owner ruling 2026-10-28 (*"Raw Yandex id"*) the line carries the player's **raw
-Yandex id**, sent by the client and labelled *"client-reported, unverified"*: a lead, not proof (the `0424` "never an
-automatic merge" rule).
-
-What the `Player:` line can say (from `0509`'s build, `src/server/Master.ts`):
+What the `Player:` line can say (from `0509`’s build, `src/server/Master.ts`):
 
 | Case | Shown |
 |---|---|
@@ -50,12 +44,9 @@ What the `Player:` line can say (from `0509`'s build, `src/server/Master.ts`):
 | Logged in, but the id failed the client check (printable ASCII, no spaces, 1–128 characters) or could not be read | `none — logged in, but the id could not be read` |
 | No field sent (a game client from before `0509`) | `none — not sent (older game client)` |
 
-- **Entry gate:** the game deploy that ships `0509` is live. There is no separate deploy task.
-- ⚠️ **Held-deploy caveat (from the `0509` close, 2026-10-28).** `0509` is not committed and not deployed. Any game
-  deploy from `dev` also ships the held `0488`/`0494`/`0495` client code. Which deploy carries `0509`, and with what, is
-  a deploy-time owner choice; weekend slot unless urgent (owner rule). Committed is not deployed.
-- **Who does what:** owned by the producer; **the owner runs every live step** (sending the feedback, reading Telegram,
-  the optional database lookup). An agent may run read-only checks only where the owner allows it.
+- **Current entry gates (2026-12-04 carryover):** the game release under `0525` carrying `0509` is live; and a human confirms receipt in the intended Telegram topic via the affected game-server path. The profile release does not gate this check. Receipt is not proof of either `Player:` case; the prior no-resend ruling remains in effect.
+- **Historical release caution:** the October close noted that a release from `dev` might carry held `0488`/`0494`/`0495` code. Confirm actual release contents at deploy time rather than relying on that older note.
+- **Who does what:** the producer owns the brief; the owner runs every live step (feedback, Telegram, optional lookup). An agent may run read-only checks only with separate owner permission.
 
 ## What to build
 
@@ -87,7 +78,7 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
    "the id matched one record", never the id itself.
 
 ## Notes
-- **Depends on:** 0509, 0524
+- **Depends on:** [0509](../../done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md), [0524](../../done/0524-restore-game-server-telegram-feedback-delivery/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** nothing
 - **2026-11-24 owner ruling:** 0509 confirmed live; neither a submission nor receipt was reported. No resend. Keep 0518 blocked until human-confirmed receipt in the intended topic via the affected game-server path. That receipt does not verify either `Player:` case.
 - **Ships by:** nothing ships; it follows the game deploy that carries `0509`.

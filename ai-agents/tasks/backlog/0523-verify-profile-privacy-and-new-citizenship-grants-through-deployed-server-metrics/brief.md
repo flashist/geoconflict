@@ -10,10 +10,10 @@
 > artifact hits outside task/toolkit records; no console contents inspected. No ID reused.
 
 ## Sprint
-Sprint 9
+Sprint 10
 
 ## Priority
-47
+4
 
 > ⚠️ Priority 47 is append rank, NOT a merit ranking — flagged for owner confirmation.
 > **On merit this belongs directly below 0522**, because it verifies that build's deployed metrics.
@@ -102,16 +102,11 @@ limits cannot silently erase evidence needed for the extension.
     account data, IDs, tokens, receipts, addresses or payloads.
 
 ## Notes
-
-- **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) and its deployed profile release with confirmed metric arrival, release attribution and healthy collection.
+- **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md)
-- **Knock-on accepted:** 0497 and zero open tasks behind it wait on this Sprint 9 verifier, which
-  waits on the Sprint 9 build/deploy. Sprint 9 stays open at least seven full UTC days after arrival,
-  plus release/collection readiness delay; thin data adds one further seven-day window, then owner
-  disposition. This is the exact placement approved in the quoted option.
+- **2026-12-04 carryover:** 0523 and its dependent 0497 are now both in Sprint 10; the November Sprint 9 placement is historical. The profile release leg of 0525 must be live with confirmed metric arrival, release attribution and healthy collection. The game release does not gate this check. Preserve the seven-full-UTC-day observation window, with one further seven-day window for thin data and then explicit owner disposition.
 - 0516 is related, not a dependency; its client funnel work and window are not duplicated or changed.
-- Threshold/window/extension policy above are owner-approved replacement criteria of 2026-11-05,
-  not unapproved proposals. They grant neither implementation nor deployment approval.
-- Any defect leads to a separate bounded fix decision. Technical Verify and independent review
-  precede any closure recommendation; 0497 and this task remain open meanwhile.
+- Threshold/window/extension policy above are owner-approved replacement criteria of 2026-11-05, not unapproved proposals. They grant neither implementation nor deployment approval.
+- Any defect leads to a separate bounded fix decision. Technical Verify and independent review precede any closure recommendation; 0497 and this task remain open meanwhile.
 - Nothing is committed or pushed without the owner's explicit ask.
+

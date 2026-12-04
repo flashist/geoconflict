@@ -8,7 +8,7 @@
 > sequence. `0519`: no task folder and no reference in `ai-agents/tasks/` or `ai-agents/sprints/`.
 
 ## Sprint
-Sprint 9
+Sprint 10
 
 > 📌 **Filed 2026-10-28 on an OWNER RULING**, given via `AskUserQuestion` in the `fkit-lead` session (driving
 > `/fkit-sprint-ship-loop`) and relayed to a spawned `fkit-producer` with no owner channel (ADR-021/037). ⛔ Not
@@ -19,7 +19,7 @@ Sprint 9
 > cannot close in Sprint 9.
 
 ## Priority
-44
+3
 
 > ⚠️ Priority 44 is append rank, NOT a merit ranking — flagged for owner confirmation.
 > **On merit this belongs directly below `0518`** (where it sits), because both check the same next game deploy and
@@ -33,34 +33,18 @@ Sprint 9
 fkit-producer
 
 ## Context
+Live check of [`0515`](../../done/0515-disable-the-humans-vs-nations-mode/brief.md), split out per its verification step 6.
 
-Live check of [`0515`](../../done/0515-disable-the-humans-vs-nations-mode/brief.md) (being closed at the time of filing; once
-it moves to `tasks/done/`, its mover repoints this link), split out at its close per the build-vs-verify rule (its
-verification step 6).
+What `0515` changes — the owner-approved **public mix only** variant (2026-10-28: “Public mix only”, “Hide (Recommended)”, and “Private lobbies are allowed for HvN”):
+- `HumansVsNations` drops out of public rotation (`TEAM_COUNTS` in `src/server/MapPlaylist.ts`); the mode remains available to restore.
+- The private-lobby host picker and single player still offer it, and the server accepts it in private lobbies. The operator-only, admin-token public-create route still accepts it; the master calls it with playlist configs.
+- Look for “Humans Vs Nations” (en) / “Люди Vs Нации” (ru), text key `public_lobby.teams_hvn`.
 
-What `0515` shipped — the owner-approved **"public mix only"** variant (owner choices 2026-10-28: *"Public mix only"*,
-*"Hide (Recommended)"*, and typed *"Private lobbies are allowed for HvN"*):
-- `HumansVsNations` removed from the public rotation list (`TEAM_COUNTS` in `src/server/MapPlaylist.ts`). The mode's code
-  is kept, so turning it back on is a one-line list edit.
-- **Not changed:** the private-lobby host picker and single player still offer it; the server still accepts it in a
-  private lobby. The operator-only, admin-token public create route also still accepts it (only the master calls it
-  today, with playlist configs).
-- The lobby label to look for: **"Humans Vs Nations"** (en) / **"Люди Vs Нации"** (ru), text key
-  `public_lobby.teams_hvn`.
+**How often it used to appear:** two of every five public lobbies were Team, and HvN was one of seven Team settings, about one in 17 public lobbies. No HvN in 50 public lobbies had about a 5% chance under the old mix. At about one new lobby per minute (`0367`), that is roughly an hour; analytics covers longer periods more cheaply.
 
-**How often it used to appear, so "long enough" has a number.** In the public mix 2 of every 5 lobbies are Team lobbies,
-and HvN was 1 of 7 Team settings: about **1 in 17 public lobbies**. Seeing no HvN in 50 public lobbies would happen by
-chance under the old rotation only about 5 % of the time. A new public lobby opens about once a minute (the 1-minute
-lobby window, task `0367`), so 50 lobbies is roughly an hour, not counting waits for players. Analytics (step 3) is the
-cheaper way to cover days.
-
-- **Entry gate:** the game deploy that ships `0515` is live (a game-server change; the deploy restarts the server, so
-  no HvN public lobby from before it can survive). There is no separate deploy task.
-- ⚠️ **Held-deploy caveat (from the `0509` close, 2026-10-28).** `0515` is not committed and not deployed. Any game
-  deploy from `dev` also ships the held `0488`/`0494`/`0495` client code. Which deploy carries `0515`, and with what, is
-  a deploy-time owner choice; weekend slot unless urgent (owner rule). Committed is not deployed.
-- **Who does what:** owned by the producer; **the owner runs every live step** (watching the lobby list, the pickers,
-  GameAnalytics). An agent may run read-only checks only where the owner allows it.
+- **Current entry gate (2026-12-04 carryover):** the game release under `0525` carrying `0515` is live. The game server restarts, so pre-release public HvN lobbies cannot survive; the profile release does not gate this check.
+- **Historical release caution:** the October close noted that a release from `dev` might carry held `0488`/`0494`/`0495` code. Confirm actual release contents at deploy time rather than relying on that older note.
+- **Who does what:** the producer owns the brief; the owner runs every live step (lobby list, pickers, GameAnalytics). An agent may run read-only checks only with separate owner permission.
 
 ## What to build
 
@@ -88,8 +72,7 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
    or keys.
 
 ## Notes
-
-- **Depends on:** 0515 — plus the game deploy that ships it (not a task)
+- **Depends on:** [0515](../../done/0515-disable-the-humans-vs-nations-mode/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** nothing
 - **Ships by:** nothing ships; it follows the game deploy that carries `0515`.
 - **Related:** `0518` (live check of `0509`, same deploy; the owner may batch the sessions), `0513` (same deploy),
@@ -104,3 +87,4 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
   `wiki/systems/glossary.md`) are `fkit-wiki`'s to refresh (per `0515`'s brief), not this task's.
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.
 - **No secrets, no personal data** in this folder.
+

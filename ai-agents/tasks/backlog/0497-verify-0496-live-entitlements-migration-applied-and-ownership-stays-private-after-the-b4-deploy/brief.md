@@ -7,7 +7,7 @@
 > of `0491` (all three boards, base-10). See `0492`'s brief for the full check.
 
 ## Sprint
-Sprint 9
+Sprint 10
 
 > 📌 **Filed on OWNER RULINGS of 2026-10-24**, given live via `AskUserQuestion` in the lead's Claude Code session,
 > relayed by `fkit-lead` (driving `/fkit-sprint-ship-loop` on Sprint 9) to a spawned `fkit-producer` with no owner
@@ -20,7 +20,7 @@ Sprint 9
 > If `0496`'s deploy misses Sprint 9, this task cannot close in Sprint 9; the roll-over is the producer's.
 
 ## Priority
-26
+1
 
 > ⚠️ Priority 26 is append rank, NOT a merit ranking — flagged for owner confirmation.
 > **On merit this belongs directly below `0496`**, because it checks that build's deploy and nothing else gates it.
