@@ -24,6 +24,8 @@ statement a `SELECT` (agent SSH to the boxes is blocked by the permission classi
   or citizenship after logging in again"*) has fired; check 7 is its detector idea run once.
 
 ## Outcome
+**2026-11-24 downstream update:** [[tasks/affected-player-citizenship-restoration]] closed on player-reported recovery and a case-only waiver of the ≥24-hour check. No field-by-field confirmation, verified SDK session or cause of the ID change follows from that report. Source: `ai-agents/tasks/done/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` — `2026-11-24 — Closure`. Earlier pending notes are historical.
+
 
 - **Outcome (A) on a three-profile chain** — owner ruling 2026-10-27, *"A now, merge after Yandex (Recommended)"*
   (option text: *"Call it A on our data; plan the merge tool (0503) now; run the restore (0504) only after Yandex

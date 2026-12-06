@@ -1,7 +1,9 @@
 # Incident 2026-10-25 — a paying player's citizenship and nickname "disappeared" (his Yandex player ID changed twice)
 
 **Date**: 2026-10-25
-**Status**: accepted *(page-type field; the incident remains open — `0504` recovery verification is pending)*
+**Status**: accepted *(case recovery reported; cause not established)*
+
+> **2026-11-24 — `0504` closed (agent-closed — not owner-verified).** Player reported recovering the original account, with no subsequent problems reported. The owner waived the ≥24-hour check for this case; it was not verified. Neither individual fields nor a verified SDK session were established. Case-specific support linkage and recovery do not show why the ID changed or prove a general ownership mechanism. [[tasks/receipt-assisted-identity-recovery]] remains NO-GO for automatic linking. Source: `ai-agents/tasks/done/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` — `2026-11-24 — Closure`.
 
 > 🚀 **2026-10-28 sync (`7a2ef92`) — the fixes are LIVE.** Profile box **`0.0.165-profile.1`** and live game **`0.0.167`**
 > deployed 2026-10-27: S1 `0506`, S2 `0510`, the merge tool `0503`, the popup `0507` and the held purchase-flow code are
@@ -65,7 +67,7 @@ first?"*: **"Merge tool + stop consuming"**. The work split into Sprint 9 tasks 
 |---|---|---|---|
 | `0502` | owner-run read-only checks: confirm the cause | ✅ Done — outcome (A) | [[tasks/lost-citizenship-cause-checks]] |
 | `0503` | owner-run profile merge tool (SSH-only, dry run first, audited) | ✅ Done — committed `962f427`, **not deployed** | [[tasks/profile-merge-tool]] |
-| `0504` | run the merge for the affected player | 🔄 In progress — owner-reported merge and immediate readback; fresh login and ≥24-hour follow-up pending | [[tasks/affected-player-citizenship-restoration]] |
+| `0504` | run the merge for the affected player | ✅ Done (agent-closed — not owner-verified), 2026-11-24; account recovery player-reported, ≥24-hour check waived | [[tasks/affected-player-citizenship-restoration]] |
 | `0505` | design + ADR: stop consuming permanent purchases | ✅ Done — spec + ADR-126 approved | [[tasks/stop-consuming-design]] |
 | `0506` | S1, profile box: server-owned consume policy, "held elsewhere", sightings | ✅ Done — committed `baaf2f8`, **not deployed** | [[tasks/stop-consuming-profile-box-s1]] |
 | `0507` | one-player message popup (contact links), targeted by a Yandex flag | ✅ Done — committed `baaf2f8`, **not deployed** | [[tasks/one-player-message-popup]] |

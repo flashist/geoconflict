@@ -37,6 +37,8 @@ is `0504`, the affected player's restore. Hub: [[decisions/incident-2026-10-25-l
   clarifications.
 
 ## Outcome
+**2026-11-24 case update:** [[tasks/affected-player-citizenship-restoration]] closed on player-reported recovery, not a field-by-field or SDK-session verification. The owner waived the ≥24-hour check for `0504` only; the standing merge checklist and fresh-approval requirements are unchanged. Source: `ai-agents/tasks/done/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` — `2026-11-24 — Closure`.
+
 
 - **Tests (worklog):** `npm run test:integration` 15 suites, 235/235 (new `ProfileMerge.it.test.ts`);
   `npm run test:scripts:docker` 55 passed, restore-drill fingerprint identical over 15 tables; full `npm test` 242

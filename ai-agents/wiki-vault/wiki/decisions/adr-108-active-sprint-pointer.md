@@ -3,6 +3,8 @@
 **Date**: 2026-08-24 *(updates: 2026-09-07, 2026-09-08)*
 **Status**: superseded in part by **fkit ADR-047** (upstream; owner-accepted as the superseding ADR 2026-09-24) — **the 2026-09-08 amendment still stands**. *(Was: accepted — re-confirmed in practice 2026-09-07, still unshipped upstream; scope widened by an in-place amendment 2026-09-08. The earlier wording below is kept in full.)*
 
+> **2026-12-06 — board status only:** [[decisions/sprint-9]] is archived (agent-closed — not owner-verified); [[decisions/sprint-10]] is planned with a Backlog banner, not started. The `Sprint Files` table in `ai-agents/sprints/plan-index.md` repoints Sprint 9 but still calls it in progress. The boards supersede that display text; no pointer policy changed or selector behavior tested.
+
 > 📌 **2026-10-16, later — status note (synced from `29811f0`, `plan-index.md`).** Sprint 8 was closed by
 > `/fkit-sprint-done` *(agent-closed — not owner-verified)*; its board is now **`ai-agents/sprints/done/plan-sprint-8.md`**.
 > **Sprint 9 is the one sprint `🔄 In progress`** (started 2026-10-16, owner ruling *"Start it now (Recommended)"*). The
@@ -172,6 +174,7 @@ The pointer is a **dotfile** so the existing `*.md` candidate scan never sees it
   A review finding that merely notes *"active-sprint can be wrong when several plans are open, absent a pointer"* is **closed by this ADR** — that is the recorded interim state, not a new defect.
 
 ## Related
+- [[decisions/sprint-10]] — planned, not active
 
 - [[systems/agent-conventions]] — the project's standing law on task and sprint vocabularies, and where the "ask by name" interim workaround lives in practice; also carries the two board-level status exceptions the dashboard still does not render
 - [[decisions/sprint-backlog]] — the two unsprinted boards, and where task `0001` — **the owner's chosen route, ruled 2026-09-08** — is tracked

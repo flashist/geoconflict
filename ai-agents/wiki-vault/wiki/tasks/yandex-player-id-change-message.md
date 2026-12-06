@@ -27,6 +27,8 @@ an English copy) that the **owner** sends through Yandex Games' own channel. Hub
   copy only. A grep of the draft for UUID, long-number and token shapes found none (2026-10-27).
 
 ## Outcome
+**2026-11-24 downstream update:** [[tasks/affected-player-citizenship-restoration]] closed on player-reported recovery; the owner waived the ≥24-hour check for this case only. No additional support answer, verified SDK session, field-by-field result or ID-change cause is established. Source: `ai-agents/tasks/done/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` — `2026-11-24 — Closure`.
+
 
 - **Sent 2026-10-27** to Yandex Games support — owner: *"I sent the message exactly as you showed it to me."* ⚠️ That
   copy included the **wrong candidate profile** (from `0502`'s first, wrong-name search). A **correction** naming the

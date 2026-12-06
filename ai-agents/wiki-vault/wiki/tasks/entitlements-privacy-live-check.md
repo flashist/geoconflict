@@ -2,7 +2,9 @@
 
 **Source**: `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md`; `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/worklog.md`
 **Status**: in-progress *(blocked)*
-**Sprint/Tag**: Sprint 9 · task 0497 · append rank 26
+**Sprint/Tag**: Sprint 10 · task 0497 · P1 (former Sprint 9 append rank 26)
+
+**2026-12-04 carryover:** [[decisions/sprint-10]] lists 0497 blocked on 0523. The November same-sprint exception below is historical placement. `0522` build and profile release are not `0523` results. The two PASS reports remain owner reports; manual checks 3/4 were not run. Source: `ai-agents/sprints/sprint-10.md` — `Addendum — 2026-12-04`.
 
 ## Goal
 Verify the B4 migration and ownership privacy, preserving owner-run checks and applying the owner-approved 2026-11-05 replacement criteria to the remaining acceptance.

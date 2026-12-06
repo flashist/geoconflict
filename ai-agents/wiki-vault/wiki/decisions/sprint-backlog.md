@@ -3,6 +3,8 @@
 **Date**: 2026-06-03
 **Status**: accepted
 
+> **At `7a5b3fb8`:** `ai-agents/sprints/backlog.md` still has 186 rows / 130 open; `ai-agents/sprints/sprint-backlog.md` still has 25 rows / 21 open. Both repoint Sprint 9 references to `ai-agents/sprints/done/plan-sprint-9.md` (anchors: `Create Sprint 9 board and move the task there` and `Task 7 — Leaderboard: Core System`, respectively). No placement, status or dependency change; `0234` remains an investigation, not leaderboard implementation.
+
 > **Board at `84711328`** — 186 rows, 130 open. Task 0520 adds an unscheduled identity investigation; no implementation or dependency change. Source: `ai-agents/sprints/backlog.md`, row `0520-investigate-yandex-progress-selection-identity-and-session-behavior`.
 
 > 🆕 **2026-10-28 sync (`7a2ef92`) — newest of all.** **`backlog.md`: 185 rows — 126 `🔲 Backlog` · 44 `➡️ Moved` · 8

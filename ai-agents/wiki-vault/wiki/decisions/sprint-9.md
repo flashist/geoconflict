@@ -1,7 +1,9 @@
 # Sprint 9 *(no theme name yet)*
 
 **Date**: 2026-10-16
-**Status**: proposed *(page-type field, kept while the sprint is open; the board is **`🔄 In progress — 2026-10-16`** — started by owner ruling *"Start it now (Recommended)"*; was ~~`🔲 Backlog — 2026-10-16` — created, NOT started~~)*
+**Status**: accepted *(board closed 2026-12-05, agent-closed — not owner-verified; was proposed while open)*
+
+> **Archived board at `7a5b3fb8`: 49 rows — 38 Done, 7 Moved, 4 Cancelled; 0 open.** The banner `Done — 2026-12-05` supersedes the December 4 addenda saying Sprint 9 remains in progress and `0525` is open. `0525` is recorded closed on Sprint 9; the December 4 owner ruling moved `0497`, `0518`, `0519` and `0523` to planned [[decisions/sprint-10]], retaining their original ranks here. Release smoke and Telegram receipt do not close those checks. `0504` closed on player-reported recovery and a case-only 24-hour waiver; `0521` is still NO-GO for automatic linking. Earlier snapshots below are history.
 
 > **Board at `84711328`** — 47 rows, 6 open: 0497 blocked; 0504 and 0522 in progress; 0518, 0519 and 0523 backlog. Tasks 0513, 0516 and 0521 closed with evidence limits. The other 41 rows are 34 done, 4 cancelled and 3 moved. At this cutoff the owner reported the 0504 merge; fresh login and the ≥24-hour follow-up were still pending. The owner accepted 0513 on popup-display evidence, not individual live-check passes. For 0516 only checks 6/7 passed in aggregate; 0521 ended in a no-go for automatic linking, not an implementation. Source: `ai-agents/sprints/plan-sprint-9.md`, task table.
 
@@ -170,7 +172,7 @@
 > - ⚠️ **Still no theme name, no goal, no scope** — the owner's to set. The *Context* / *Decision* sections below
 >   describe the board as created (1 row, not started) and are history.
 
-> Source: `ai-agents/sprints/plan-sprint-9.md` (and its row in `ai-agents/sprints/plan-index.md`).
+> Source: `ai-agents/sprints/done/plan-sprint-9.md` — `Done — 2026-12-05` banner and `Addendum — 2026-12-04`. The `ai-agents/sprints/plan-index.md` row now links to the archive but still describes the October in-progress board.
 
 > **2026-11-04 correction:** The older 0504 row below is a historical snapshot. Its brief now states in progress; the owner-reported merge and immediate readback are recorded, while fresh-login confirmation and the ≥24-hour follow-up remain pending. Source: `ai-agents/tasks/backlog/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` and `worklog.md`. This is not a fresh board census.
 
@@ -200,6 +202,9 @@ text, verbatim: ***"Create Sprint 9 board and move the task there"*** (relayed b
   the owner's ruling moved only `0469`. Whether they follow is not recorded.
 
 ## Related
+- [[decisions/sprint-10]] — four carryover checks; not started
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — 0525 release, not feature acceptance
+- [[tasks/affected-player-citizenship-restoration]] — 0504 bounded closeout
 - [[tasks/profile-privacy-grant-telemetry]]
 - [[tasks/profile-privacy-grant-metrics-verification]]
 - [[tasks/entitlements-privacy-live-check]]

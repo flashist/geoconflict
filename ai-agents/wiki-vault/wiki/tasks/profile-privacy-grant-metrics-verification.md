@@ -2,7 +2,9 @@
 
 **Source**: `ai-agents/tasks/backlog/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md`
 **Status**: backlog
-**Sprint/Tag**: Sprint 10 handoff per `0525` · task 0523 · former Sprint 9 append rank 47
+**Sprint/Tag**: Sprint 10 · task 0523 · P4 (former Sprint 9 append rank 47)
+
+**2026-12-04 carryover:** Confirmed as a Backlog row on [[decisions/sprint-10]], blocking only `0497`. The profile release does not establish metric arrival, release attribution or healthy collection; no observation window or result is verified here. Source: `ai-agents/sprints/sprint-10.md` — `Addendum — 2026-12-04`.
 
 ## Goal
 After 0522 deployment and confirmed metric arrival, verify privacy and new citizenship grants with release-attributed aggregate server metrics. This is owner-approved replacement acceptance for 0497, not an observed monitoring result.

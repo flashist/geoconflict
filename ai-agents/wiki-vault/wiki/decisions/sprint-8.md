@@ -3,6 +3,8 @@
 **Date**: 2026-09-29
 **Status**: accepted *(✅ **closed 2026-10-16** by `/fkit-sprint-done`, agent-closed — not owner-verified; ~~🔄 in progress since 2026-10-12~~ (started by owner ruling *"Mark it started (Recommended)"*); ~~`🔲 Backlog — 2026-09-29` — created, NOT started~~; was `proposed` while open)*
 
+> **2026-12-06 sync:** `ai-agents/sprints/done/plan-sprint-8.md` now points to archived `ai-agents/sprints/done/plan-sprint-9.md` (see the `Superseded by` banner). Pointer-only change: 55 rows, 39 Done, 15 Moved, 1 Cancelled; 0 open. October carryover history is unchanged.
+
 > 📌 **2026-10-28 sync (`7a2ef92`):** the last open former Sprint 8 row, **`0455`, is closed** (✅ 2026-10-28,
 > agent-closed — not owner-verified, on Sprint 9) — [[tasks/private-lobby-gameanalytics-funnel]]. All seven Sprint 8 rows
 > that moved to Sprint 9 are now closed. This board's only change in the window: three links repointed from `backlog/` to

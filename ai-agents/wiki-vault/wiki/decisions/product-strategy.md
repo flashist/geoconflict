@@ -3,6 +3,8 @@
 **Date**: 2026-04-16
 **Status**: accepted
 
+> **2026-12-06 sync:** `ai-agents/sprints/plan-index.md` (`Sprint Files`) repoints the Sprint 9 table entry to the archive but still says in progress and omits Sprint 10. Use the actual board banners: [[decisions/sprint-9]] closed 2026-12-05 (agent-closed — not owner-verified); [[decisions/sprint-10]] planned, not started. No strategy or experiments policy changed.
+
 > 📌 **2026-10-26 sync (`4e9160a`) — `plan-index.md`: the Leaderboard row (item 7) now points to Sprint 9.** Its sprint
 > cell reads ~~4~~ *(never added to the Sprint 4 plan; sat on `sprint-backlog.md`)* → **9**, with the investigation brief
 > `0234` — owner ruling 2026-10-24, *"#3, also bring the leaderboard-related task to the current sprint."* (given in the
@@ -132,7 +134,8 @@ Mobile deep optimization remains parked — desktop is the core audience. Revisi
 
 - [[decisions/sprint-7]] — created 2026-09-27, listed in `plan-index.md`; **active since 2026-09-29**; no theme or goal yet
 - [[decisions/sprint-8]] — *Paid Citizenship Perks and More Content*, created 2026-09-29, ~~not started~~ ~~in progress since 2026-10-12~~ ✅ closed 2026-10-16 (agent-closed — not owner-verified), no goal
-- [[decisions/sprint-9]] — created 2026-10-16, ~~not started~~ **active since 2026-10-16**, no name or goal; 9 rows
+- [[decisions/sprint-9]] — created and started 2026-10-16 (9 rows at that snapshot); archived 2026-12-05
+- [[decisions/sprint-10]] — planned carryover verification, not started
 
 - [[decisions/sprint-1]] — stop the bleeding
 - [[decisions/sprint-2]] — fix onboarding

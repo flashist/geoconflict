@@ -59,6 +59,8 @@ so the next case goes straight to the right profile record. Hub:
   copied here.
 
 ## Related
+- [[decisions/sprint-10]] — `0518` moved to P2; still listed blocked on the board
+- [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524` owner-confirmed topic receipt, not verification of the logged-in ID or guest marker
 
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence
 - [[features/feedback-button]] — the form and route this changes
@@ -67,4 +69,4 @@ so the next case goes straight to the right profile record. Hub:
 - [[tasks/lost-citizenship-cause-checks]] — task `0502`, the manual hunt this avoids next time
 - [[tasks/one-player-message-popup]] — task `0507`, the name-matched popup from the same incident
 - [[tasks/feedback-telegram-delivery-failure]] — task `0061`, the same Telegram delivery path
-- [[decisions/sprint-9]] — the board (rank 36; live check `0518` at 43)
+- [[decisions/sprint-9]] — build at rank 36; `0518`'s former rank 43 retained in the archive

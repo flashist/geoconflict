@@ -17,6 +17,8 @@ Track the game client/server and profile-server releases in one window, with sep
 - `0523` uses profile `0.0.167-profile.2`. Release health does not confirm metric arrival, release attribution, or healthy collection. Establish readiness before the seven full UTC days of observation. `0497` still waits on `0523`.
 
 ## Related
+- [[decisions/sprint-9]]
+- [[decisions/sprint-10]]
 - [[tasks/feedback-message-player-yandex-id]] — `0509`, included in the game release
 - [[tasks/disable-humans-vs-nations-public]] — `0515`, included in the game release
 - [[tasks/profile-privacy-grant-telemetry]] — `0522`, included in the profile release

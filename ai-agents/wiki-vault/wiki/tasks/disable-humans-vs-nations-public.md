@@ -53,6 +53,7 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
   are as written in their sources — not re-derived here.
 
 ## Related
+- [[decisions/sprint-10]] — `0519` moved to P3 (Backlog); no live feature acceptance recorded
 
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence
 - [[decisions/hvn-balance-pr70-no-ship]] — the cancelled balance attempt (`0119`)
@@ -63,4 +64,4 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
 - [[systems/glossary]] — `HumansVsNations` is a `playerTeams` value, not a `GameMode`; where Nations appear
 - [[systems/game-overview]]
 - [[systems/analytics]] — the `NationsTeam` leaf
-- [[decisions/sprint-9]] — the board (rank 41; live check `0519` at 44)
+- [[decisions/sprint-9]] — build at rank 41; `0519`'s former rank 44 retained in the archive

@@ -1,6 +1,6 @@
 # Prove ownership and design receipt-assisted identity recovery (task 0521)
 
-**Source**: `ai-agents/tasks/done/0521-prove-ownership-and-design-receipt-assisted-identity-repointing/brief.md`; `ai-agents/tasks/done/0521-prove-ownership-and-design-receipt-assisted-identity-repointing/findings.md`; `ai-agents/sprints/plan-sprint-9.md`
+**Source**: `ai-agents/tasks/done/0521-prove-ownership-and-design-receipt-assisted-identity-repointing/brief.md` — `proof/design packet delivered`; existing design history also cites its `findings.md`. Board: `ai-agents/sprints/done/plan-sprint-9.md`.
 **Status**: done (agent-closed — not owner-verified) — owner `fkit-architect`
 **Sprint/Tag**: Sprint 9 — the owner-confirmed top-next directive was satisfied 2026-11-05; P45 is append rank, not merit rank.
 
@@ -15,6 +15,8 @@ Produce one ownership-proof go/no-go and minimal, conditional identity-repointin
 - **Conditional design, not implemented or behaviorally verified:** coordinate both public-login and internal game-resolution creation paths, missing-row races, uniqueness, paid writers, proof and eligibility rechecks, and retries. A fresh verified B login would receive a P session; retained Q tokens, pages and matches stay Q, never redirected or upgraded to P. Old Q contexts may write ordinary progress for up to 24 hours; no Q-admitted match XP is promised to P. Restart must respect purchase and match guards. Source: findings, `Feature intent and narrow proposed operation`.
 
 ## Outcome
+**NO-GO unchanged.** The brief's artifact Verify PASS and closed-out review are for the decision packet, not runtime proof. SDK cases and new tests were not executed. [[tasks/affected-player-citizenship-restoration]] subsequently closed on player-reported recovery and a case-specific ≥24-hour waiver; that does not establish trustworthy cross-identity ownership or authorize automatic repointing. See [[decisions/incident-2026-10-25-lost-citizenship-player-id-change]].
+
 The proof/design packet is delivered; automatic linking remains **NO-GO**. Three supplied feasibility reports remain preserved; the first two report read-only inspection at `8378e143`, while the third reports source/ADR reads without its own frame. Fresh artifact Verify passed and the review ledger is closed-out. The sole low-severity R1 citation defect was corrected by a dated append, preserving the historical citation and packet. Source: worklog, `Original reports`, `Effective content citations` and `Finalization only`; review, `Coder response`; findings, `R1 localized citation clarification`.
 
 Both independent review passes were usable **reasoning-only second opinions**. Both reported actual read-only artifact, source/ADR and official-document checks; neither executed behavioral tests or SDK/race experiments. The primary actual model is unknown; the adversarial actual model was `gpt-6.1-sol`. Model diversity is unknown; a different model is recommended for a broader second opinion. No SDK save-choice observations, new tests, builds or production inspection were executed for the packet. Historical owner-run recovery and 0504's follow-up were not independently verified by these passes.
