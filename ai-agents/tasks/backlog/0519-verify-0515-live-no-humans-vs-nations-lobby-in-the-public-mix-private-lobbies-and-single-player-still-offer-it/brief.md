@@ -72,7 +72,7 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
    or keys.
 
 ## Notes
-- **Depends on:** [0515](../../done/0515-disable-the-humans-vs-nations-mode/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
+- **Depends on:** [0515](../../done/0515-disable-the-humans-vs-nations-mode/brief.md), [0525](../../done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** nothing
 - **Ships by:** nothing ships; it follows the game deploy that carries `0515`.
 - **Related:** `0518` (live check of `0509`, same deploy; the owner may batch the sessions), `0513` (same deploy),

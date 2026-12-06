@@ -78,7 +78,7 @@ Nothing. Owner-run live checks, recorded in this folder's `worklog.md`.
    "the id matched one record", never the id itself.
 
 ## Notes
-- **Depends on:** [0509](../../done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md), [0524](../../done/0524-restore-game-server-telegram-feedback-delivery/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
+- **Depends on:** [0509](../../done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md), [0524](../../done/0524-restore-game-server-telegram-feedback-delivery/brief.md), [0525](../../done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** nothing
 - **2026-11-24 owner ruling:** 0509 confirmed live; neither a submission nor receipt was reported. No resend. Keep 0518 blocked until human-confirmed receipt in the intended topic via the affected game-server path. That receipt does not verify either `Player:` case.
 - **Ships by:** nothing ships; it follows the game deploy that carries `0509`.

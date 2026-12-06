@@ -1,7 +1,7 @@
 # Disable the "Humans Vs Nations" Team Mode — Public Rotation Only (task 0515)
 
 **Source**: `ai-agents/tasks/done/0515-disable-the-humans-vs-nations-mode/brief.md` (`plan.md`, `worklog.md`, `review.md` in the same folder read as evidence)
-**Status**: done (agent-closed — not owner-verified) — closed 2026-10-28; committed in `2aa3cefb`, **not deployed** (`git tag --contains 2aa3cefb` → none, checked 2026-10-28)
+**Status**: done (agent-closed — not owner-verified) — closed 2026-10-28; committed in `2aa3cefb`; included in game `0.0.168` on 2026-12-05 per `0525`
 **Sprint/Tag**: Sprint 9, rank 41 (append rank, flagged; on merit directly below `0509`) / task `0515` / owner `fkit-coder`
 
 > ✅ **Closed 2026-10-28** via `/fkit-task-done` by a spawned `fkit-producer` at the CLOSE step of
@@ -38,7 +38,7 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
 
 ## Outcome
 
-- ⚠️ **Not deployed.** Ships with the next game deploy (weekend slot unless urgent). A game deploy stops every running
+- **Release update (2026-12-05):** `0525` confirms inclusion in game `0.0.168`, superseding the 2026-10-28 not-deployed check. Release smoke does not verify HvN behavior; `0519` is a Sprint 10 check. A game deploy stops every running
   game, so a `TeamPublic:…:NationsTeam` event after it is most likely a late-delivered event from an earlier game.
 - **Live check `0519`** (owner-run): watch the public lobby list (about 50 lobbies; HvN used to be about 1 in 17, per
   `0519`) and GameAnalytics `TeamPublic:…:NationsTeam` (should drop to about zero while other `TeamPublic` leaves keep
@@ -54,6 +54,7 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
 
 ## Related
 
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence
 - [[decisions/hvn-balance-pr70-no-ship]] — the cancelled balance attempt (`0119`)
 - [[decisions/cancelled-tasks]] — `0119`'s cancellation record
 - [[tasks/teams-mode-max-teams]] — the earlier change that kept HvN in `TEAM_COUNTS`

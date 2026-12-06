@@ -5165,3 +5165,6 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 
 ## 2026-12-04 — ingest
 - Ingested: `ai-agents/tasks/done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md` → updated [[wiki/tasks/profile-privacy-grant-telemetry]] from plan to agent-closed implementation; live verification remains with 0523.
+
+## 2026-12-05 — ingest
+- Ingested: `ai-agents/tasks/done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md` → created [[wiki/tasks/deploy-new-version-to-game-server-and-profile-servers]]; updated the catalog and four related task pages.

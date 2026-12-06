@@ -60,5 +60,5 @@ buying makes the buyer a full paid citizen, no new verification gate.
 
 ### Knock-on check
 
-Result recorded on the [Sprint 9](../../../sprints/plan-sprint-9.md) board's Notes line of 2026-10-24 for
+Result recorded on the [Sprint 9](../../../sprints/done/plan-sprint-9.md) board's Notes line of 2026-10-24 for
 this move.

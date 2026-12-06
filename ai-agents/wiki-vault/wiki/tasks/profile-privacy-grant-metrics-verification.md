@@ -2,7 +2,7 @@
 
 **Source**: `ai-agents/tasks/backlog/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md`
 **Status**: backlog
-**Sprint/Tag**: Sprint 9 · task 0523 · append rank 47
+**Sprint/Tag**: Sprint 10 handoff per `0525` · task 0523 · former Sprint 9 append rank 47
 
 ## Goal
 After 0522 deployment and confirmed metric arrival, verify privacy and new citizenship grants with release-attributed aggregate server metrics. This is owner-approved replacement acceptance for 0497, not an observed monitoring result.
@@ -14,9 +14,12 @@ After 0522 deployment and confirmed metric arrival, verify privacy and new citiz
 - If evidence is thin, extend once for seven full UTC days, then obtain an explicit owner decision; no automatic acceptance. Aggregate metrics do not prove billing, payment-dialog behavior, browser receipt or permanent privacy.
 
 ## Outcome
+The `0525` release record supplies profile `0.0.167-profile.2` for this check. Passing release smoke does not satisfy the metric-readiness gate or start the observation clock.
+
 Backlog; depends on 0522 and deployed arrival/readiness, and blocks 0497. No monitoring or new metric arrival is reported. Observation needs separate access authorization or attributed owner aggregate reports. Technical Verify and independent review precede closure. Sprint 9 placement exception covers 0522/0523 only; ranks are append ranks, not confirmed merit order. Source: `brief.md` — search for `Owner authority — 2026-11-05` and `Thin evidence`.
 
 ## Related
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` profile release handoff
 - [[tasks/profile-privacy-grant-telemetry]] — 0522 build
 - [[tasks/entitlements-privacy-live-check]] — 0497 amended acceptance
 - [[decisions/sprint-9]]

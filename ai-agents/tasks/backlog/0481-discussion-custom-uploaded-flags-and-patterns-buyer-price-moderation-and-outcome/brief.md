@@ -219,7 +219,7 @@ Record the answers and the outcome in this folder's `worklog.md`.
 
 - **Depends on:** 0010, 0011 — OWNER RULING 2026-10-24, live `AskUserQuestion` in the lead session, relayed by `fkit-lead` to a spawned `fkit-producer` (ADR-021/037); ⛔ not producer precedent. Verbatim *"Move it to backlog. Should be taken into work only after flags/patterns are re-enabled and in-apps for them are built/enabled properly."* and **"Paid flags live & selling (Recommended)"** (*"When plain paid flags (0010) are live and people buy them."*). Was ~~nothing~~.
 - **Blocks:** nothing
-- **Placement check (2026-10-24, after the move and the `Depends on:` edit):** see the [Sprint 9](../../../sprints/plan-sprint-9.md) Notes line of 2026-10-24 for this move.
+- **Placement check (2026-10-24, after the move and the `Depends on:` edit):** see the [Sprint 9](../../../sprints/done/plan-sprint-9.md) Notes line of 2026-10-24 for this move.
 - **Split from:** [`0343`](../../done/0343-discussion-parked-features-tied-to-paid-citizenship/brief.md) item E, by owner
   ruling 1 (2026-10-24). The other five talks: `0477` (nickname styling), `0478` (map voting), `0479` (clans), `0480`
   (coin economy), `0482` (leaderboard rewards). Order is the owner's (ruling 4); none waits on another.

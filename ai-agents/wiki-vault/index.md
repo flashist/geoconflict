@@ -134,11 +134,12 @@
 
 ## Tasks
 
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` done (agent-closed — not owner-verified): game `0.0.168` and profile `0.0.167-profile.2` passed release smoke; exact cutovers unknown; Sprint 10 feature verification separate.
 - [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: owner confirmed in-game feedback reached the intended Telegram topic; `0518` message contents remain unverified.
 - [[tasks/purchase-rewarded-metrics-2026-11]] — task 0516, done (agent-closed — not owner-verified): purchase/rewarded aggregate read; checks 1–5/8 FLAG / UNPROVEN, 6/7 aggregate PASS; nine scoped owner dispositions, evidence gaps retained.
 
-- [[tasks/profile-privacy-grant-telemetry]] — 0522 Sprint 9 done (agent-closed — not owner-verified): server metrics distinguish serialized profile privacy and fresh committed citizenship grants; live verification remains with 0523.
-- [[tasks/profile-privacy-grant-metrics-verification]] — 0523 Sprint 9 backlog; approved post-arrival monitoring criteria, not observed results.
+- [[tasks/profile-privacy-grant-telemetry]] — 0522 Sprint 9 done (agent-closed — not owner-verified): server metrics distinguish serialized profile privacy and fresh committed citizenship grants; included in `0.0.167-profile.2` per `0525`; live verification remains with 0523.
+- [[tasks/profile-privacy-grant-metrics-verification]] — 0523 Sprint 10 handoff per `0525`; approved post-arrival monitoring criteria, not observed results.
 - [[tasks/entitlements-privacy-live-check]] — 0497 blocked on 0523; two owner-run PASS reports preserved, original manual privacy/purchase checks NOT RUN.
 - [[tasks/receipt-assisted-identity-recovery]] — 0521, done (agent-closed — not owner-verified): ownership proof unestablished, automatic linking NO-GO; conditional repoint-only design.
 
@@ -203,7 +204,7 @@
 - [[tasks/vk-link]] — Experiment-gated VK community CTA on start/loading and game-end screens
 - [[tasks/nuke-trajectory-visibility]] — Sprint 4 visual polish making the nuke pre-launch targeting arc thicker
 - [[tasks/teams-mode-max-teams]] — 📌 **2026-10-28: HvN removed from `TEAM_COUNTS` by `0515` (committed, NOT deployed).** Sprint 4 server-side cap limiting regular public teams lobbies to 2, 3, or 4 teams
-- [[tasks/disable-humans-vs-nations-public]] — 🆕 task `0515`, **done (agent-closed — not owner-verified), closed 2026-10-28; committed `2aa3cefb`, NOT deployed.** Humans Vs Nations left out of the public rotation (`TEAM_COUNTS`), hidden not deleted; private lobbies and single player keep it (owner); `NationsTeam` doc updated; `0205` / `0476` affected; live check `0519`
+- [[tasks/disable-humans-vs-nations-public]] — task `0515`, **done (agent-closed — not owner-verified), closed 2026-10-28; committed `2aa3cefb`, included in game `0.0.168` per `0525`.** Humans Vs Nations left out of the public rotation (`TEAM_COUNTS`), hidden not deleted; private lobbies and single player keep it (owner); `NationsTeam` doc updated; `0205` / `0476` affected; live check `0519`
 - [[tasks/sprint4b-mini-mode-investigation]] — Sprint 4b investigation finding compact nation-spawn risks and confirming Duos/Trios/Quads AI-fill compatibility
 - [[tasks/sprint4b-duos-trios-quads]] — Sprint 4b public-only re-enable of Duos/Trios/Quads team-size modes with AI-fill coverage
 - [[tasks/sprint4b-compact-map-rotation]] — Sprint 4b public compact-map modifier plus Mini/Мини lobby badge
@@ -440,7 +441,7 @@
 - [[tasks/stop-consuming-profile-box-s1]] — 🚀 **2026-10-28: DEPLOYED 2026-10-27 (profile `0.0.165-profile.1`).** S1v `0511` ✅ closed 2026-10-28 ([[tasks/stop-consuming-profile-box-live-check]]). 🆕 task `0506` (S1), **done (agent-closed — not owner-verified), closed 2026-10-26; committed `baaf2f8`, not deployed.** Server-owned consume policy, optional verified caller on `/reconcile`, `heldElsewhere`, migration `011` sightings, shadow counters, `CONSUME_PERMANENT_PURCHASES = false`.
 - [[tasks/one-player-message-popup]] — 2026-11-06: live check `0513` done on owner acceptance, individual checks NOT RUN / UNPROVEN. Deployed 2026-10-27 in game `0.0.167`; task `0507` done (agent-closed — not owner-verified), closed 2026-10-26, committed `baaf2f8`. Start-screen popup with contact links for flag-matched names; names reach browsers (owner-accepted), excluded from analytics by design.
 - [[tasks/one-player-message-popup-live-check]] — task 0513 done (agent-closed — not owner-verified), owner-accepted 2026-11-06; live checks remain NOT RUN / UNPROVEN.
-- [[tasks/feedback-message-player-yandex-id]] — 🆕 task `0509`, **done (agent-closed — not owner-verified), closed 2026-10-28; committed `2aa3cefb`, NOT deployed.** Feedback reports carry the raw Yandex id (client-reported, unverified) on a `Player:` line in Telegram; guest marker; logs and analytics id-free; owner-accepted third-party-chat exposure; ADR-113 clarified; live check `0518`
+- [[tasks/feedback-message-player-yandex-id]] — task `0509`, **done (agent-closed — not owner-verified), closed 2026-10-28; committed `2aa3cefb`, included in game `0.0.168` per `0525`.** Feedback reports carry the raw Yandex id (client-reported, unverified) on a `Player:` line in Telegram; guest marker; logs and analytics id-free; owner-accepted third-party-chat exposure; ADR-113 clarified; live check `0518`
 - [[tasks/yandex-player-id-change-message]] — task 0508, done; case linkage evidence supplied 2026-11-04; other answers not established.
 - [[tasks/stop-consuming-client-s2]] — 🚀 **2026-10-28: DEPLOYED 2026-10-27 (live game `0.0.167`).** Pre-release T3 gate skipped by the owner; T3 passed live after; S2v `0512` ⛔ cancelled. 🆕 task `0510` (S2), **done (agent-closed — not owner-verified), closed 2026-10-26; committed `f7ce268`, not deployed.** Client consumes only what the server lists; quiet reloads; `held_elsewhere` offer and end state with Telegram/VK line; game deploy gated by `0512` (T3 blocks).
 - [[tasks/private-lobby-gameanalytics-funnel]] — 🆕 task `0455`, **done (agent-closed — not owner-verified), closed 2026-10-28.** 11 of 16 `0451` events seen in GameAnalytics (17–19 Oct); funnels "Private lobby: host" / "Private lobby: guest" and dashboard "Private lobbies" saved; owner: *"I looked at them, we're good here"*.

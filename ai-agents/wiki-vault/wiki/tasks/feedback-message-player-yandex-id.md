@@ -1,7 +1,7 @@
 # Add the Player's Stable Id to the In-Game Feedback Message That Reaches Telegram (task 0509)
 
 **Source**: `ai-agents/tasks/done/0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md` (`plan.md`, `worklog.md`, `review.md` in the same folder read as evidence)
-**Status**: done (agent-closed — not owner-verified) — closed 2026-10-28; committed in `2aa3cefb`, **not deployed** (`git tag --contains 2aa3cefb` → none, checked 2026-10-28)
+**Status**: done (agent-closed — not owner-verified) — closed 2026-10-28; committed in `2aa3cefb`; included in game `0.0.168` on 2026-12-05 per `0525`
 **Sprint/Tag**: Sprint 9, rank 36 (append rank, flagged) — from the 2026-10-25 lost-citizenship incident / task `0509` / owner `fkit-coder`
 
 > ✅ **Closed 2026-10-28** via `/fkit-task-done` by a spawned `fkit-producer` at the CLOSE step of
@@ -50,7 +50,7 @@ so the next case goes straight to the right profile record. Hub:
 - ⚠️ **Accepted trade-off (owner):** a real platform id now sits in a third-party chat. It is client-reported and can
   be forged — a lead, not proof (the `0424` "never an automatic merge" rule). Re-raise only if the id reaches another
   sink (logs, OTEL, analytics).
-- ⚠️ **Not deployed.** It reaches players with the next game deploy (weekend slot unless urgent). The held-deploy
+- **Release update (2026-12-05):** `0525` confirms inclusion in game `0.0.168`, superseding the 2026-10-28 not-deployed check. Release smoke does not verify Telegram receipt or message contents; `0518` is a Sprint 10 check. The historical held-deploy
   caveat in `0518` — that a game deploy from `dev` also ships held `0488`/`0494`/`0495` client code — may be **out of
   date**: those were deployed 2026-10-27 per [[decisions/sprint-9]]; the producer flagged this as not checked.
 - **Live check `0518`** (owner-run): send feedback logged in (Yandex id line) and as a guest (guest marker); watch for
@@ -60,6 +60,7 @@ so the next case goes straight to the right profile record. Hub:
 
 ## Related
 
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence
 - [[features/feedback-button]] — the form and route this changes
 - [[decisions/adr-113-internal-player-id]] — §3 kept; Consequences bullet clarified 2026-10-28
 - [[decisions/incident-2026-10-25-lost-citizenship-player-id-change]] — the incident that prompted it

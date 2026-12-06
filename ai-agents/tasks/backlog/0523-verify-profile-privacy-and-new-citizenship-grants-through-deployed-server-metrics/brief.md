@@ -102,7 +102,7 @@ limits cannot silently erase evidence needed for the extension.
     account data, IDs, tokens, receipts, addresses or payloads.
 
 ## Notes
-- **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md), [0525](../0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
+- **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md), [0525](../../done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
 - **Blocks:** [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md)
 - **2026-12-04 carryover:** 0523 and its dependent 0497 are now both in Sprint 10; the November Sprint 9 placement is historical. The profile release leg of 0525 must be live with confirmed metric arrival, release attribution and healthy collection. The game release does not gate this check. Preserve the seven-full-UTC-day observation window, with one further seven-day window for thin data and then explicit owner disposition.
 - 0516 is related, not a dependency; its client funnel work and window are not duplicated or changed.

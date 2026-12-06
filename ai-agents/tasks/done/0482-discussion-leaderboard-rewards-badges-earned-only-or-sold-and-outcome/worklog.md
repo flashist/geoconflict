@@ -23,7 +23,7 @@ core leaderboard definition investigation). Checked 2026-10-24 against the other
 [`0209`](../../backlog/0209-define-placement-semantics-and-fix-literal-one/brief.md) fix the **existing Yandex
 platform** leaderboard and are not what badges wait on; `0234` is the one this brief names as the badge
 build's blocker, and the one answer 2's option text names. `0234` moved into Sprint 9 the same day at rank
-19 (append rank, ADR-035) — see [`plan-sprint-9.md`](../../../sprints/plan-sprint-9.md) and `0234`'s brief.
+19 (append rank, ADR-035) — see [`plan-sprint-9.md`](../../../sprints/done/plan-sprint-9.md) and `0234`'s brief.
 
 ### 2 — "What brings badges back?"
 

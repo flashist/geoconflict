@@ -15,9 +15,10 @@ Measure what the profile server sends to unverified callers and when a purchase 
 ## Outcome
 **Agent-closed — not owner-verified.** Review closed out; all seven findings addressed. Targeted tests passed 247/247. The owner accepted a default run with 5,470 passes and three failures plus separate passes of those three cases, **not a green full run**; the cause was not established. PostgreSQL 16 integration passed 242/242 in a prior relayed run. After the final test-only fix, only the lost-COMMIT-acknowledgement case ran: one pass, 34 filtered out. See `worklog.md` — `Verification evidence` and `review.md` — `Coder response`.
 
-No deployment or live metric arrival was verified. The Sprint 9 exception covered 0522 and 0523 only; 0497 still waits for the production evidence from 0523.
+At build close, neither deployment nor live metric arrival had been verified. The 2026-12-05 release record (`0525`) confirms inclusion in profile `0.0.167-profile.2`; it does not establish live metric arrival, attribution, or healthy collection. The original Sprint 9 exception covered 0522 and 0523 only; 0523 now verifies in Sprint 10, and 0497 still waits for its production evidence.
 
 ## Related
+- [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` profile release evidence
 - [[tasks/profile-privacy-grant-metrics-verification]] — 0523 verifies deployed metric arrival and the monitoring window
 - [[tasks/entitlements-privacy-live-check]] — 0497 waits on 0523
 - [[decisions/sprint-9]]
