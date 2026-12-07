@@ -27,7 +27,7 @@ Sprint 10
 > never inserted (ADR-035); no row renumbered.
 
 ## Status
-🔲 Backlog
+🔄 In progress
 
 ## Owner
 fkit-producer
