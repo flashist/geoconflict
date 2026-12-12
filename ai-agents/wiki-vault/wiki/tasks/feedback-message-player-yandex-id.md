@@ -9,7 +9,7 @@
 > (medium) fixed; ledger `closed-out`; one accepted residual (the raw Yandex id in Telegram, by owner ruling). Full
 > `npm test` green **5435/5435 on a re-run** — run 1 had one `socket hang up` in
 > `tests/profile-server/LoginRoutes.test.ts` (untouched by this task; known supertest-flake family — likely, not
-> certain; no SIGSEGV). Live check: task `0518` (`🔲 Backlog`, Sprint 9).
+> certain; no SIGSEGV). The live check moved to Sprint 10 and was recorded separately in [[tasks/feedback-message-player-yandex-id-live-check]].
 
 ## Goal
 
@@ -53,13 +53,12 @@ so the next case goes straight to the right profile record. Hub:
 - **Release update (2026-12-05):** `0525` confirms inclusion in game `0.0.168`, superseding the 2026-10-28 not-deployed check. Release smoke does not verify Telegram receipt or message contents; `0518` is a Sprint 10 check. The historical held-deploy
   caveat in `0518` — that a game deploy from `dev` also ships held `0488`/`0494`/`0495` client code — may be **out of
   date**: those were deployed 2026-10-27 per [[decisions/sprint-9]]; the producer flagged this as not checked.
-- **Live check `0518`** (owner-run): send feedback logged in (Yandex id line) and as a guest (guest marker); watch for
-  "id could not be read" on a logged-in player.
+- **Live check `0518` (2026-12-12):** both Telegram display checks passed on game `0.0.168`. The owner skipped profile and privacy spot checks and approved closure with partial review. See [[tasks/feedback-message-player-yandex-id-live-check]].
 - How the owner maps an id to a profile record is in the task worklog (a read-only lookup, placeholders only) — not
   copied here.
 
 ## Related
-- [[decisions/sprint-10]] — `0518` moved to P2; still listed blocked on the board
+- [[decisions/sprint-10]] — `0518` moved to P2 and closed there.
 - [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524` owner-confirmed topic receipt, not verification of the logged-in ID or guest marker
 
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence

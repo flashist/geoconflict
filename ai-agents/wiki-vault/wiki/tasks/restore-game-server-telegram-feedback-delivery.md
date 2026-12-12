@@ -11,7 +11,7 @@ Verify that feedback submitted in the game reaches the intended Telegram topic t
 The acceptance check required a human to see the message in that topic. An HTTP success response, a healthy probe or a message from another sender would not qualify. No specific repair or cause is established.
 
 ## Outcome
-The owner confirmed receipt of in-game feedback in the intended topic, as relayed in the wiki handoff. That confirms delivery for this submission; the brief separately records the formal agent closure. Task `0518` can resume, but its signed-in and guest `Player:` lines remain unverified. The November 9 profile-proxy failure concerned another route; this receipt does not establish that route’s recovery.
+The owner confirmed receipt of in-game feedback in the intended topic, as relayed in the wiki handoff. This receipt cleared the delivery gate for `0518`. The later signed-in and guest `Player:` checks are recorded in [[tasks/feedback-message-player-yandex-id-live-check]]. The brief records the formal agent closure of `0524`. Recovery of the route affected by the November 9 profile-proxy failure remains unverified by this receipt.
 
 ## Related
 - [[decisions/sprint-10]]

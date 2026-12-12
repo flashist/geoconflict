@@ -27,7 +27,7 @@ Sprint 10
 > inserted (ADR-035); no row renumbered.
 
 ## Status
-🚧 Blocked — waiting for the Sprint 9 game release and human-confirmed receipt in the intended Telegram topic via the affected game-server path
+✅ Done (agent-closed — not owner-verified)
 
 ## Owner
 fkit-producer

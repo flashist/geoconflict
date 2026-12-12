@@ -235,4 +235,181 @@ Local document reads, deterministic selector/dashboard and exact byte/hash/diff 
 No source implementation, wiki writes, agent messages, live checks, flags, deployment,
 commits/push, task/sprint closure, mover or other status edit.
 
+## 2026-12-12 — Producer record of pickup and cleared blockers
+
+- The owner said **“Work on 0518”** in live Codex fkit-lead chat on 2026-12-12, immediately
+  after the status briefing asked whether to resume the blocked Telegram check. Provenance is
+  the Lead relay for this pickup. Exact time was not supplied. This authorizes pickup only.
+- The previous status was **🚧 Blocked — waiting for the Sprint 9 game release and human-confirmed receipt in the intended Telegram topic via the affected game-server path**.
+  Both entry blockers are cleared by the separate records below. The brief and Sprint 10 P2
+  status cell now read **🔄 In progress**. The December 4 carryover ruling and earlier placement
+  and release notes remain as history.
+- **Release.** [0525’s release evidence](../../done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md#release-evidence--2026-12-05-msk-utc0300)
+  records game client/server **0.0.168**, revision `b23f7b127f91f42c05dad0c595e2dd1a258a562f`,
+  including 0509. The source record dates first independent live confirmation to
+  **2026-12-05 22:58:29 MSK** and separately records the owner’s client/public-match smoke
+  report. The exact cutover time is unknown. A local Git read of that revision confirmed the
+  0509 client payload, R1 non-string guard, and server Telegram formatter with code-font ID
+  formatting. [0519’s worklog](../../done/0519-verify-0515-live-no-humans-vs-nations-lobby-in-the-public-mix-private-lobbies-and-single-player-still-offer-it/worklog.md)
+  also records the owner reporting client and server **0.0.168** for their game tab on December 12.
+  These are existing release and owner records. The producer made no live observation.
+- **Receipt.** [0524’s verification rule](../../done/0524-restore-game-server-telegram-feedback-delivery/brief.md#verification-steps)
+  requires human receipt in the intended topic through the affected game-server feedback path.
+  The [0524 wiki outcome](../../../wiki-vault/wiki/tasks/restore-game-server-telegram-feedback-delivery.md#outcome)
+  records the owner-confirmed in-game feedback receipt there, relayed in the December 2 wiki
+  handoff. The exact receipt time is unspecified in this record. This clears the delivery
+  blocker only. Neither 0518 `Player:` case is evidenced by that receipt or the release smoke.
+  The November 24 no-resend ruling still applies to the earlier submission.
+- **Approval and deferral.** The current [plan](plan.md) hashes to
+  `f9d149697f0114d7fe18184b91ac70e3e56b7786`. The [approval record](plan-review.md)
+  preserves the November 7 approval, the November 24 approval for that run, and the December 2
+  approval via owner TUI clarify at 18:47 UTC, **«Да, утверждаю план 0518»**. Plan §2 authorizes
+  the producer’s 0518-only nonterminal status and evidence edits. The November 7 deferral above
+  left DRAFT unit 1 pending and the plan accepted. A later ship-loop run still follows its
+  same-plan re-presentation and approval gate before spawning Build. This pickup starts no
+  Build and creates no plan approval.
+- **Next owner decision.** Lead presents the existing logged-in DRAFT unit 1 and asks through
+  `fkit_ask_owner` whether the owner will personally run it now or defer/report an access
+  blocker. Both required cases and the optional checks are still **NOT RUN**. The guest case
+  and optional checks remain separate later choices. No result or close permission was received.
+
+## 2026-12-12 — Producer record of signed-in case and guest draft
+
+**Signed-in case: PASS** under [plan.md](plan.md) §4. **Guest case: NOT RUN.** The optional profile
+lookup and privacy checks are **NOT RUN**. The owner has yet to decide whether to run or skip them.
+
+- **Owner choice**, live Codex `fkit-lead` via `fkit_ask_owner`, received by **16:48:57 UTC**, verbatim:
+  “I’ll run the signed-in check now”.
+- **Owner receipt report**, live Codex `fkit-lead` chat, verbatim: “The message has just just come”.
+  The exact receipt time and elapsed delivery time were not separately attested.
+- **Owner fresh-load confirmation**, follow-up `fkit_ask_owner` free text in live Codex `fkit-lead`,
+  received by **18:04:32 UTC**, verbatim:
+  “I reloaded the game before pressing the feedback button, waited for it to be loaded again. I showed you the message, you can see everything that was there.”
+- **Lead observation (redacted), relayed to the producer.** The matched labeled Telegram feedback
+  message showed Yandex context, game version **0.0.168**, and
+  `Player: Yandex id <id omitted> (client-reported, unverified)`. The identifier was visibly nonempty
+  and in code font. The message's own **Time** field was **2026-12-12 17:00:17.928 UTC**. One matched
+  initial submission, with no retry reported.
+- **Basis for PASS.** The result matches the signed-in case and the deployment recorded above
+  (G1 and 0525). The owner supplied the fresh-load and settled-load confirmation. The build label
+  comes from Telegram. A separate in-game build reading or SDK state measurement was not relayed.
+  The producer recorded the sanitized relay. The result establishes the required message display
+  and leaves identity and profile ownership unverified.
+
+### DRAFT unit 2 — guest case, awaiting a separate owner choice
+
+**DRAFT body** `0518 verification — guest case`
+
+In an existing, separate guest session inside Yandex, fresh-load the same confirmed deployment
+(**0.0.168**) and wait for the SDK to settle with no login. If a safe guest session or Telegram access
+is unavailable, keep the case **NOT RUN** and report the blocker. Submit the draft once through the
+in-game feedback UI and check Telegram for the actual message matching the label, UTC window,
+version and Yandex context. Report only the sanitized result.
+
+**PASS** requires the exact `Player: none — not logged in (guest)` line in that matched receipt.
+An id-bearing, unreadable-id or blank value in confirmed guest context is **FAIL**. Unknown or
+inconsistent context is **UNPROVEN**. An older-client marker or absent line is **UNPROVEN** and
+allows one fresh-load and repeat only after reconfirming the deployment and obtaining a separate
+owner submission choice. Persistent old or absent output or a version/context mismatch stops the
+check. For missing receipt, wait up to five minutes, then record **UNPROVEN** without resending.
+
+## 2026-12-12 — Producer evidence packet
+
+### Required Telegram checks
+
+The [approved plan](plan.md) §§4–7 governs this packet. The release and approval records are in
+the pickup entry above and [plan-review.md](plan-review.md). The deployment gate is established
+by the recorded 0525 release of game client/server **0.0.168**, including 0509.
+
+| Required case | Result | Evidence |
+| --- | --- | --- |
+| Signed-in | **PASS** | Prior signed-in entry above. Matched Yandex feedback on **0.0.168** showed a nonempty ID in code font with the client-reported, unverified label. Message Time **2026-12-12 17:00:17.928 UTC**. One matched initial submission, no retry reported. |
+| Guest | **PASS** | Owner confirmed a separate fresh-loaded, signed-out Yandex Games session. Matched Telegram feedback on **0.0.168** showed the exact guest marker below. One matched initial submission, no retry reported. |
+
+- **Guest readiness**, owner choice in live Codex `fkit-lead` via `fkit_ask_owner` on
+  **2026-12-12**, verbatim “I’ll run it in an existing guest session”.
+- **Guest fresh-load confirmation**, independently supplied by the owner after submitting the
+  guest feedback in the same live tool on **2026-12-12**, received by **18:24:23 UTC**.
+  Asked “Did you reload the separate signed-out Yandex Games session and wait for it to finish
+  loading before you sent the guest feedback?” The owner replied verbatim
+  “Yes, I reloaded and stayed signed out”.
+- **Lead observation (sanitized), relayed to the producer.** The matched labeled Telegram feedback
+  “0518 verification — guest case” arrived and showed Yandex context, game version **0.0.168**,
+  and the exact line `Player: none — not logged in (guest)`. The message's own **Time** field was
+  **2026-12-12 18:23:14.122 UTC**. Exact receipt time and elapsed delivery time were unreported.
+
+### Optional checks
+
+On **2026-12-12** in live Codex `fkit-lead` via `fkit_ask_owner`, received by **18:33:30 UTC**,
+the owner selected verbatim “Skip both. The required Telegram checks are enough for this task”.
+
+| Optional scope | Result | Reason |
+| --- | --- | --- |
+| Read-only profile lookup | **SKIPPED** | Owner accepted the required Telegram checks as sufficient. |
+| Privacy spot check of the received Telegram message for a session token or other secret | **SKIPPED** | Owner accepted the required Telegram checks as sufficient. |
+| Privacy spot check of this session's analytics requests for the Yandex ID | **SKIPPED** | Owner accepted the required Telegram checks as sufficient. |
+
+### Readiness and limits
+
+Ready for fresh coder **Verify**. The two mandatory checks passed for the observed Telegram
+output on **0.0.168**. The producer checked local records and the sanitized relay. Exact delivery
+latency, player identity, profile ownership and comprehensive privacy remain unverified. The
+optional scopes have no technical PASS. Task status is **🔄 In progress** and review is pending.
+
+### Owner confirmation of Yandex sign-in states
+
+In live Codex `fkit-lead` via `fkit_ask_owner` on **2026-12-12**, received by **18:42:35 UTC**:
+
+- Asked “Before sending feedback, could you see your existing Yandex test account signed in for the first test and the normal Yandex sign-in option available in the guest session?”
+- Owner selected “Yes, I saw both sign-in states after Yandex had loaded”.
+
+Before each submission, the owner observed the loaded Yandex UI with the existing test account
+signed in for the first case and the normal Yandex sign-in option visible in the separate,
+confirmed guest session for the second. This is owner-observed UI readiness. No new submission,
+instrumentation, or SDK logs accompany this confirmation. The evidence limits and optional
+**SKIPPED** results above still apply.
+
 ## Process-review — coder
+
+### 2026-12-12 — Round 1
+
+- **ADR-055 provenance.** Caller `fkit-lead`, worker role `Process-review`. Owner approval, verbatim:
+  "Approve 0518 Process-review in the two specified files". Received by **18:56:57 UTC on 2026-12-12**
+  via **live Codex fkit-lead fkit_ask_owner selected option**, as relayed by the Lead. The worker
+  relied on the relay for approval. Scope was limited to the coder-owned review response and this
+  reserved worklog section under plan §§2 and 8.
+- **Deployment gate established on recorded evidence.** The 0525 release record and local
+  `0.0.168` tag identify the same revision. The coder verified 0509 ancestry, the feedback
+  payload and R1 string guard, and the exact Telegram output branches and code font in that revision.
+  Deployment and live observations come from the existing release and sanitized case records.
+- **Live evidence.** Signed-in **PASS** for the nonempty, code-font ID with the client-reported,
+  unverified label. Guest **PASS** for the exact guest marker. Both receipts report **0.0.168**.
+  Fresh-load and loaded Yandex sign-in states are owner-reported. Receipt details are sanitized
+  Lead observations. Exact delivery latency, independent SDK state, signed identity and profile
+  ownership remain unverified. Profile lookup and both privacy spot checks are **SKIPPED**
+  by owner choice. Those skips leave live privacy unverified.
+- **Review.** Zero novel findings or suppressed items. No regression, oscillation, fix or new
+  accepted residual. No finding-driven follow-up. **🟡 Partial review — Codex unavailable**
+  / **[NOT model-diverse — INCOMPLETE]**. The ledger remains `in-review` and the close gate is pending.
+- **Checks.** Local plan/blob, wiki, ADR, release Git/source, sanitized evidence and section ownership
+  checks. The scoped Markdown diff check includes a direct check of the untracked ledger. Test,
+  lint, type, build, Docker/integration and browser checks were skipped for this artifact-only pass.
+  The coder performed no live checks.
+
+### Decision log (choices made unattended)
+
+- none
+
+## 2026-12-12 — Producer record of owner-directed closure decision
+
+- **Owner decision:** “Accept the partial review and approve closing 0518”.
+  Received by **19:36:16 UTC on 2026-12-12** via live Codex `fkit-lead`
+  `fkit_ask_owner`, as relayed to the producer. The choice was to close with the
+  partial review recorded or keep 0518 open. The owner had said, “We don't have a second model.”
+- **Basis for closure:** Signed-in and guest Telegram checks both **PASS** on deployed
+  **0.0.168**. Profile lookup and both privacy spot checks remain **SKIPPED** by owner
+  choice. The evidence limits above still apply.
+- **Review gate:** The routine ship-loop close stopped. The owner authorized a standalone
+  producer close for 0518 only. The ledger remains `in-review`, with
+  **🟡 Partial review — Codex unavailable** and **[NOT model-diverse — INCOMPLETE]**.
+  Model diversity remains unverified. Record the closure as **agent-closed — not owner-verified**.

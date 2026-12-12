@@ -41,7 +41,7 @@ The form originally had an optional email/Telegram contact field for follow-up. 
 | Timestamp | `Date.now()` |
 | Source screen | start screen or battle screen |
 | Device info | UA, screen resolution, CPU cores, RAM, GPU string (best-effort) |
-| Player (🆕 task `0509`, committed `2aa3cefb`, **not deployed** as of 2026-10-28) | The raw Yandex id, *"client-reported, unverified"*, on its own `Player:` line in Telegram (and a `Player` webhook field); guests get *"none — not logged in (guest)"*. Owner-ruled; logs and analytics stay id-free. See [[tasks/feedback-message-player-yandex-id]] |
+| Player (task `0509`, included in game `0.0.168`) | The raw Yandex id, *"client-reported, unverified"*, on its own `Player:` line in Telegram (and a `Player` webhook field). Guests get *"none — not logged in (guest)"*. The owner approved this display. The implementation excludes the ID from logs and analytics. See [[tasks/feedback-message-player-yandex-id]] for the implementation and [[tasks/feedback-message-player-yandex-id-live-check]] for the live display results and skipped privacy spot checks. |
 
 The last 3 match IDs are included silently — not shown to the player. See `ai-agents/tasks/done/0103-feedback-match-ids-simple/brief.md` for the match ID attachment implementation.
 
@@ -77,7 +77,7 @@ Submissions land in a simple list view: category, free text, attached context, t
 
 ## Related
 
-- [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: the owner confirmed in-game feedback arrived in the intended topic; `0518` still needs to check the `Player:` lines.
+- [[tasks/restore-game-server-telegram-feedback-delivery]] — `0524`: the owner confirmed in-game feedback arrived in the intended topic.
 - [[systems/analytics]] — analytics events from this feature
 - [[decisions/sprint-1]] — sprint where feedback button was built
 - [[decisions/hotfix-post-sprint2]] — HF-3 added `UI:Tap:*` events for tutorial skip buttons (same `UI:Tap` convention)
@@ -89,4 +89,5 @@ Submissions land in a simple list view: category, free text, attached context, t
 - [[decisions/sprint-backlog]] — backlog task `0300`: what the player should see when delivery fails
 - [[decisions/incident-2026-10-25-lost-citizenship-player-id-change]] — 2026-10-27 sync: the 2026-10-25 report that came only through this form (it carries the current display name only; `0509`, backlog, would add a stable player id)
 - [[tasks/one-player-message-popup]] — task `0507`: a way to write back to one player who reached us only through this form
-- [[tasks/feedback-message-player-yandex-id]] — task `0509` (2026-10-28): the raw Yandex id on its own labelled line in every report (committed, not deployed)
+- [[tasks/feedback-message-player-yandex-id]] — task `0509`, the `Player:` line shipped in `0.0.168`.
+- [[tasks/feedback-message-player-yandex-id-live-check]] — task `0518`, both Telegram display checks passed on `0.0.168` and the owner approved closure with partial review.
