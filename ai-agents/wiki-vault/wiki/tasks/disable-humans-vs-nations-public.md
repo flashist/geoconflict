@@ -7,7 +7,7 @@
 > ✅ **Closed 2026-10-28** via `/fkit-task-done` by a spawned `fkit-producer` at the CLOSE step of
 > `/fkit-sprint-ship-loop` (driven by `fkit-lead`). Built on the owner-approved plan's **"public rotation only"**
 > variant. Stateful review 1 round, R1 + R2 (both low) fixed; ledger `closed-out`. Full `npm test` green **on a re-run**
-> (run 1: one known-flake-shaped timeout in an untouched suite). Live check: task `0519` (`🔲 Backlog`, Sprint 9).
+> (run 1: one known-flake-shaped timeout in an untouched suite). Live check: [[tasks/humans-vs-nations-live-check]] (`0519`, Sprint 10).
 
 ## Goal
 
@@ -40,10 +40,9 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
 
 - **Release update (2026-12-05):** `0525` confirms inclusion in game `0.0.168`, superseding the 2026-10-28 not-deployed check. Release smoke does not verify HvN behavior; `0519` is a Sprint 10 check. A game deploy stops every running
   game, so a `TeamPublic:…:NationsTeam` event after it is most likely a late-delivered event from an earlier game.
-- **Live check `0519`** (owner-run): watch the public lobby list (about 50 lobbies; HvN used to be about 1 in 17, per
-  `0519`) and GameAnalytics `TeamPublic:…:NationsTeam` (should drop to about zero while other `TeamPublic` leaves keep
-  arriving); confirm private lobbies and single player still offer HvN. ⚠️ `0519` carries a held-deploy caveat that may
-  be out of date — see [[decisions/sprint-9]].
+- **Live check `0519` (2026-12-12):** the owner accepted closure with recorded gaps. Single Player and private gameplay
+  passed within their samples, and GameAnalytics passed for the measured windows. The owner reported seeing zero public
+  HvN, with quantitative public coverage and full private setup still unproven. See [[tasks/humans-vs-nations-live-check]].
 - **Follow-ups noted at close, not acted on:** `0205` ([[tasks/teams-bot-team-win-stall]]) — its measurements had HvN
   as the one public Team config that resolves (Nations win), so every public Team match is now exposed to the bot-team
   stall; `0476`'s hypothesis H4 (a public HvN loss) can no longer happen in public games after the deploy;
@@ -53,7 +52,7 @@ rather than balance it. HvN had been re-enabled in Sprint 3 (`0106`, [[decisions
   are as written in their sources — not re-derived here.
 
 ## Related
-- [[decisions/sprint-10]] — `0519` moved to P3 (Backlog); no live feature acceptance recorded
+- [[decisions/sprint-10]] — `0519` moved to P3 and closed with recorded gaps
 
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` game release evidence
 - [[decisions/hvn-balance-pr70-no-ship]] — the cancelled balance attempt (`0119`)

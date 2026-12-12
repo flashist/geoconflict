@@ -276,6 +276,11 @@ permanently-empty series, which reads as telemetry loss.
 > the master calls it today, with playlist configs). **Nothing is filtered.** ⚠️ Committed, not deployed as of
 > 2026-10-28. Source: `analytics-event-reference.md` § *Win Condition Events*; [[tasks/disable-humans-vs-nations-public]].
 
+> **2026-12-12 — `0519` GameAnalytics PASS.** Public `Threshold:NationsTeam` fell from 33 to 0 across the 2–4 and
+> 6–8 December 2026 UTC windows. `Threshold:HumanTeam` and `Threshold:BotTeam` were positive each day. The exact
+> `Timer:NationsTeam` filter returned zero in both windows. These client-match counts leave direct public-rotation
+> coverage unproven. See [[tasks/humans-vs-nations-live-check]].
+
 **Emitted at the DECISION POINT, above the clientless guard**, so the counter survives `0205` / `0211`
 removing that guard — it simply changes meaning. **`Match:WinCondition` carries its own denominator**
 (the leader leaf covers every leader), so the clientless rate needs no cross-event join.

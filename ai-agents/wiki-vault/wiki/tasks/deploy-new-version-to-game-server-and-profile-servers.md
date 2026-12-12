@@ -13,7 +13,7 @@ Track the game client/server and profile-server releases in one window, with sep
 
 ## Outcome
 - Exact cutover times are unknown for both releases. The owner accepted the labeled substitutes for recording and closing 0525 only; the brief retains the agent-closed marker. See the source heading `Release evidence — 2026-12-05 (MSK, UTC+03:00)`.
-- **Sprint 10 handoff:** `0518` and `0519` use game `0.0.168`. The smoke does not establish human Telegram receipt or message contents for `0518`, or Humans Vs Nations behavior for `0519`; feature acceptance was not run by this release task.
+- **Sprint 10 handoff:** `0518` and `0519` use game `0.0.168`. The smoke does not establish human Telegram receipt or message contents for `0518`, or Humans Vs Nations behavior for `0519`; feature acceptance was not run by this release task. See [[tasks/humans-vs-nations-live-check]] for the subsequent `0519` results.
 - `0523` uses profile `0.0.167-profile.2`. Release health does not confirm metric arrival, release attribution, or healthy collection. Establish readiness before the seven full UTC days of observation. `0497` still waits on `0523`.
 
 ## Related

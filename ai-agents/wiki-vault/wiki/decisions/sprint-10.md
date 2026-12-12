@@ -11,7 +11,7 @@ The owner approved moving four verification tasks in their source-board order on
 |---|---|
 | `0497` | P1, blocked on `0523`; two older PASS results are owner reports, and original manual privacy/purchase checks were not run. |
 | `0518` | P2, board still lists blocked. `0525` records the game release; `0524` records owner-confirmed delivery to the intended Telegram topic. Those do not establish the logged-in Yandex ID or guest marker. |
-| `0519` | P3, Backlog. Verify absence from the public HvN rotation and availability in private lobbies and single player. Deployment is not that verification. |
+| [[tasks/humans-vs-nations-live-check]] (`0519`) | P3, done (agent-closed — not owner-verified) on 2026-12-12 with owner-accepted gaps. Sampled Single Player and private gameplay passed. GameAnalytics passed. Quantitative public coverage and full private setup remain unproven. |
 | `0523` | P4, Backlog. Confirm metric arrival, release attribution and healthy collection before seven full UTC days; require eligible privacy exposure, zero observed disclosures, and at least three fresh acknowledged committed citizenship transitions. One seven-day extension for thin evidence, then explicit owner disposition; no automatic waiver. |
 
 ## Consequences
