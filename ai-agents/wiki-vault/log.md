@@ -5190,3 +5190,6 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 - Ingested: `ai-agents/tasks/done/0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/brief.md` → created [[wiki/tasks/feedback-message-player-yandex-id-live-check]]; updated [[wiki/features/feedback-button]], [[wiki/tasks/feedback-message-player-yandex-id]], [[wiki/tasks/restore-game-server-telegram-feedback-delivery]], [[wiki/tasks/deploy-new-version-to-game-server-and-profile-servers]], [[wiki/decisions/sprint-10]] and the catalog for 0518.
 - Supporting evidence: `ai-agents/tasks/done/0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/worklog.md` → recorded both display PASS results on `0.0.168`, owner-skipped profile and privacy spot checks, and explicit owner approval of closure with partial review.
 - Supporting evidence: `ai-agents/tasks/done/0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/review.md` → preserved the partial review, `in-review` ledger status and unverified model diversity.
+
+## 2026-12-17 — ingest
+- Ingested: `ai-agents/knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md` → updated [[wiki/decisions/product-strategy]] and [[wiki/tasks/purchase-rewarded-metrics-2026-11]] (backlink).

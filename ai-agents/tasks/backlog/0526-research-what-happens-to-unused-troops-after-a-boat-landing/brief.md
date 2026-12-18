@@ -4,13 +4,13 @@
 0526
 
 ## Sprint
-Sprint 10
+Backlog
 
 ## Priority
-5
+Unscheduled
 
 ## Status
-🔄 In progress
+🔲 Backlog
 
 ## Owner
 fkit-architect
@@ -29,6 +29,8 @@ No dependency on the Sprint 9 deploy; none of the four Sprint 10 carryover check
 - **Depends on:** nothing
 - **Blocks:** nothing
 
-⚠️ Priority 5 is append rank, NOT a merit ranking — flagged for owner confirmation.
+~~⚠️ Priority 5 is append rank, NOT a merit ranking — flagged for owner confirmation.~~
 
-**On merit this belongs directly below 0523**, because the four approved carryover checks retain their order and this independent research does not gate any of them. OWNER RULING, 2026-12-05 MSK, live fkit-lead Hermes clarify, relayed to fkit-producer: “Approve — add to Sprint 10; no existing checks wait on it”. Filing only; Sprint 10 remains planned, not started.
+~~**On merit this belongs directly below 0523**~~, because the four approved carryover checks retain their order and this independent research does not gate any of them. OWNER RULING, 2026-12-05 MSK, live fkit-lead Hermes clarify, relayed to fkit-producer: “Approve — add to Sprint 10; no existing checks wait on it”. Filing only; Sprint 10 remains planned, not started.
+
+2026-12-18 — OWNER RULING, live Codex chat, relayed verbatim: «Перенеси 0526 в Backlog, измени её статус на Open». This supersedes the 2026-12-05 Sprint 10 placement and rank. The canonical status for “Open” here is `🔲 Backlog`. The [research report](../../../knowledge-base/reports/2026-12-10-0526-boat-landing-troop-accounting.md) and [review](review.md) remain on file.

@@ -35,6 +35,7 @@ Independent reviewer and adversarial passes were usable and found no significant
 
 ## Related
 
+- [[decisions/product-strategy]] — December 2026 Yandex purchase research uses these counts and separates hypothetical sales from observed events.
 - [[systems/analytics]] — event and funnel interpretation
 - [[systems/shared-purchase-flow]] — purchase flow and live-check limits
 - [[tasks/rewarded-video-double-match-xp]] — rewarded-ad implementation and accepted residuals

@@ -89,6 +89,17 @@ Source: `ai-agents/sprints/plan-index.md`
 >   moved; its row now says so and points at `ai-agents/tasks/cancelled/`. [[decisions/cancelled-tasks]]
 >   is built from the cancelled briefs themselves, not from that file.
 
+### Yandex in-app purchases — research, 2026-12-17
+
+The report recommends tracing citizenship purchases before changing price or expanding the catalog. Nickname styling is the first proposed new item after the readability investigation (`0485`). This research leaves the accepted strategy and [[decisions/paid-items-purchase-rules]] unchanged.
+
+- **Code at `bb1da7b1`.** Only `citizenship` is registered. The profile can grant permanent items, but match servers still check legacy `flares` for territory patterns. The report found 31 patterns and no link to profile entitlements. Resolve ownership (`0009`) before selling cosmetics. The live catalog, remote settings and checkout were not rechecked.
+- **Historical evidence.** The last confirmed citizenship price was 249 Yan in September. From 28 October through 5 November, [[tasks/purchase-rewarded-metrics-2026-11]] counted 450 starts, 376 abandonments and 4 grant responses across the game. Abandonment includes errors and possible delayed grants. Subtracting both outcomes leaves a gap of 70 events. These events cannot establish lost orders, player conversion, price sensitivity or payouts.
+- **Illustrative economics.** Assuming 10,000 eligible signed-in viewers over 30 days and a provisional 499 Yan style, the low, base and high scenarios change gross sales by −248, +1,748 and +4,742 Yan. A style replacing citizenship adds only 250 Yan. An existing payer adds 499 Yan without further ad loss. Actual reach, repeat demand and net income remain unknown.
+- **Proposed check.** Reconcile confirmed payments, new grants, recoveries, tests and refunds over matching UTC periods. Pause expansion if charges and grants disagree. Measure the change in purchase and ad payouts less added costs per 10,000 viewers over 30 days, separating first and repeat buyers. Check lost ads over 90 days too.
+
+Source — `ai-agents/knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md`. See `Что уже умеет оплата и где разрыв`, `Что известно о спросе и деньгах`, `Сколько может добавить один стиль` and `Три приоритета и правила проверки`.
+
 ## Decision
 
 **Retention before monetization.** Sprint order follows this logic:
