@@ -39,6 +39,7 @@ The execution pipeline is the deterministic path from player action to state mut
 - Some execution names are historical: AI players currently reuse `FakeHumanExecution` through `ExecutionManager.aiPlayerExecutions()`
 - `player.setHasActed(true)` is applied for most gameplay intents inside `ExecutionManager`, so changing that rule affects win-condition and ghost-player behavior
 - `GameUpdate`s are the supported downstream contract; bypassing them for ad hoc UI state would break replay/catch-up assumptions
+- A hostile landing transfers ship cargo to an attack. The extra reserve debit observed in `0526` happens when that attack runs out of reachable land. See [[systems/boat-landing-troop-accounting]].
 
 ## Related
 

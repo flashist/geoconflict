@@ -3,6 +3,8 @@
 **Date**: 2026-06-03
 **Status**: accepted
 
+> **2026-12-19** — `ai-agents/sprints/backlog.md` has 187 rows, 131 open (128 Backlog and 3 Blocked), 44 Moved, 8 Done and 4 Cancelled. The new unranked row `Research what happens to unused troops after a boat landing` returns `0526` to Backlog. The [[systems/boat-landing-troop-accounting]] findings remain available. See `ai-agents/sprints/done/sprint-10.md` under `Addendum — 0526 returned to Backlog`.
+
 > **At `7a5b3fb8`:** `ai-agents/sprints/backlog.md` still has 186 rows / 130 open; `ai-agents/sprints/sprint-backlog.md` still has 25 rows / 21 open. Both repoint Sprint 9 references to `ai-agents/sprints/done/plan-sprint-9.md` (anchors: `Create Sprint 9 board and move the task there` and `Task 7 — Leaderboard: Core System`, respectively). No placement, status or dependency change; `0234` remains an investigation, not leaderboard implementation.
 
 > **Board at `84711328`** — 186 rows, 130 open. Task 0520 adds an unscheduled identity investigation; no implementation or dependency change. Source: `ai-agents/sprints/backlog.md`, row `0520-investigate-yandex-progress-selection-identity-and-session-behavior`.

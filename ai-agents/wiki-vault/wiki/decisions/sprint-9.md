@@ -3,6 +3,8 @@
 **Date**: 2026-10-16
 **Status**: accepted *(board closed 2026-12-05, agent-closed — not owner-verified; was proposed while open)*
 
+> **2026-12-19** — The archive now points to the archived [[decisions/sprint-10]] and the closed briefs for `0518`, `0519` and `0523`. The 49 rows still have zero open items. The moved rows preserve their original destination even where work moved again. See `ai-agents/sprints/done/plan-sprint-9.md` under `Superseded by [Sprint 10]`.
+
 > **Archived board at `7a5b3fb8`: 49 rows — 38 Done, 7 Moved, 4 Cancelled; 0 open.** The banner `Done — 2026-12-05` supersedes the December 4 addenda saying Sprint 9 remains in progress and `0525` is open. `0525` is recorded closed on Sprint 9; the December 4 owner ruling moved `0497`, `0518`, `0519` and `0523` to planned [[decisions/sprint-10]], retaining their original ranks here. Release smoke and Telegram receipt do not close those checks. `0504` closed on player-reported recovery and a case-only 24-hour waiver; `0521` is still NO-GO for automatic linking. Earlier snapshots below are history.
 
 > **Board at `84711328`** — 47 rows, 6 open: 0497 blocked; 0504 and 0522 in progress; 0518, 0519 and 0523 backlog. Tasks 0513, 0516 and 0521 closed with evidence limits. The other 41 rows are 34 done, 4 cancelled and 3 moved. At this cutoff the owner reported the 0504 merge; fresh login and the ≥24-hour follow-up were still pending. The owner accepted 0513 on popup-display evidence, not individual live-check passes. For 0516 only checks 6/7 passed in aggregate; 0521 ended in a no-go for automatic linking, not an implementation. Source: `ai-agents/sprints/plan-sprint-9.md`, task table.
@@ -172,7 +174,9 @@
 > - ⚠️ **Still no theme name, no goal, no scope** — the owner's to set. The *Context* / *Decision* sections below
 >   describe the board as created (1 row, not started) and are history.
 
-> Source: `ai-agents/sprints/done/plan-sprint-9.md` — `Done — 2026-12-05` banner and `Addendum — 2026-12-04`. The `ai-agents/sprints/plan-index.md` row now links to the archive but still describes the October in-progress board.
+> Source: `ai-agents/sprints/done/plan-sprint-9.md` — `Done — 2026-12-05` banner and `Addendum — 2026-12-04`.
+>
+> **2026-12-19 MSK correction** — The `Sprint directory` in `ai-agents/sprints/plan-index.md` now shows Sprint 9 as Done on 2026-12-05, with 49 rows, none open and four release checks moved to [[decisions/sprint-10]]. The October in-progress entry is under `History — status at the time of each entry`.
 
 > **2026-11-04 correction:** The older 0504 row below is a historical snapshot. Its brief now states in progress; the owner-reported merge and immediate readback are recorded, while fresh-login confirmation and the ≥24-hour follow-up remain pending. Source: `ai-agents/tasks/backlog/0504-restore-the-affected-players-citizenship-and-nickname-with-the-merge-tool-owner-run/brief.md` and `worklog.md`. This is not a fresh board census.
 
@@ -202,14 +206,14 @@ text, verbatim: ***"Create Sprint 9 board and move the task there"*** (relayed b
   the owner's ruling moved only `0469`. Whether they follow is not recorded.
 
 ## Related
-- [[decisions/sprint-10]] — four carryover checks; not started
+- [[decisions/sprint-10]] — received four release checks from Sprint 9 and closed 2026-12-19 (agent-closed — not owner-verified)
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — 0525 release, not feature acceptance
 - [[tasks/affected-player-citizenship-restoration]] — 0504 bounded closeout
 - [[tasks/profile-privacy-grant-telemetry]]
 - [[tasks/profile-privacy-grant-metrics-verification]]
 - [[tasks/entitlements-privacy-live-check]]
 
-- [[decisions/sprint-8]] — the active sprint, whose final deploy `0469` checks
+- [[decisions/sprint-8]] — active when `0469` was filed to check its final deploy, closed 2026-10-16
 - [[decisions/sprint-backlog]] — where `0469` was filed, and where `0460`/`0461`/`0463` still wait
 - [[tasks/news-catch-up-2026-10-17]] — task `0426`, the build `0469` verifies
 - [[decisions/product-strategy]] — `plan-index.md`, which lists this board

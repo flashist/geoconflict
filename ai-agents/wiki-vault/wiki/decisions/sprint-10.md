@@ -7,7 +7,7 @@
 The owner approved moving four verification tasks in their source-board order on 2026-12-04. The releases stay on [[decisions/sprint-9]] under [[tasks/deploy-new-version-to-game-server-and-profile-servers]]. Release smoke is not feature acceptance. Source: `ai-agents/sprints/done/sprint-10.md` — `Addendum — 2026-12-04`.
 
 ## Decision
-Sprint 10 closed 2026-12-19 MSK (agent-closed — not owner-verified). Sprint 11 had not started at closure. See `ai-agents/sprints/done/sprint-10.md` — `Closed by /fkit-sprint-done`.
+Sprint 10 closed 2026-12-19 MSK (agent-closed — not owner-verified). The archive has three done rows and two moves, with zero open. [[decisions/sprint-11]] had not started at closure. See `ai-agents/sprints/done/sprint-10.md` — `Closed by /fkit-sprint-done`.
 
 | Task | Current board placement and evidence limit |
 |---|---|
@@ -17,7 +17,7 @@ Sprint 10 closed 2026-12-19 MSK (agent-closed — not owner-verified). Sprint 11
 | `0523` | P4, done (agent-closed — not owner-verified) on 2026-12-19 MSK. The owner transferred verification to `0527` without a PASS. |
 
 ## Consequences
-- `0526` was the fifth row for independent research into unused troops after a boat landing. Filed 2026-12-05 at append rank P5; no carryover check waits on it. On 2026-12-18 the owner returned it to Backlog as Open. P5 is historical. Source: `ai-agents/sprints/done/sprint-10.md` — `Addendum — task 0526 added out of band` and `Addendum — 0526 returned to Backlog`.
+- `0526` was the fifth row for independent research into unused troops after a boat landing. See [[systems/boat-landing-troop-accounting]]. Filed 2026-12-05 at append rank P5; no carryover check waits on it. On 2026-12-18 the owner returned it to Backlog as Open. P5 is historical. Source: `ai-agents/sprints/done/sprint-10.md` — `Addendum — task 0526 added out of band` and `Addendum — 0526 returned to Backlog`.
 - The December 4 addendum placed both `0497` and `0523` in Sprint 10. On December 19 the owner moved only `0497` to Sprint 11. See `ai-agents/sprints/done/sprint-10.md` — `Addendum — 0497 moved`. P4 records the transfer of verification to `0527`. See `ai-agents/sprints/done/sprint-10.md` — `0523 — Verify profile privacy`.
 - **Sprint 11 P1 (Backlog)** — `0527` takes over the 19–25 December 2026 UTC readings and final assessment from [[tasks/profile-privacy-grant-metrics-verification]]. No new week. See `ai-agents/sprints/sprint-11.md` — `Addendum — task 0527 added out of band`.
 

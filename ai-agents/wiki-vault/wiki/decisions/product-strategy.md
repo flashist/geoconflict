@@ -3,6 +3,8 @@
 **Date**: 2026-04-16
 **Status**: accepted
 
+> **2026-12-19 MSK — No active sprint.** `ai-agents/sprints/plan-index.md` now records `active none` under `Current snapshot — 2026-12-19 MSK`. The `Sprint directory` lists [[decisions/sprint-9]] and [[decisions/sprint-10]] as archived (agent-closed — not owner-verified). [[decisions/sprint-11]] remains in Backlog. This resolves the December 6 discrepancy. Strategy and experiments policy are unchanged.
+
 > **2026-12-06 sync:** `ai-agents/sprints/plan-index.md` (`Sprint Files`) repoints the Sprint 9 table entry to the archive but still says in progress and omits Sprint 10. Use the actual board banners: [[decisions/sprint-9]] closed 2026-12-05 (agent-closed — not owner-verified); [[decisions/sprint-10]] planned, not started. No strategy or experiments policy changed.
 
 > 📌 **2026-10-26 sync (`4e9160a`) — `plan-index.md`: the Leaderboard row (item 7) now points to Sprint 9.** Its sprint
@@ -98,6 +100,8 @@ The report recommends tracing citizenship purchases before changing price or exp
 - **Illustrative economics.** Assuming 10,000 eligible signed-in viewers over 30 days and a provisional 499 Yan style, the low, base and high scenarios change gross sales by −248, +1,748 and +4,742 Yan. A style replacing citizenship adds only 250 Yan. An existing payer adds 499 Yan without further ad loss. Actual reach, repeat demand and net income remain unknown.
 - **Proposed check.** Reconcile confirmed payments, new grants, recoveries, tests and refunds over matching UTC periods. Pause expansion if charges and grants disagree. Measure the change in purchase and ad payouts less added costs per 10,000 viewers over 30 days, separating first and repeat buyers. Check lost ads over 90 days too.
 
+The report’s `5–17 декабря` row predates the handoff. On 19 December `0523` closed without a PASS and `0527` took over the weekly check. Even a verified server grant cannot establish revenue. See `ai-agents/sprints/sprint-11.md` under `Addendum — task 0527 added out of band`.
+
 Source — `ai-agents/knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md`. See `Что уже умеет оплата и где разрыв`, `Что известно о спросе и деньгах`, `Сколько может добавить один стиль` and `Три приоритета и правила проверки`.
 
 ## Decision
@@ -143,10 +147,11 @@ Mobile deep optimization remains parked — desktop is the core audience. Revisi
 
 ## Related
 
-- [[decisions/sprint-7]] — created 2026-09-27, listed in `plan-index.md`; **active since 2026-09-29**; no theme or goal yet
+- [[decisions/sprint-7]] — created 2026-09-27, started 2026-09-29 and closed 2026-10-09 (agent-closed — not owner-verified)
 - [[decisions/sprint-8]] — *Paid Citizenship Perks and More Content*, created 2026-09-29, ~~not started~~ ~~in progress since 2026-10-12~~ ✅ closed 2026-10-16 (agent-closed — not owner-verified), no goal
 - [[decisions/sprint-9]] — created and started 2026-10-16 (9 rows at that snapshot); archived 2026-12-05
-- [[decisions/sprint-10]] — planned carryover verification, not started
+- [[decisions/sprint-10]] — carryover verification, archived 2026-12-19 with three rows closed and two moved
+- [[decisions/sprint-11]] — Backlog. P1 `0527` took over the 19–25 December UTC readings and final assessment from `0523` without a PASS. P2 `0497` moved from Sprint 10 P1 and remains blocked on `0527`.
 
 - [[decisions/sprint-1]] — stop the bleeding
 - [[decisions/sprint-2]] — fix onboarding

@@ -5209,3 +5209,19 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 
 ## 2026-12-19 — ingest
 - Ingested: `ai-agents/sprints/done/sprint-10.md` → updated [[wiki/decisions/sprint-10]], [[wiki/tasks/entitlements-privacy-live-check]], [[wiki/tasks/profile-privacy-grant-metrics-verification]].
+
+## 2026-12-19 — ingest
+- Sync window: `7a5b3fb8a86716ef19c95b93816db7852e646d69` → HEAD (`826b38cc26fc84d7e66e3e875568165f9e39f336`)
+- Changed source files detected: 11 (32 distinct paths across 7 commits, excluding 20 backlog or working files and folding the former Sprint 10 path into its edited archive). 7 processed, 4 already covered. 2 pages created, 8 updated.
+- Ingested: `ai-agents/knowledge-base/reports/2026-12-10-0526-boat-landing-troop-accounting.md` → created [[wiki/systems/boat-landing-troop-accounting]], updated [[wiki/systems/execution-pipeline]]. Local probes only. No gameplay decision.
+- Ingested: `ai-agents/knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md` → updated [[wiki/decisions/product-strategy]]. The December 5–17 snapshot predates the transfer. Its old Sprint 10 link still points outside the archive.
+- Ingested: `ai-agents/sprints/backlog.md` → updated [[wiki/decisions/sprint-backlog]]. 187 rows, 131 open including unranked 0526.
+- Ingested: `ai-agents/sprints/done/plan-sprint-9.md` → updated [[wiki/decisions/sprint-9]]. Successor and brief links repointed, 49 rows, zero open.
+- Ingested: `ai-agents/sprints/done/sprint-10.md` → updated [[wiki/decisions/sprint-10]]. Three done and two moved. Closure and prior evidence limits preserved.
+- Ingested: `ai-agents/sprints/sprint-11.md` → created [[wiki/decisions/sprint-11]], updated [[wiki/tasks/durable-items-entitlements]], [[wiki/tasks/entitlements-privacy-live-check]] and [[wiki/decisions/product-strategy]]. Board in Backlog. 0497 moved to P2 and waits on 0527.
+- Ingested: `ai-agents/tasks/done/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md` → updated [[wiki/tasks/profile-privacy-grant-metrics-verification]] with the successor board link. Transfer without a PASS, no extension.
+- Skipped (already covered): `ai-agents/tasks/done/0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/brief.md` and `ai-agents/tasks/done/0519-verify-0515-live-no-humans-vs-nations-lobby-in-the-public-mix-private-lobbies-and-single-player-still-offer-it/brief.md` already ingested December 12 with closure limits intact. `ai-agents/tasks/done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md` and `ai-agents/tasks/done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md` only repoint links to closed briefs. Current handoffs already recorded.
+- Targeted lint: 283 outgoing page links across 10 touched pages, all indexed, resolving and reciprocal.
+
+## 2026-12-19 — ingest
+- Ingested: `ai-agents/sprints/plan-index.md` → updated [[wiki/decisions/sprint-9]], [[wiki/decisions/product-strategy]] and [[wiki/decisions/adr-108-active-sprint-pointer]]. The `Current snapshot — 2026-12-19 MSK` and `Sprint directory` now show Sprints 9 and 10 archived (agent-closed — not owner-verified), no active sprint and Sprint 11 in Backlog. No strategy or policy change.

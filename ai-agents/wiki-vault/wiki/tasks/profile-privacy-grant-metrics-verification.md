@@ -31,3 +31,4 @@ Assess server emission, privacy, citizenship and collection health separately. K
 - [[tasks/profile-privacy-grant-telemetry]] — 0522 build
 - [[tasks/entitlements-privacy-live-check]] — 0497 amended acceptance
 - [[decisions/sprint-9]]
+- [[decisions/sprint-11]] — weekly check and current dependency

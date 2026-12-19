@@ -26,3 +26,4 @@ The owner approved same-Sprint-9 tasks 0522 and 0523 as an exception to the next
 - [[tasks/durable-items-entitlements]] — 0496 build
 - [[systems/shared-purchase-flow]]
 - [[decisions/sprint-9]]
+- [[decisions/sprint-11]] — weekly check and current dependency
