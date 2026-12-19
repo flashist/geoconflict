@@ -464,8 +464,9 @@ export const FlagSchema = z
 export const PlayerCosmeticRefsSchema = z.object({
   flag: FlagSchema.optional(),
   color: z.string().optional(),
-  patternName: PatternNameSchema.optional(),
-  patternColorPaletteName: z.string().optional(),
+  patternName: PatternNameSchema.optional().catch(undefined),
+  // A malformed palette must not become an approved absence of a palette.
+  patternColorPaletteName: z.string().max(128).optional().catch(""),
 });
 
 export const PlayerPatternSchema = z.object({

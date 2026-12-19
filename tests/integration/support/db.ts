@@ -64,6 +64,13 @@ export function realProfileRepo(pool: Pool, inbox?: InboxSender): ProfileRepo {
       identities.resolveExistingPlayer(platform, platformUserId),
     resolveOrCreatePlayer: (platform, platformUserId, source) =>
       identities.resolveOrCreatePlayer(platform, platformUserId, source),
+    hasMappedEntitlement: (platform, platformUserId, playerId, productId) =>
+      identities.hasMappedEntitlement(
+        platform,
+        platformUserId,
+        playerId,
+        productId,
+      ),
     hasXpGrant: (playerId, kind) => profiles.hasXpGrant(playerId, kind),
   };
 }

@@ -2,28 +2,43 @@
  * @jest-environment jsdom
  */
 
-jest.mock("../../src/client/flashist/FlashistFacade", () => ({
-  FlashistFacade: {
-    instance: {
-      changeHref: jest.fn(),
-      windowOrigin: "http://localhost:9000",
-    },
-  },
-}));
-jest.mock("../../src/client/jwt", () => ({
-  getApiBase: jest.fn(() => "http://api.test"),
-  getAuthHeader: jest.fn(() => ""),
-}));
-jest.mock("../../src/client/Main", () => ({
-  getPersistentID: jest.fn(() => "persistent-id"),
-}));
 jest.mock("jose", () => ({
   base64url: {
     decode: (value: string) => Buffer.from(value, "base64url"),
   },
 }));
 
-import { fetchCosmetics } from "../../src/client/Cosmetics";
+jest.mock("../../src/client/Utils", () => ({
+  translateText: (key: string) => key,
+}));
+
+import { createHash } from "node:crypto";
+import "../../src/client/components/baseComponents/Modal";
+import { PatternButton } from "../../src/client/components/PatternButton";
+import { TerritoryPatternsModal } from "../../src/client/TerritoryPatternsModal";
+import {
+  fetchCosmetics,
+  loadSelectedPattern,
+  verifiedPatternProducts,
+} from "../../src/client/Cosmetics";
+import type { PurchaseProfileSnapshot } from "../../src/client/PurchaseOffer";
+import { UserSettings } from "../../src/core/game/UserSettings";
+import type { Cosmetics } from "../../src/core/CosmeticSchemas";
+import { PATTERN_ACCESS_POLICY } from "../../src/core/PatternAccess";
+
+const catalog: Cosmetics = {
+  patterns: Object.fromEntries(
+    Object.entries({
+      stripes_v: "ABMIVVU",
+      stripes_h: "ABMIDw8",
+      checkerboard: "ABMIpaU",
+      diagonal: "AHE4AQACAAQACAAQACAAQACAAAABAAIABAAIABAAIABAAIA",
+    }).map(([name, pattern]) => [
+      name,
+      { name, pattern, affiliateCode: null, product: null },
+    ]),
+  ),
+};
 
 describe("fetchCosmetics", () => {
   const originalFetch = global.fetch;
@@ -50,6 +65,249 @@ describe("fetchCosmetics", () => {
     expect(warn).toHaveBeenCalledWith(
       "Unable to load optional cosmetics config from /cosmetics.json: HTTP 404",
     );
-    expect(global.fetch).toHaveBeenCalledWith("/cosmetics.json");
+    expect(global.fetch).toHaveBeenCalledWith("/cosmetics.json", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  test("shares the load and keeps the last validated catalog on errors", async () => {
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => catalog,
+    });
+    await expect(
+      Promise.all([fetchCosmetics(), fetchCosmetics()]),
+    ).resolves.toEqual([catalog, catalog]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          patterns: { stripes_v: catalog.patterns.stripes_h },
+        }),
+      });
+    console.warn = jest.fn();
+    await expect(fetchCosmetics()).resolves.toEqual(catalog);
+    await expect(fetchCosmetics()).resolves.toEqual(catalog);
+  });
+});
+
+describe("pattern preferences", () => {
+  const settings = new UserSettings();
+
+  afterEach(() => {
+    localStorage.clear();
+    jest.restoreAllMocks();
+  });
+
+  test.each(["stripes_v", "stripes_h", "checkerboard"])(
+    "free %s is available with no login, resettable and retained during an outage",
+    async (name) => {
+      settings.setSelectedPatternName(`pattern:${name}`);
+      expect(settings.getSelectedPatternSelection()).toEqual({
+        patternName: name,
+      });
+      expect(settings.getSelectedPatternName(null)).toBeNull();
+      expect(localStorage.getItem("territoryPattern")).toBe(`pattern:${name}`);
+      expect(settings.getSelectedPatternName(catalog)).toEqual({
+        name,
+        patternData: catalog.patterns[name].pattern,
+      });
+      settings.setSelectedPatternName(undefined);
+      expect(settings.getSelectedPatternSelection()).toBeUndefined();
+      expect(settings.getSelectedPatternName(catalog)).toBeNull();
+    },
+  );
+
+  test.each([
+    "pattern:diagonal",
+    "pattern:mountain_ridge",
+    "pattern:circuit_board",
+    "pattern:stripes_v:fake_palette",
+    "stripes_v:",
+    "stripes_v:extra:field",
+    "pattern:constructor",
+  ])("rejects disabled or malformed preference %s", (ref) => {
+    settings.setSelectedPatternName(ref);
+    expect(settings.getSelectedPatternSelection()).toBeUndefined();
+    expect(
+      settings.getSelectedPatternName(catalog, ["test-product"]),
+    ).toBeNull();
+  });
+
+  test("a future paid mapping uses only the exact verified owner product", () => {
+    jest.replaceProperty(PATTERN_ACCESS_POLICY, "diagonal", {
+      kind: "paid",
+      enabled: true,
+      productId: "test-product",
+    });
+    settings.setSelectedPatternName("pattern:diagonal");
+    expect(settings.getSelectedPatternSelection()).toEqual({
+      patternName: "diagonal",
+    });
+    expect(settings.getSelectedPatternName(catalog)).toBeNull();
+    expect(
+      settings.getSelectedPatternName(catalog, ["other-product"]),
+    ).toBeNull();
+    expect(settings.getSelectedPatternName(catalog, ["test-product"])).toEqual({
+      name: "diagonal",
+      patternData: catalog.patterns.diagonal.pattern,
+    });
+    expect(settings.getSelectedPatternName(catalog)).toBeNull();
+    expect(localStorage.getItem("territoryPattern")).toBe("pattern:diagonal");
+  });
+
+  test("local game entry point loads the saved free pattern from the catalog", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => catalog });
+    try {
+      settings.setSelectedPatternName("stripes_h");
+      await expect(loadSelectedPattern(settings)).resolves.toEqual({
+        name: "stripes_h",
+        patternData: catalog.patterns.stripes_h.pattern,
+      });
+      settings.setSelectedPatternName("diagonal");
+      await expect(loadSelectedPattern(settings)).resolves.toBeNull();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  test("local launch uses the warm catalog while a refresh is pending", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => catalog });
+    await fetchCosmetics();
+    let rejectRefresh!: (error: Error) => void;
+    const pending = new Promise<Response>((_, reject) => {
+      rejectRefresh = reject;
+    });
+    global.fetch = jest.fn().mockReturnValue(pending);
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    const refresh = fetchCosmetics();
+    try {
+      settings.setSelectedPatternName("pattern:stripes_v");
+      await expect(
+        Promise.race([
+          loadSelectedPattern(settings),
+          new Promise((resolve) => setTimeout(() => resolve(null), 0)),
+        ]),
+      ).resolves.toEqual({
+        name: "stripes_v",
+        patternData: catalog.patterns.stripes_v.pattern,
+      });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem("territoryPattern")).toBe("pattern:stripes_v");
+    } finally {
+      rejectRefresh(new Error("offline"));
+      await expect(refresh).resolves.toEqual(catalog);
+      global.fetch = originalFetch;
+    }
+  });
+});
+
+describe("verified owner snapshot", () => {
+  const snapshot: PurchaseProfileSnapshot = {
+    isRevealed: true,
+    isChecking: false,
+    profile: {
+      isAuthoritative: true,
+      isVerifiedRead: true,
+      isCitizen: true,
+      isPaidCitizen: true,
+      xp: 0,
+      entitlements: ["citizenship"],
+    },
+    paidGrantConfirmed: true,
+    grantedThisPage: new Set(["citizenship"]),
+    heldElsewhere: new Set(),
+    canLogIn: false,
+  };
+  test("uses the verified read, never the purchase latch or an unknown view", () => {
+    expect(verifiedPatternProducts(snapshot)).toEqual(["citizenship"]);
+    for (const view of [
+      null,
+      { ...snapshot.profile!, isAuthoritative: false },
+      { ...snapshot.profile!, isVerifiedRead: false },
+      { ...snapshot.profile!, entitlements: null },
+    ]) {
+      expect(verifiedPatternProducts({ ...snapshot, profile: view })).toEqual(
+        [],
+      );
+    }
+    expect(verifiedPatternProducts({ ...snapshot, isChecking: true })).toEqual(
+      [],
+    );
+    expect(verifiedPatternProducts({ ...snapshot, isRevealed: false })).toEqual(
+      [],
+    );
+  });
+});
+
+describe("territory pattern picker", () => {
+  test("guest sees only default and free designs, clicks to preview and reset", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => catalog });
+    const encode = jest
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockImplementation(function (this: HTMLCanvasElement) {
+        const pixels = this.getContext("2d")!.getImageData(
+          0,
+          0,
+          this.width,
+          this.height,
+        ).data;
+        return `data:image/test;base64,${createHash("sha256").update(Buffer.from(pixels)).digest("base64")}`;
+      });
+    const modal = new TerritoryPatternsModal();
+    const preview = document.createElement("button");
+    modal.append(preview);
+    modal.previewButton = preview;
+    document.body.append(modal);
+    try {
+      await modal.open();
+      await modal.updateComplete;
+      expect(preview.getAttribute("aria-label")).toBe(
+        "territory_patterns.title",
+      );
+      const buttons = Array.from(
+        modal.querySelectorAll<PatternButton>("pattern-button"),
+      );
+      expect(
+        buttons.map((button) => button.pattern?.name ?? "default"),
+      ).toEqual(["default", "stripes_v", "stripes_h", "checkerboard"]);
+      await Promise.all(buttons.map((button) => button.updateComplete));
+      const initialPreview = preview.querySelector("img")?.src;
+      expect(initialPreview).toMatch(/^data:image/);
+      buttons[1].querySelector("button")!.click();
+      await modal.updateComplete;
+      expect(localStorage.getItem("territoryPattern")).toBe(
+        "pattern:stripes_v",
+      );
+      expect(preview.querySelector("img")?.src).not.toBe(initialPreview);
+      expect(modal.querySelector("o-modal")).toBeNull();
+
+      await modal.open();
+      await modal.updateComplete;
+      const defaultButton =
+        modal.querySelector<PatternButton>("pattern-button")!;
+      await defaultButton.updateComplete;
+      defaultButton.querySelector("button")!.click();
+      await modal.updateComplete;
+      expect(localStorage.getItem("territoryPattern")).toBeNull();
+      expect(preview.querySelector("img")?.src).toBe(initialPreview);
+    } finally {
+      global.fetch = originalFetch;
+      localStorage.clear();
+      modal.remove();
+      encode.mockRestore();
+    }
   });
 });

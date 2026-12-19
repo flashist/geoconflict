@@ -29,6 +29,8 @@
     happen.
 - **Built?** **No — not at this writing.** This ADR is accepted; `0332`'s build (slice A) is not yet written or
   deployed. Every "the game server now …" below describes the accepted design, not production.
+- **Corrections:** 2026-12-19 MSK, implementation status in the `0530` amendment below. ⚠️ = drifted
+  fact, ⛔ = overturned decision. Prior text is left byte-identical; Status stays `accepted`.
 
 ### Owner rulings — verbatim
 
@@ -335,6 +337,124 @@ important for us (developers/admins of the game)"*.
   Decision 6.
 - **Open point carried in ADR-115, not here:** whether a future per-player admin view counts as *"presented to
   players"* under ADR-115's re-raise trigger is undecided — owner's call if such a view is filed.
+
+## Amendment — 2026-12-19 MSK, `0530`: verified-only paid pattern admission
+
+Recorded by `fkit-architect` on the owner's approved `0530` plan relayed by Lead. The *Re-raise only if*
+trigger **"The owner wants any use to become verified-only"** has fired for a new use. Under
+[`decisions/README.md`](README.md) § *Immutability starts at `accepted`*, this records the invited trigger
+and owner follow-up rulings. Every prior line is left byte-identical; Status stays `accepted`.
+
+**Authority:** [`0530` (`enforce-pattern-ownership-from-profile-in-multiplayer`), approved plan](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/plan.md)
+§ *Owner approvals (verbatim)*, 2026-12-19 MSK, Mark through Lead:
+
+- Q5: «Один раз при входе в лобби, в пределах действующей сессии (рекомендую)».
+- Q6: «Сохранять обычное переподключение к начатому матчу без дополнительной проверки узора».
+- Plan approval: «Да, начать реализацию 0530».
+
+The approved plan's points 2–4 and the [`0530` brief](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md)
+§ *What to build* implement the missing trusted ownership check identified in the accepted
+[`0009` findings](../reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md) § 3.3.
+
+**Decision 5 policy, with the new use:**
+
+| Use | Unverified player | Authority |
+|---|---|---|
+| `xpCredit` | allow | Decision 5, original Q2 |
+| `citizenBadge` | allow | Decision 5, original Q3 |
+| `privateLobbyGate` | allow | Decision 5, original Q4 |
+| `approvedName` | allow | Decision 5, original Q5 |
+| Paid territory pattern, new multiplayer admission | deny | `0530` approved plan, points 2–4 |
+
+Default fill is available to everyone. Explicitly enabled free patterns require an approved selection
+and a valid local catalogue, independent of verification. Paid appearance requires a positive Profile
+decision for the exact requested pattern/palette and mapped durable product, vouched for the particular
+session and resolved player. The existing vouch mechanism checks the token's validity, verified claim,
+platform and internal player binding. Raw asserted identity, sticky `identityVerified`, carried citizen/name
+state, local refs, legacy flares and wildcard grants cannot authorize a paid pattern. The game's admission
+path checks the result for that request, current session generation, platform/internal identity and product
+mapping through the existing identity funnel and resolve path. The shared start roster freezes the permitted
+appearance once, with a valid catalogue and, for paid appearance, a decision before session expiry.
+Absent, false or malformed `verified` or an absent/denied/expired/mismatched/unavailable decision denies
+paid appearance. An invalid, disabled or unknown selection or invalid/unavailable catalogue also yields
+default fill without blocking ordinary play (Decision 6). Start never waits for a vouch.
+
+**Q5 and Q6 residuals:** ownership is a point-in-time lobby admission check, with a matching current identity
+mapping and entitlement in one Profile database snapshot (including merges, ADR-128). It remains usable
+within the same binding until session expiry and roster fixation; a later observed binding change invalidates
+it. There is no second mandatory ownership lookup at start or continuous revocation polling. A new session,
+account or match admission needs a fresh decision; a late valid token can be considered before start under
+the existing bounded resolve path. After start, ordinary reconnect retains the frozen slot appearance under
+the existing reconnect identity policy, even if a new Profile check would fail or the old session has expired.
+This is the owner's accepted Q6 residual, including no additional Profile-dependent reconnect gate. Late
+responses do not change the frozen roster. Re-raise if a grant survives expiry or a changed binding **at new
+admission/roster fixation**, crosses into a new match, the frozen appearance changes, or the owner revises Q5/Q6.
+
+**Privacy (Decision 7 and [shared purchase-flow spec](../reports/2026-10-24-design-shared-purchase-flow.md), OD-2):**
+only the verified owner view may disclose the ownership list. The authenticated backend resolve exchanges
+only the optional positive decision for the requested selection (including its product binding and expiry),
+with absence for all denial/unknown outcomes. The ownership list, grant, credential and private denial
+details stay out of public/unverified profile responses, peer messages, roster, archive, logs and telemetry.
+Peers see the permitted appearance. The initial policy retains existing territory/team and border colors,
+with no additional palettes. See `0011`'s approved candidate set and the `0530` brief.
+
+**Architecture and implementation status, verified against local working-tree code 2026-12-19:**
+
+- `src/profile-server/SessionVouch.ts` (`vouchForSession`), `src/profile-server/Routes.ts`
+  (`authorizeRequestedPattern`), `src/profile-server/PlayerIdentityRepository.ts` (`hasMappedEntitlement`),
+  and `src/core/profile/CreditContract.ts` (`PatternDecisionSchema`) provide request-bound positive evidence.
+  `src/server/ProfileApiClient.ts` (`resolvePlayer`) checks the response against the request, and
+  `src/server/GameServer.ts` (`runProfileResolve`, `matchCosmetics`, `start`) and `src/server/Privilege.ts`
+  (`matchesPatternDecision`, `resolvePattern`) apply it and freeze appearance. This is the appropriate
+  verified evidence for this use under Decisions 5–6; the original sticky vouch alone is insufficient.
+- Decision 5 and its re-raise trigger also explicitly call for a central per-use identity policy table and
+  a read at enforcement. The table above records the approved policy. The inspected code has the shared
+  item policy in `src/core/PatternAccess.ts` (`PATTERN_ACCESS_POLICY`) and the request-bound gate, but no
+  central executable identity policy table. This is an open structural alignment point for Lead/coder;
+  the approved plan does not explicitly waive that ADR requirement. Any policy read for paid admission
+  must use the fresh request-bound result. No change to the approved lifecycle or the original four uses
+  is inferred here.
+- A new game server with an old/rolled-back Profile reply lacks the required decision and falls back.
+  Decision 6's rollback rule still binds active enforcement. The local implementation leaves all six
+  candidates disabled (`PATTERN_ACCESS_POLICY`); compatible Profile then game backends are required before
+  enabling candidates or picker/sales (`0011`, `0529`). `0008` still owns catalogue failure hardening.
+  The existing `0397` notice re-raise requirement (EN/RU, including unverified non-citizens if affected) must
+  be addressed for player-visible enforcement; the approved `0530` plan defers picker/sales/UI activation.
+- `0530` is **under review**. The [worklog](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/worklog.md)
+  records local verification and limits; [review](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/review.md)
+  records R1 (optional ownership latency affecting citizen gate) and R2 (replacement-session admission
+  after invalidation), being handled by the coder. This amendment records the accepted design, not a review
+  verdict. No production validation or candidate activation is claimed by `0530`.
+
+> ⚠️ **2026-12-19 MSK — `0530` implementation evidence, verified against local working-tree code and
+> the review record.** The missing central policy and pending-review statements above are historical;
+> all preceding text is left byte-identical. Status stays `accepted`.
+>
+> `src/server/IdentityPolicy.ts` (`UNVERIFIED_IDENTITY_POLICY`, `identityAdmits`) now contains the four
+> original `allow` entries (`xpCredit`, `citizenBadge`, `privateLobbyGate`, `approvedName`) and
+> `paidPattern: "deny"`. `src/server/GameServer.ts` (`runProfileResolve`,
+> `identityAdmits("paidPattern", resolved.verified)`) reads the fresh resolve result, requiring literal
+> `true` alongside the existing admission, binding and exact-decision checks. Decision 5's structural
+> gap is resolved. Round 2 confirms alignment (see [worklog](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/worklog.md),
+> *ADR-124 Decision 5 alignment before Round 2*, and [review](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/review.md), *Coverage*).
+>
+> R1/R2/R3 are resolved: `Routes.ts` (`PATTERN_AUTHORIZATION_BUDGET_MS`) bounds the optional wait to
+> 500 ms from resolve entry; `GameServer.ts` (`acceptProfileSession`) retains eligibility for a distinct
+> valid replacement after invalidation; `PlayerIdentityRepository.ts`
+> (`MAX_PENDING_ENTITLEMENT_LOOKUPS`) caps outstanding optional reads at two, including queued acquisition,
+> until actual settlement. Round 3 is **Ready to merge**, with zero new confirmed defects and
+> review status `closed-out`. Q5/Q6 re-raise conditions remain unmet.
+> Both reviewers execute local real-pool probes with simulated SQL. Both passes used the same model.
+> A different model is recommended for a broader second opinion.
+>
+> Local test evidence in the worklog (*final narrow post-R3 PostgreSQL verification* and closeout):
+> pre-R3 full suite 5,557 passed, one Docker skip; post-R3 623/623 targeted tests, TypeScript and
+> targeted ESLint pass, and final isolated PostgreSQL 49/49 pass (earlier 47/49 retry failures have
+> unproven cause). The full suite is not rerun after R3. No production confirmation or activation;
+> all six candidates remain disabled. The [`0011` brief](../../tasks/done/0011-re-enable-territory-patterns/brief.md)
+> now includes *Account-confirmation notice before picker activation*, requiring the `0397` EN/RU
+> notice update and evaluation of affected unverified non-citizens before activation. The accepted
+> notice requirement and Q5/Q6 decisions stand.
 
 ## Related
 

@@ -29,6 +29,31 @@ function baseJoinMessage(): Record<string, unknown> {
   };
 }
 
+describe("0530: cosmetic references remain optional and fail soft", () => {
+  test.each(["<bad>", 123, "x".repeat(33)])(
+    "invalid name %j becomes absent",
+    (patternName) => {
+      const data = ClientJoinMessageSchema.parse({
+        ...baseJoinMessage(),
+        cosmetics: { patternName },
+      });
+      expect(data.cosmetics?.patternName).toBeUndefined();
+    },
+  );
+
+  test.each([null, 123, "x".repeat(129)])(
+    "invalid palette %j remains distinguishable from no palette",
+    (patternColorPaletteName) => {
+      const data = ClientJoinMessageSchema.parse({
+        ...baseJoinMessage(),
+        cosmetics: { patternName: "diagonal", patternColorPaletteName },
+      });
+      expect(data.cosmetics?.patternName).toBe("diagonal");
+      expect(data.cosmetics?.patternColorPaletteName).toBe("");
+    },
+  );
+});
+
 describe("ClientJoinMessageSchema yandexPlayerId", () => {
   test("accepts a string yandexPlayerId and preserves it", () => {
     const result = ClientJoinMessageSchema.safeParse({

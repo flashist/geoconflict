@@ -110,6 +110,8 @@ ADR-103 and this ADR). Absent those, *"a forged id shows a citizen's name"*, *"a
 name or a look-alike"*, *"the lobby poll exposes the approved name"* or *"the filter misses Russian words"*
 is **closeout of this ADR, not a new defect.**
 
+**2026-12-19 MSK follow-up (0531, unranked Backlog):** investigate the existing English `obscenity` matcher and stand-in mechanism for a configurable stop list affecting other players’ in-match displayed names. The owner wants own-name entry, self-view, nickname change/save, stored name and ordinary join unaffected by the list, with independent validation and moderation retained. Replacement, list contents and exact matching semantics remain open. Investigation only; ADR-115's accepted decisions and residuals stand. Source: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Context` and `What to build`; [[decisions/sprint-backlog]].
+
 ## Related
 
 - [[decisions/adr-103-identity-trust-seam]] — the seam this ADR extends to a third user
@@ -132,3 +134,4 @@ is **closeout of this ADR, not a new defect.**
 - [[decisions/adr-124-join-token]] — 2026-10-07: provides the `verified` bit; residual 1 stays open by owner ruling Q5 (*"Keep for unconfirmed"*)
 - [[tasks/join-token-identity-vouch]] — task `0332`, the join token (built, committed, not deployed) 📌 *2026-10-08 lint: deployed since — profile side in `0.0.156-profile.4`, game side in game `0.0.157`, both 2026-10-08 (`0396` worklog); live read still owed — `0405`.* — no longer this ADR's residual-1 exit
 - [[decisions/cancelled-tasks]] — `0323` (the mark), cancelled 2026-10-07; the second re-raise trigger has no filed candidate
+- [[systems/player-infrastructure]] — current name-display path and 0531 investigation

@@ -32,6 +32,7 @@ import { Client } from "../../src/server/Client";
 import { GameServer } from "../../src/server/GameServer";
 import { errorName } from "../../src/server/Logger";
 import { ProfileApiClient } from "../../src/server/ProfileApiClient";
+import { PrivilegeCheckerImpl } from "../../src/server/Privilege";
 
 const SENTINEL = "zz0332-sentinel-join-token";
 const SENTINEL_LATE = "zz0332-sentinel-late-token";
@@ -211,6 +212,93 @@ describe("the profile session token never leaks from the game server (task 0332)
       expect(gameInfoJson).not.toContain(sentinel);
       expect(startInfoJson).not.toContain(sentinel);
       expect(archiveJson).not.toContain(sentinel);
+    }
+  });
+
+  test("0530: only the rendered paid pattern reaches the start message and archive", async () => {
+    const productId = "test-private-pattern-product";
+    const log = testLogger();
+    const checker = new PrivilegeCheckerImpl(
+      {
+        patterns: {
+          diagonal: {
+            name: "diagonal",
+            pattern: "AAAAAQ",
+            affiliateCode: null,
+            product: null,
+          },
+        },
+      },
+      (value) => Buffer.from(value, "base64url"),
+      { diagonal: { kind: "paid", enabled: true, productId } },
+    );
+    const resolvePlayer = jest.fn().mockResolvedValue({
+      playerId: PLAYER_ID,
+      isCitizen: false,
+      verified: true,
+      patternDecision: {
+        patternName: "diagonal",
+        productId,
+        expiresAtMs: Date.now() + 30_000,
+      },
+    });
+    const server = new GameServer(
+      "game1234",
+      log,
+      0,
+      fakeConfig(),
+      GAME_CONFIG,
+      {
+        resolvePlayer,
+        creditMatch: jest.fn().mockResolvedValue(undefined),
+      } as unknown as ProfileApiClient,
+      undefined,
+      () => checker,
+    );
+    const ws = new MockWebSocket();
+    const client = new Client(
+      "aaaa1111" as ClientID,
+      "persistent-1",
+      null,
+      undefined,
+      undefined,
+      "127.0.0.1",
+      "player",
+      ws as never,
+      {},
+      "yx-a",
+      { patternName: "diagonal" },
+    );
+    client.profileSession = SENTINEL;
+    server.addClient(client, 0);
+    await flushPromises();
+    server.start();
+    await server.end();
+    expect(archive).toHaveBeenCalledTimes(1);
+    const sent = JSON.stringify(ws.send.mock.calls);
+    const archived = JSON.stringify((archive as jest.Mock).mock.calls);
+    expect(sent).toContain("diagonal");
+    expect(archived).toContain(
+      '"pattern":{"name":"diagonal","patternData":"AAAAAQ"}',
+    );
+    const surfaces = [
+      sent,
+      archived,
+      loggedText(log),
+      JSON.stringify(server.gameInfo()),
+    ];
+    for (const surface of surfaces) {
+      for (const privateValue of [
+        SENTINEL,
+        PLAYER_ID,
+        productId,
+        "patternDecision",
+        "expiresAtMs",
+        "requestedPattern",
+        "sessionKey",
+      ]) {
+        expect(surface).not.toContain(privateValue);
+      }
     }
   });
 });

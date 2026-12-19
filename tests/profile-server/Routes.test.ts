@@ -1,8 +1,11 @@
 import { Writable } from "stream";
+import type { Pool } from "pg";
 import request from "supertest";
 import winston from "winston";
+import type { PatternAccessPolicy } from "../../src/core/PatternAccess";
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
 import { logger } from "../../src/profile-server/Logger";
+import { PlayerIdentityRepository } from "../../src/profile-server/PlayerIdentityRepository";
 import { toPublicProfile } from "../../src/profile-server/PublicProjection";
 import {
   createApp,
@@ -875,6 +878,358 @@ describe("profile API routes", () => {
       const logged = chunks.join("\n");
       expect(logged).toContain("/internal/v1/players/resolve");
       expect(logged).not.toContain(SENTINEL);
+    });
+  });
+
+  describe("POST /internal/v1/players/resolve — requested pattern (0530)", () => {
+    const productId = "test_durable_item";
+    const policy: PatternAccessPolicy = {
+      stripes_v: { kind: "free", enabled: true },
+      diagonal: { kind: "paid", enabled: true, productId },
+      circuit_board: {
+        kind: "paid",
+        enabled: true,
+        productId: "test_other_item",
+      },
+      mountain_ridge: { kind: "paid", enabled: true, productId: null },
+    };
+    const selection = { patternName: "diagonal" };
+    const token = (playerId = PLAYER_ID, verified = true, nowMs = Date.now()) =>
+      bearerFor(playerId, { verified, nowMs }).slice("Bearer ".length);
+
+    function resolve(
+      repo: ProfileRepo,
+      requestedPattern: unknown,
+      sessionToken: unknown,
+    ) {
+      return request(
+        createApp(repo, undefined, undefined, undefined, TEST_SESSION_CONFIG, {
+          patternAccessPolicy: policy,
+        }),
+      )
+        .post("/internal/v1/players/resolve")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          platform: "yandex_games",
+          platformUserId: "yandex-1",
+          requestedPattern,
+          sessionToken,
+        });
+    }
+
+    test("even a verified owner session cannot probe the internal route without service authentication", async () => {
+      const owns = jest.fn().mockResolvedValue(true);
+      const repo = mockRepo({ hasMappedEntitlement: owns });
+      const res = await request(
+        createApp(repo, undefined, undefined, undefined, TEST_SESSION_CONFIG, {
+          patternAccessPolicy: policy,
+        }),
+      )
+        .post("/internal/v1/players/resolve")
+        .send({
+          platform: "yandex_games",
+          platformUserId: "yandex-1",
+          requestedPattern: selection,
+          sessionToken: token(),
+        });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ error: "unauthorized" });
+      expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
+      expect(owns).not.toHaveBeenCalled();
+    });
+
+    test("verified holder receives only the exact paid pattern decision bounded by session expiry", async () => {
+      const now = Date.now();
+      const owns = jest.fn().mockResolvedValue(true);
+      const res = await resolve(
+        mockRepo({ hasMappedEntitlement: owns }),
+        selection,
+        token(PLAYER_ID, true, now),
+      );
+      expect(res.status).toBe(200);
+      expect(owns).toHaveBeenCalledTimes(1);
+      expect(owns).toHaveBeenCalledWith(
+        "yandex_games",
+        "yandex-1",
+        PLAYER_ID,
+        productId,
+      );
+      expect(res.body).toEqual({
+        playerId: PLAYER_ID,
+        isCitizen: true,
+        displayName: "Commander",
+        verified: true,
+        patternDecision: {
+          ...selection,
+          productId,
+          expiresAtMs: (Math.floor(now / 1000) + 86400) * 1000,
+        },
+      });
+    });
+
+    test("a different durable product or no matching entitlement is denied without private details", async () => {
+      const owns = jest.fn(
+        async (_platform, _external, _internal, product) =>
+          product === productId,
+      );
+      const res = await resolve(
+        mockRepo({ hasMappedEntitlement: owns }),
+        { patternName: "circuit_board" },
+        token(),
+      );
+      expect(owns).toHaveBeenCalledWith(
+        "yandex_games",
+        "yandex-1",
+        PLAYER_ID,
+        "test_other_item",
+      );
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        playerId: PLAYER_ID,
+        isCitizen: true,
+        displayName: "Commander",
+        verified: true,
+      });
+    });
+
+    test.each([
+      ["absent", () => undefined],
+      ["unverified", () => token(PLAYER_ID, false)],
+      ["expired", () => token(PLAYER_ID, true, Date.now() - 86_400_000)],
+      ["other player", () => token("11111111-2222-4333-8444-555555555555")],
+      ["tampered", () => token() + "x"],
+    ])("%s session never probes ownership", async (_label, session) => {
+      const owns = jest.fn().mockResolvedValue(true);
+      const res = await resolve(
+        mockRepo({ hasMappedEntitlement: owns }),
+        selection,
+        session(),
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.verified).toBe(false);
+      expect(res.body).not.toHaveProperty("patternDecision");
+      expect(owns).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      undefined,
+      { patternName: "stripes_v" },
+      { patternName: "unknown" },
+      { patternName: "mountain_ridge" },
+      { ...selection, patternColorPaletteName: "global" },
+      { ...selection, productId },
+    ])("selection %p never probes ownership", async (requestedPattern) => {
+      const owns = jest.fn().mockResolvedValue(true);
+      const res = await resolve(
+        mockRepo({ hasMappedEntitlement: owns }),
+        requestedPattern,
+        token(),
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.verified).toBe(true);
+      expect(res.body).not.toHaveProperty("patternDecision");
+      expect(owns).not.toHaveBeenCalled();
+    });
+
+    test("the production policy leaves the paid candidates disabled", async () => {
+      const owns = jest.fn().mockResolvedValue(true);
+      const res = await request(
+        createApp(
+          mockRepo({ hasMappedEntitlement: owns }),
+          undefined,
+          undefined,
+          undefined,
+          TEST_SESSION_CONFIG,
+        ),
+      )
+        .post("/internal/v1/players/resolve")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          platform: "yandex_games",
+          platformUserId: "yandex-1",
+          requestedPattern: selection,
+          sessionToken: token(),
+        });
+      expect(res.status).toBe(200);
+      expect(res.body).not.toHaveProperty("patternDecision");
+      expect(owns).not.toHaveBeenCalled();
+    });
+
+    test("an authorization read failure preserves resolve and does not log private details", async () => {
+      const chunks: string[] = [];
+      const capture = new winston.transports.Stream({
+        stream: new Writable({
+          write(chunk, _encoding, callback) {
+            chunks.push(String(chunk));
+            callback();
+          },
+        }),
+      });
+      const session = token();
+      const owns = jest
+        .fn()
+        .mockRejectedValue(new Error(`${PLAYER_ID} ${session} ${productId}`));
+      logger.add(capture);
+      try {
+        const res = await resolve(
+          mockRepo({ hasMappedEntitlement: owns }),
+          selection,
+          session,
+        );
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({
+          playerId: PLAYER_ID,
+          isCitizen: true,
+          displayName: "Commander",
+          verified: true,
+        });
+      } finally {
+        logger.remove(capture);
+      }
+      const logged = chunks.join("\n");
+      expect(logged).toContain("pattern authorization unavailable");
+      for (const privateValue of [PLAYER_ID, session, productId]) {
+        expect(logged).not.toContain(privateValue);
+      }
+    });
+
+    test("a stalled optional ownership read still returns the verified citizen identity", async () => {
+      let finish!: (owned: boolean) => void;
+      const owns = jest.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      try {
+        const res = await resolve(
+          mockRepo({ hasMappedEntitlement: owns }),
+          selection,
+          token(),
+        ).timeout({ deadline: 2000 });
+        expect(owns).toHaveBeenCalledTimes(1);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({
+          playerId: PLAYER_ID,
+          isCitizen: true,
+          displayName: "Commander",
+          verified: true,
+        });
+      } finally {
+        finish?.(true);
+      }
+    });
+
+    test("timed-out ownership reads retain their capacity until SQL settles", async () => {
+      type OwnershipResult = { rows: { owned: boolean }[] };
+      const pending: {
+        resolve: (result: OwnershipResult) => void;
+        reject: (error: Error) => void;
+      }[] = [];
+      const query = jest.fn(
+        () =>
+          new Promise<OwnershipResult>((resolve, reject) => {
+            pending.push({ resolve, reject });
+          }),
+      );
+      const identities = new PlayerIdentityRepository({
+        query,
+      } as unknown as Pool);
+      const repo = mockRepo({
+        hasMappedEntitlement: (...args) =>
+          identities.hasMappedEntitlement(...args),
+      });
+      const expectedIdentity = {
+        playerId: PLAYER_ID,
+        isCitizen: true,
+        displayName: "Commander",
+        verified: true,
+      };
+      try {
+        const responses = await Promise.all(
+          Array.from({ length: 10 }, () =>
+            resolve(repo, selection, token()).timeout({ deadline: 2000 }),
+          ),
+        );
+        for (const response of responses) {
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(expectedIdentity);
+        }
+        expect(query).toHaveBeenCalledTimes(2);
+
+        const saturated = await resolve(repo, selection, token());
+        expect(saturated.body).toEqual(expectedIdentity);
+        expect(query).toHaveBeenCalledTimes(2);
+
+        pending[0].resolve({ rows: [{ owned: true }] });
+        pending[1].reject(new Error("ownership read failed"));
+        await Promise.resolve();
+        const recovered = Array.from({ length: 2 }, () =>
+          identities.hasMappedEntitlement(
+            "yandex_games",
+            "yandex-1",
+            PLAYER_ID,
+            productId,
+          ),
+        );
+        expect(query).toHaveBeenCalledTimes(4);
+        pending[2].resolve({ rows: [{ owned: true }] });
+        pending[3].resolve({ rows: [{ owned: true }] });
+        await expect(Promise.all(recovered)).resolves.toEqual([true, true]);
+
+        query.mockResolvedValue({ rows: [{ owned: true }] });
+        const granted = await resolve(repo, selection, token());
+        expect(granted.status).toBe(200);
+        expect(granted.body.patternDecision).toMatchObject({
+          ...selection,
+          productId,
+        });
+        for (const response of responses) {
+          expect(response.body).toEqual(expectedIdentity);
+        }
+      } finally {
+        for (const operation of pending) operation.resolve({ rows: [] });
+      }
+    });
+
+    test("a slow identity read leaves no optional ownership wait", async () => {
+      const repo = mockRepo({
+        hasMappedEntitlement: jest.fn().mockResolvedValue(true),
+      });
+      const originalResolve = repo.resolveOrCreatePlayer;
+      repo.resolveOrCreatePlayer = async (...args) => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 600));
+        return originalResolve(...args);
+      };
+      const res = await resolve(repo, selection, token());
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        playerId: PLAYER_ID,
+        isCitizen: true,
+        displayName: "Commander",
+        verified: true,
+      });
+      expect(repo.hasMappedEntitlement).not.toHaveBeenCalled();
+    });
+
+    test("expiry while ownership is being read denies the pattern", async () => {
+      const now = Date.now();
+      const owns = jest.fn(async () => {
+        jest.spyOn(Date, "now").mockReturnValue(now + 86_400_000);
+        return true;
+      });
+      try {
+        const res = await resolve(
+          mockRepo({ hasMappedEntitlement: owns }),
+          selection,
+          token(PLAYER_ID, true, now),
+        );
+        expect(res.status).toBe(200);
+        expect(res.body).not.toHaveProperty("patternDecision");
+        expect(owns).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
   });
 

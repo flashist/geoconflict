@@ -1,5 +1,13 @@
 import { Cosmetics } from "../core/CosmeticSchemas";
+import {
+  getPatternAccess,
+  PatternAccess,
+  PatternAccessPolicy,
+  PatternSelection,
+  PATTERN_ACCESS_POLICY,
+} from "../core/PatternAccess";
 import { decodePatternData } from "../core/PatternDecoder";
+import { PatternDecision } from "../core/profile/CreditContract";
 import {
   FlagSchema,
   PlayerColor,
@@ -14,27 +22,37 @@ type CosmeticResult =
 
 export interface PrivilegeChecker {
   isAllowed(flares: string[], refs: PlayerCosmeticRefs): CosmeticResult;
+  patternAccess(selection: PatternSelection): PatternAccess | undefined;
+  resolvePattern(
+    selection: PatternSelection,
+    decision?: PatternDecision,
+  ): PlayerPattern | undefined;
+}
+
+export function matchesPatternDecision(
+  selection: PatternSelection,
+  access: PatternAccess | undefined,
+  decision: PatternDecision | undefined,
+): decision is PatternDecision {
+  return (
+    access?.kind === "paid" &&
+    decision !== undefined &&
+    decision.patternName === selection.patternName &&
+    decision.patternColorPaletteName === selection.patternColorPaletteName &&
+    decision.productId === access.productId &&
+    decision.expiresAtMs > Date.now()
+  );
 }
 
 export class PrivilegeCheckerImpl implements PrivilegeChecker {
   constructor(
     private cosmetics: Cosmetics,
     private b64urlDecode: (base64: string) => Uint8Array,
-  ) { }
+    private patternPolicy: PatternAccessPolicy = PATTERN_ACCESS_POLICY,
+  ) {}
 
   isAllowed(flares: string[], refs: PlayerCosmeticRefs): CosmeticResult {
     const cosmetics: PlayerCosmetics = {};
-    if (refs.patternName) {
-      try {
-        cosmetics.pattern = this.isPatternAllowed(
-          flares,
-          refs.patternName,
-          refs.patternColorPaletteName ?? null,
-        );
-      } catch (e) {
-        return { type: "forbidden", reason: "invalid pattern: " + e.message };
-      }
-    }
     if (refs.color) {
       try {
         cosmetics.color = this.isColorAllowed(flares, refs.color);
@@ -57,45 +75,30 @@ export class PrivilegeCheckerImpl implements PrivilegeChecker {
     return { type: "allowed", cosmetics };
   }
 
-  isPatternAllowed(
-    flares: readonly string[],
-    name: string,
-    colorPaletteName: string | null,
-  ): PlayerPattern {
-    // Look for the pattern in the cosmetics.json config
-    const found = this.cosmetics.patterns[name];
-    if (!found) throw new Error(`Pattern ${name} not found`);
+  patternAccess(selection: PatternSelection): PatternAccess | undefined {
+    return getPatternAccess(selection, this.patternPolicy);
+  }
+
+  resolvePattern(
+    selection: PatternSelection,
+    decision?: PatternDecision,
+  ): PlayerPattern | undefined {
+    const access = this.patternAccess(selection);
+    if (
+      access?.kind !== "free" &&
+      !matchesPatternDecision(selection, access, decision)
+    ) {
+      return undefined;
+    }
+    const found = this.cosmetics.patterns[selection.patternName];
+    if (!found || found.name !== selection.patternName) return undefined;
 
     try {
       decodePatternData(found.pattern, this.b64urlDecode);
-    } catch (e) {
-      throw new Error(`Invalid pattern ${name}`);
+    } catch {
+      return undefined;
     }
-
-    const colorPalette = this.cosmetics.colorPalettes?.[colorPaletteName ?? ""];
-
-    if (flares.includes("pattern:*")) {
-      return {
-        name: found.name,
-        patternData: found.pattern,
-        colorPalette,
-      } satisfies PlayerPattern;
-    }
-
-    const flareName =
-      `pattern:${found.name}` +
-      (colorPaletteName ? `:${colorPaletteName}` : "");
-
-    if (flares.includes(flareName)) {
-      // Player has a flare for this pattern
-      return {
-        name: found.name,
-        patternData: found.pattern,
-        colorPalette,
-      } satisfies PlayerPattern;
-    } else {
-      throw new Error(`No flares for pattern ${name}`);
-    }
+    return { name: found.name, patternData: found.pattern };
   }
 
   isColorAllowed(flares: string[], color: string): PlayerColor {
@@ -109,8 +112,17 @@ export class PrivilegeCheckerImpl implements PrivilegeChecker {
   }
 }
 
-export class FailOpenPrivilegeChecker implements PrivilegeChecker {
+export class DefaultAppearancePrivilegeChecker implements PrivilegeChecker {
   isAllowed(flares: string[], refs: PlayerCosmeticRefs): CosmeticResult {
     return { type: "allowed", cosmetics: {} };
+  }
+
+  patternAccess(selection: PatternSelection): PatternAccess | undefined {
+    // Admission can obtain trusted ownership while rendering data is unavailable.
+    return getPatternAccess(selection);
+  }
+
+  resolvePattern(): undefined {
+    return undefined;
   }
 }

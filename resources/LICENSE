@@ -2,3 +2,18 @@ This work in this directory is licensed under the Creative Commons Attribution-S
 
 To view a copy of this license, visit http://creativecommons.org/licenses/by-sa/4.0/
 or send a letter to Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
+
+Territory patterns
+------------------
+Attribution: OpenFront LLC.
+Designs: stripes_v, stripes_h, checkerboard, diagonal, mountain_ridge,
+circuit_board.
+Source: https://github.com/openfrontio/OpenFrontIO/blob/822d08bb7cc4d14c75bc0882e326b2a07b10de75/resources/cosmetics/cosmetics.json
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+GeoConflict reuses the original bitmasks without changes and renders them
+with in-game territory and border colors, including team colors. The artwork
+and any distributed adaptations remain available under CC BY-SA 4.0.
+Restrictions on use within the game do not restrict the rights granted by
+the license.

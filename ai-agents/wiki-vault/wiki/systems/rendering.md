@@ -39,6 +39,10 @@ Rendering is a layered canvas pipeline on the client main thread. `GameRenderer`
 - A missing DOM custom element does not necessarily crash startup; several renderer bindings log errors and keep going
 - The compact-map boat interaction investigation ruled out `TransformHandler` coordinate mismatch as the cause: rendering and click hit-testing use the same map-center pivot and `screenToWorldCoordinates()` floors to integer tiles. See [[tasks/compact-map-click-interaction]] for the actual compact terrain shore-bit failure.
 
+### Territory patterns — local evidence, 2026-12-19 MSK
+
+0011 restores the existing `PatternDecoder`/`TerritoryLayer` path with existing territory/border/team colors and default. Real local Solo and earlier paused synthetic browser renderer checks passed within recorded scope. Earlier 13-owner scene with 272,699 owned tiles had matching colors from two constructed viewers and a successful 22-tile synthetic transfer after full repaint. At 4× renderer CPU throttling (M4 Pro), mean steady render was 5.814 → 5.975 ms (+2.8%), full-repaint spike 66 → 74 ms. This was a short paused-scene experiment, with no sustained incremental simulation, representative physical hardware, GPU/thermal or reliable memory delta. Post-fix initial Solo sample had two mismatches (2/241); four clean retry samples plus six further matches (24 timed samples, 5,812 comparisons, zero mismatches) did not reproduce it, cause unresolved. See [[tasks/territory-patterns]] and [[tasks/territory-patterns-pre-release-verification]] for source evidence and the mandatory actual two-browser/weak-device release checks.
+
 ## Related
 
 - [[systems/game-overview]] — project-level architecture context

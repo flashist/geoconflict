@@ -31,7 +31,7 @@ export class TerritoryLayer implements Layer {
   private alternativeImageData: ImageData;
   private borderAnimTime = 0;
 
-  private cachedTerritoryPatternsEnabled: boolean | undefined;
+  private cachedTerritoryPatternsEnabled: boolean;
 
   private tileToRenderQueue: PriorityQueue<{
     tile: TileRef;
@@ -70,7 +70,7 @@ export class TerritoryLayer implements Layer {
   ) {
     this.userSettings = userSettings;
     this.theme = game.config().theme();
-    this.cachedTerritoryPatternsEnabled = undefined;
+    this.cachedTerritoryPatternsEnabled = userSettings.territoryPatterns();
   }
 
   shouldTransform(): boolean {
@@ -423,6 +423,11 @@ export class TerritoryLayer implements Layer {
       now > this.lastRefresh + this.refreshRate
     ) {
       this.lastRefresh = now;
+      const patternsEnabled = this.userSettings.territoryPatterns();
+      if (patternsEnabled !== this.cachedTerritoryPatternsEnabled) {
+        this.cachedTerritoryPatternsEnabled = patternsEnabled;
+        this.game.forEachTile((tile) => this.paintTerritory(tile));
+      }
       this.renderTerritory();
 
       const [topLeft, bottomRight] = this.transformHandler.screenBoundingRect();
@@ -537,7 +542,14 @@ export class TerritoryLayer implements Layer {
       // Alternative view only shows borders.
       this.clearAlternativeTile(tile);
 
-      this.paintTile(this.imageData, tile, owner.territoryColor(tile), 150);
+      this.paintTile(
+        this.imageData,
+        tile,
+        owner.territoryColor(
+          this.cachedTerritoryPatternsEnabled ? tile : undefined,
+        ),
+        150,
+      );
     }
   }
 

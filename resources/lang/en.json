@@ -50,7 +50,7 @@
     "privacy_policy": "Privacy Policy",
     "terms_of_service": "Terms of Service",
     "reddit": "Reddit",
-    "license_text": "Based on OpenFront"
+    "license_text": "Based on OpenFront · Territory patterns: CC BY-SA 4.0"
   },
   "citizen_badge": {
     "tooltip": "Citizen",
@@ -120,7 +120,7 @@
   "citizenship_status": {
     "checking": "Checking your account…",
     "verified_paid": "Thank you for supporting the game! Your paid citizenship benefits are on.",
-    "unverified": "We couldn't confirm your account this time. If you bought citizenship, it's safe — you may just see ads until it's confirmed. Closing and reopening the game usually helps.",
+    "unverified": "We couldn't confirm your account this time. Any purchases you've made are safe. Until your account is confirmed, you may see ads and paid territory patterns are unavailable when joining new multiplayer matches. Closing and reopening the game usually helps.",
     "read_failed": "We couldn't load your profile right now. Nothing is lost — a restart usually helps.",
     "restart": "Restart game",
     "still_failing": "Still not working. Please try again a bit later — nothing is lost."

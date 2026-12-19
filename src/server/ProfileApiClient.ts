@@ -1,6 +1,7 @@
 import { Logger } from "winston";
 import { z } from "zod";
 import { ServerConfig } from "../core/configuration/Config";
+import type { PatternSelection } from "../core/PatternAccess";
 import {
   CreditBatchRequest,
   CreditBatchResponse,
@@ -94,6 +95,7 @@ export class ProfileApiClient {
   public async resolvePlayer(
     platformUserId: string,
     sessionToken?: string,
+    requestedPattern?: PatternSelection,
   ): Promise<PlayerResolveResponse | null> {
     if (!this.isConfigured()) {
       this.logDisabledOnce("resolvePlayer");
@@ -104,17 +106,19 @@ export class ProfileApiClient {
         platform: "yandex_games",
         platformUserId,
         ...(sessionToken !== undefined ? { sessionToken } : {}),
+        ...(requestedPattern !== undefined ? { requestedPattern } : {}),
       };
       // An id accepted at the 256-char join boundary can exceed the 128-char
       // contract; the server would 400 it anyway, so don't spend a request on it.
-      if (!PlayerResolveRequestSchema.safeParse(body).success) {
+      const request = PlayerResolveRequestSchema.safeParse(body);
+      if (!request.success) {
         // Never log the (untrusted) id value — length is enough to diagnose.
         this.log.warn(
           `not resolving player: id fails the resolve contract (id length ${platformUserId.length})`,
         );
         return null;
       }
-      const json = await this.postWithRetry(RESOLVE_PATH, body);
+      const json = await this.postWithRetry(RESOLVE_PATH, request.data);
       if (json === null) {
         this.log.warn(
           `player resolve failed after retries (retried on the next identity event or at credit time)`,
@@ -123,14 +127,26 @@ export class ProfileApiClient {
       }
       const parsed = PlayerResolveResponseSchema.safeParse(json);
       if (!parsed.success) {
-        this.log.warn(
-          `player resolve response failed validation: ${z.prettifyError(parsed.error)}`,
-        );
+        this.log.warn("player resolve response failed validation");
         return null;
       }
+      const decision = parsed.data.patternDecision;
+      const selection = request.data.requestedPattern;
+      if (
+        decision &&
+        (parsed.data.verified !== true ||
+          !request.data.sessionToken ||
+          !selection ||
+          decision.patternName !== selection.patternName ||
+          decision.patternColorPaletteName !==
+            selection.patternColorPaletteName ||
+          decision.expiresAtMs <= Date.now())
+      ) {
+        delete parsed.data.patternDecision;
+      }
       return parsed.data;
-    } catch (error) {
-      this.log.warn(`unexpected error resolving player: ${formatError(error)}`);
+    } catch {
+      this.log.warn("unexpected error resolving player");
       return null;
     }
   }
@@ -283,8 +299,10 @@ export class ProfileApiClient {
           `profile ${path} returned ${response.status} (attempt ${attempt}/${this.maxAttempts})`,
         );
       } catch (error) {
+        // Resolve errors may quote a malformed internal response or credential.
+        const detail = path === RESOLVE_PATH ? "" : `: ${formatError(error)}`;
         this.log.warn(
-          `profile ${path} request failed (attempt ${attempt}/${this.maxAttempts}): ${formatError(error)}`,
+          `profile ${path} request failed (attempt ${attempt}/${this.maxAttempts})${detail}`,
         );
       }
       if (attempt < this.maxAttempts && this.backoffMs > 0) {

@@ -163,7 +163,7 @@
 
 Goal: expand the game with historical and thematic map content. The commercial thesis is content-led conversion: use free historical multiplayer maps to validate demand, then sell paid campaign map packs once the Sprint 4 payment infrastructure is in place.
 
-> ⚠️ **Corrected 2026-08-09 — there is no "Sprint 5 cosmetics store".** The plan and this page both previously named one as a Sprint 6 dependency. It does not exist. The purchasable-cosmetics foundation is **Task 9 / `0010` (re-enable flags)** and **Task 9a / `0011` (territory patterns)**, which `plan-index.md:87-88` assigns to Sprint 4 but which appear in **no** sprint plan document — both sit unsprinted and blocked. Sprint 5's own cosmetics item (Task 15, custom uploaded flags/patterns) *also* depends on 9 and 9a. So the real prerequisite for paid map packs is **Tasks 9/9a, which are not scheduled anywhere.** See [[decisions/sprint-backlog]].
+> ⚠️ **Corrected 2026-08-09 — there is no "Sprint 5 cosmetics store".** The plan and this page both previously named one as a Sprint 6 dependency. It does not exist. The purchasable-cosmetics foundation is **Task 9 / `0010` (re-enable flags)** and **Task 9a / `0011` (territory patterns)**, which `plan-index.md:87-88` assigns to Sprint 4 but which appear in **no** sprint plan document — both sit unsprinted and blocked. Sprint 5's own cosmetics item (Task 15, custom uploaded flags/patterns) *also* depends on 9 and 9a. So the real prerequisite for paid map packs is **Tasks 9/9a, which are not scheduled anywhere.** See [[decisions/sprint-backlog]]. **2026-12-19 MSK placement update:** `0011` moved to Sprint 11 P6; `0529` handles pattern IAP in P7. `0010` remains on Backlog; the old unscheduled statement is historical.
 >
 > ⚠️ **A further prerequisite surfaced 2026-08-09:** cosmetic entitlements (`flares`) currently come from the **upstream OpenFront API**, not Geoconflict's own infrastructure. Selling anything gated by the privilege checker likely requires that to move first — task `0009`. See [[decisions/adr-102-privilege-refresher-fails-open]].
 
@@ -211,7 +211,7 @@ Source: `ai-agents/sprints/done/plan-sprint-6.md` *(moved from ~~`ai-agents/spri
 - [[decisions/sprint-3]] — original home of the mobile warning task before it was moved
 - [[decisions/sprint-4]] — payments and citizenship infrastructure Sprint 6 depends on
 - [[decisions/sprint-5]] — Task 15 (custom uploaded flags/patterns), itself dependent on Tasks 9/9a; **not** a source of store UI. Since 2026-09-26 its 16 non-launch rows (Task 15 among them) sit on this board
-- [[decisions/sprint-backlog]] — tasks `0009`, `0010`, `0011`: the real, unscheduled prerequisites for the paid map-pack purchase surface
+- [[decisions/sprint-backlog]] — tasks `0009`, `0010`, `0011`: the original prerequisites for the paid map-pack purchase surface; `0009` and `0011` moved to Sprint 11 on 2026-12-19 MSK (pattern IAP split into `0529`), flags `0010` remains on Backlog
 - [[decisions/adr-102-privilege-refresher-fails-open]] — the upstream entitlement-origin dependency behind any purchasable cosmetic
 - [[decisions/adr-108-active-sprint-pointer]] — this pre-scoped plan is the one `select-active` wrongly returned while all work was on Sprint 4
 - [[tasks/citizenship-go-live]] — the 2026-09-26 launch whose follow-ups (`0301`, `0302`, `0303`, `0307`, `0312`–`0318`) fill the top of this board

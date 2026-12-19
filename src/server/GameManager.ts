@@ -18,6 +18,7 @@ import {
 } from "./GameServer";
 import { formatError } from "./Logger";
 import { ProfileApiClient } from "./ProfileApiClient";
+import { PrivilegeChecker } from "./Privilege";
 
 export class GameManager {
   private games: Map<GameID, GameServer> = new Map();
@@ -31,6 +32,7 @@ export class GameManager {
     private config: ServerConfig,
     private log: Logger,
     private profileApiClient: ProfileApiClient,
+    private getPrivilegeChecker?: () => PrivilegeChecker,
   ) {
     setInterval(() => this.tick(), 1000);
   }
@@ -78,6 +80,7 @@ export class GameManager {
       },
       this.profileApiClient,
       creatorClientID,
+      this.getPrivilegeChecker,
     );
     this.games.set(id, game);
     return game;

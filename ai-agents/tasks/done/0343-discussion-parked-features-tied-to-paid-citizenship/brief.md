@@ -244,8 +244,8 @@ premium tier" — Task 11 is the coin economy, **item G of this brief** (moved h
 Citizens Only*.
 
 **Known dependencies / related work.** Needs flags [`0010`](../../backlog/0010-re-enable-flags-paid-non-country-cosmetic/brief.md)
-and patterns [`0011`](../../backlog/0011-re-enable-territory-patterns/brief.md) live first — both **blocked** — and behind
-them [`0009`](../../backlog/0009-self-host-upstream-openfront-api-dependency/brief.md). The personal inbox (8d) exists and the
+and patterns [`0011`](../../done/0011-re-enable-territory-patterns/brief.md) live first — both **blocked** — and behind
+them [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md). The personal inbox (8d) exists and the
 name-change review flow (`0067`, `0283`, `0312`–`0315`) is a working model for a review queue.
 
 **To discuss:**
@@ -303,8 +303,8 @@ Version*.
 **Known dependencies / related work.** The minimal rewarded-ads step (Task 6) has no brief and sits on the older
 board [`sprint-backlog.md`](../../../sprints/sprint-backlog.md) § *Task 6*. The cosmetics it would sell are flags
 [`0010`](../../backlog/0010-re-enable-flags-paid-non-country-cosmetic/brief.md) and patterns
-[`0011`](../../backlog/0011-re-enable-territory-patterns/brief.md) — both **blocked**, and behind them
-[`0009`](../../backlog/0009-self-host-upstream-openfront-api-dependency/brief.md) (cosmetic entitlements come from the
+[`0011`](../../done/0011-re-enable-territory-patterns/brief.md) — both **blocked**, and behind them
+[`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md) (cosmetic entitlements come from the
 upstream OpenFront API today). ⚠️ Item D of this brief (premium replays) says it needs "Task 11's tier" — see question 4.
 
 **To discuss:**
@@ -371,8 +371,8 @@ keeps members on the same team in team modes — no backend, no UI. Findings:
   [`0332`](../../done/0332-join-token-game-server-has-the-profile-server-vouch-for-a-verified-session/brief.md),
   [`0030`](../../backlog/0030-archive-s3-backed-citizen-gated/brief.md),
   [`0010`](../../backlog/0010-re-enable-flags-paid-non-country-cosmetic/brief.md),
-  [`0011`](../../backlog/0011-re-enable-territory-patterns/brief.md),
-  [`0009`](../../backlog/0009-self-host-upstream-openfront-api-dependency/brief.md),
+  [`0011`](../../done/0011-re-enable-territory-patterns/brief.md),
+  [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md),
   [`0234`](../0234-leaderboard-core-system-definition/brief.md),
   [`0210`](../../backlog/0210-singleplayer-platform-leaderboard-reporting-policy/brief.md),
   [`0152`](../../done/0152-investigate-clans-system/brief.md).

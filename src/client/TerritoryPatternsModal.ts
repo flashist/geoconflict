@@ -1,18 +1,13 @@
-import type { TemplateResult } from "lit";
 import { html, LitElement, render } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
-import { UserMeResponse } from "../core/ApiSchemas";
-import { ColorPalette, Cosmetics, Pattern } from "../core/CosmeticSchemas";
+import { Cosmetics, DefaultPattern } from "../core/CosmeticSchemas";
 import { UserSettings } from "../core/game/UserSettings";
+import { canSelectPattern } from "../core/PatternAccess";
 import { PlayerPattern } from "../core/Schemas";
-import "./components/Difficulties";
 import "./components/PatternButton";
 import { renderPatternPreview } from "./components/PatternButton";
-import {
-  fetchCosmetics,
-  handlePurchase,
-  patternRelationship,
-} from "./Cosmetics";
+import { fetchCosmetics, verifiedPatternProducts } from "./Cosmetics";
+import { PURCHASE_OFFER_CHANGED_EVENT } from "./PurchaseOffer";
 import { translateText } from "./Utils";
 
 @customElement("territory-patterns-modal")
@@ -24,236 +19,129 @@ export class TerritoryPatternsModal extends LitElement {
 
   public previewButton: HTMLElement | null = null;
 
-  @state() private selectedPattern: PlayerPattern | null;
-  @state() private selectedColor: string | null = null;
-
-  @state() private activeTab: "patterns" | "colors" = "patterns";
-
+  @state() private isActive = false;
   private cosmetics: Cosmetics | null = null;
+  private readonly userSettings = new UserSettings();
 
-  private userSettings: UserSettings = new UserSettings();
-
-  private isActive = false;
-
-  private affiliateCode: string | null = null;
-
-  private userMeResponse: UserMeResponse | false = false;
-
-  constructor() {
-    super();
-  }
+  private readonly onProfileChanged = () => this.updateSelection();
 
   connectedCallback() {
     super.connectedCallback();
-    document.addEventListener(
-      "userMeResponse",
-      (event: CustomEvent<UserMeResponse | false>) => {
-        this.onUserMe(event.detail);
-      },
+    window.addEventListener(
+      PURCHASE_OFFER_CHANGED_EVENT,
+      this.onProfileChanged,
     );
   }
 
-  async onUserMe(userMeResponse: UserMeResponse | false) {
-    if (userMeResponse === false) {
-      this.userSettings.setSelectedPatternName(undefined);
-      this.selectedPattern = null;
-      this.selectedColor = null;
-    }
-    this.userMeResponse = userMeResponse;
-    this.cosmetics = await fetchCosmetics();
-    this.selectedPattern =
-      this.cosmetics !== null
-        ? this.userSettings.getSelectedPatternName(this.cosmetics)
-        : null;
-    this.selectedColor = this.userSettings.getSelectedColor() ?? null;
-    this.refresh();
+  disconnectedCallback() {
+    window.removeEventListener(
+      PURCHASE_OFFER_CHANGED_EVENT,
+      this.onProfileChanged,
+    );
+    super.disconnectedCallback();
   }
 
   createRenderRoot() {
     return this;
   }
 
-  private renderTabNavigation(): TemplateResult {
-    return html`
-      <div class="flex border-b border-gray-600 mb-4 justify-center">
-        <button
-          class="px-4 py-2 text-sm font-medium transition-colors duration-200 ${this
-            .activeTab === "patterns"
-            ? "text-blue-400 border-b-2 border-blue-400 bg-blue-400/10"
-            : "text-gray-400 hover:text-white"}"
-          @click=${() => (this.activeTab = "patterns")}
-        >
-          ${translateText("territory_patterns.title")}
-        </button>
-        <button
-          class="px-4 py-2 text-sm font-medium transition-colors duration-200 ${this
-            .activeTab === "colors"
-            ? "text-blue-400 border-b-2 border-blue-400 bg-blue-400/10"
-            : "text-gray-400 hover:text-white"}"
-          @click=${() => (this.activeTab = "colors")}
-        >
-          ${translateText("territory_patterns.colors")}
-        </button>
-      </div>
-    `;
-  }
-
-  private renderPatternGrid(): TemplateResult {
-    const buttons: TemplateResult[] = [];
-    for (const pattern of Object.values(this.cosmetics?.patterns ?? {})) {
-      const colorPalettes = [...(pattern.colorPalettes ?? []), null];
-      for (const colorPalette of colorPalettes) {
-        const rel = patternRelationship(
-          pattern,
-          colorPalette,
-          this.userMeResponse,
-          this.affiliateCode,
-        );
-        if (rel === "blocked") {
-          continue;
-        }
-        buttons.push(html`
-          <pattern-button
-            .pattern=${pattern}
-            .colorPalette=${this.cosmetics?.colorPalettes?.[
-              colorPalette?.name ?? ""
-            ] ?? null}
-            .requiresPurchase=${rel === "purchasable"}
-            .onSelect=${(p: PlayerPattern | null) => this.selectPattern(p)}
-            .onPurchase=${(p: Pattern, colorPalette: ColorPalette | null) =>
-              handlePurchase(p, colorPalette)}
-          ></pattern-button>
-        `);
-      }
-    }
-
-    return html`
-      <div
-        class="flex flex-wrap gap-4 p-2"
-        style="justify-content: center; align-items: flex-start;"
-      >
-        ${this.affiliateCode === null
-          ? html`
-              <pattern-button
-                .pattern=${null}
-                .onSelect=${(p: Pattern | null) => this.selectPattern(null)}
-              ></pattern-button>
-            `
-          : html``}
-        ${buttons}
-      </div>
-    `;
-  }
-
-  private renderColorSwatchGrid(): TemplateResult {
-    const hexCodes = (
-      this.userMeResponse === false
-        ? []
-        : (this.userMeResponse.player.flares ?? [])
-    )
-      .filter((flare) => flare.startsWith("color:"))
-      .map((flare) => "#" + flare.split(":")[1]);
-    return html`
-      <div class="flex flex-wrap gap-3 p-2 justify-center items-center">
-        ${hexCodes.map(
-          (hexCode) => html`
-            <div
-              class="w-12 h-12 rounded-lg border-2 border-white/30 cursor-pointer transition-all duration-200 hover:scale-110 hover:shadow-lg"
-              style="background-color: ${hexCode};"
-              @click=${() => this.selectColor(hexCode)}
-            ></div>
-          `,
-        )}
-      </div>
-    `;
+  protected updated() {
+    this.previewButton?.setAttribute(
+      "aria-label",
+      translateText("territory_patterns.title"),
+    );
   }
 
   render() {
     if (!this.isActive) return html``;
+    const products = verifiedPatternProducts();
+    const patterns = Object.entries(this.cosmetics?.patterns ?? {})
+      .filter(
+        ([name, pattern]) =>
+          name === pattern.name &&
+          canSelectPattern({ patternName: name }, products),
+      )
+      .map(([, pattern]) => pattern);
+
     return html`
       <o-modal
         id="territoryPatternsModal"
-        heading="${this.activeTab === "patterns"
-          ? translateText("territory_patterns.title")
-          : translateText("territory_patterns.colors")}"
+        heading="${translateText("territory_patterns.title")}"
+        @modal-close=${() => (this.isActive = false)}
       >
-        ${this.renderTabNavigation()}
-        ${this.activeTab === "patterns"
-          ? this.renderPatternGrid()
-          : this.renderColorSwatchGrid()}
+        <div class="flex flex-wrap gap-4 p-2 justify-center items-start">
+          <pattern-button
+            .pattern=${null}
+            .onSelect=${() => this.selectPattern(null)}
+          ></pattern-button>
+          ${patterns.map(
+            (pattern) => html`
+              <pattern-button
+                .pattern=${pattern}
+                .onSelect=${(p: PlayerPattern | null) => this.selectPattern(p)}
+              ></pattern-button>
+            `,
+          )}
+        </div>
       </o-modal>
     `;
   }
 
-  public async open(affiliateCode?: string) {
+  public async open() {
     this.isActive = true;
-    this.affiliateCode = affiliateCode ?? null;
+    this.updateSelection();
+    await this.updateComplete;
+    if (!this.isActive) return;
+    this.modalEl?.open();
     await this.refresh();
   }
 
   public close() {
     this.isActive = false;
-    this.affiliateCode = null;
     this.modalEl?.close();
   }
 
   private selectPattern(pattern: PlayerPattern | null) {
-    this.selectedColor = null;
-    this.userSettings.setSelectedColor(undefined);
-    if (pattern === null) {
-      this.userSettings.setSelectedPatternName(undefined);
-    } else {
-      const name =
-        pattern.colorPalette?.name === undefined
-          ? pattern.name
-          : `${pattern.name}:${pattern.colorPalette.name}`;
-
-      this.userSettings.setSelectedPatternName(`pattern:${name}`);
+    if (
+      pattern !== null &&
+      (this.cosmetics?.patterns[pattern.name]?.pattern !==
+        pattern.patternData ||
+        !canSelectPattern(
+          {
+            patternName: pattern.name,
+            patternColorPaletteName: pattern.colorPalette?.name,
+          },
+          verifiedPatternProducts(),
+        ))
+    ) {
+      this.updateSelection();
+      return;
     }
-    this.selectedPattern = pattern;
-    this.refresh();
+    this.userSettings.setSelectedColor(undefined);
+    this.userSettings.setSelectedPatternName(
+      pattern === null ? undefined : `pattern:${pattern.name}`,
+    );
+    this.updateSelection();
     this.close();
-  }
-
-  private selectColor(hexCode: string) {
-    this.selectedPattern = null;
-    this.userSettings.setSelectedPatternName(undefined);
-    this.selectedColor = hexCode;
-    this.userSettings.setSelectedColor(hexCode);
-    this.refresh();
-    this.close();
-  }
-
-  private renderColorPreview(
-    hexCode: string,
-    width: number,
-    height: number,
-  ): TemplateResult {
-    return html`
-      <div
-        class="rounded"
-        style="width: ${width}px; height: ${height}px; background-color: ${hexCode};"
-      ></div>
-    `;
   }
 
   public async refresh() {
-    const preview = this.selectedColor
-      ? this.renderColorPreview(this.selectedColor, 48, 48)
-      : renderPatternPreview(this.selectedPattern ?? null, 48, 48);
-    this.requestUpdate();
+    this.updateSelection();
+    this.cosmetics = await fetchCosmetics();
+    this.updateSelection();
+  }
 
-    // Wait for the DOM to be updated and the o-modal element to be available
-    await this.updateComplete;
-
-    // Now modalEl should be available
-    if (this.modalEl) {
-      this.modalEl.open();
-    } else {
-      console.warn("modalEl is still null after updateComplete");
+  private updateSelection() {
+    if (this.previewButton !== null) {
+      const selectedPattern = this.userSettings.getSelectedPatternName(
+        this.cosmetics,
+        verifiedPatternProducts(),
+      );
+      render(
+        renderPatternPreview(selectedPattern ?? DefaultPattern, 48, 48),
+        this.previewButton,
+      );
     }
-    if (this.previewButton === null) return;
-    render(preview, this.previewButton);
     this.requestUpdate();
   }
 }

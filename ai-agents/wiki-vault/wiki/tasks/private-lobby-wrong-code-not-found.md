@@ -6,8 +6,9 @@
 
 > ✅ **2026-10-26 sync (`4e9160a`) — the live check `0461` is CLOSED** (agent-closed — not owner-verified). Agent-run in
 > the owner's Chrome 2026-10-20, game `0.0.165`, made-up codes only: inside Yandex the Russian message reads *«Лобби не
-> найдено…»* (not the generic error); on the game's own site the English *"Lobby not found…"*; the network showed only
+> найдено…»* (not the generic error); on the game's own site the English *"Lobby not found…"*; the own-site Network showed only
 > the lobby-exists check — **no** archive request and **no** `/commit.txt`. The optional real-lobby join was not run.
+> **2026-12-19 findings §2.3 clarification:** Yandex iframe Network was not directly visible; current absolute traffic is UNKNOWN. See [[tasks/upstream-api-and-pattern-entitlements]].
 
 > 🚀 **2026-10-16 sync, third run (`29811f0`) — DEPLOYED:** `2d2ab4a` (client, `JoinPrivateLobbyModal.ts`) is in game prod **`0.0.165`** (2026-10-16
 > ~12:17Z, mid-week), checked by me with `git tag --contains`. The "NOT deployed / production still shows the generic

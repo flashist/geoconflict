@@ -33,7 +33,7 @@ rewarded ads, and clans. Answer the cross-cutting questions, then give each item
 | B — Nickname styling | File → talk `0477` | [[tasks/nickname-styling-talk]] — ended **File** |
 | C — Map voting | File → talk `0478` | moved to the Backlog board **on hold** 2026-10-24 (*"thinking about cancelling it completely, but I am not ready to make this decision right now"*) — not cancelled |
 | D — Premium replays | **Park** | on hold since 2026-10-03; back when the owner lifts it (`0030`) |
-| E — Custom uploaded flags and patterns | File → talk `0481` | moved to the Backlog board, **waits on `0010`/`0011`** (*"Paid flags live & selling"*) |
+| E — Custom uploaded flags and patterns | File → talk `0481` | moved to the Backlog board, **waits on `0010`/`0011`** (*"Paid flags live & selling"*); **2026-12-19 MSK:** the existing gate now explicitly includes `0529` for properly enabled pattern IAP. Live flags sales remain required. |
 | F — Leaderboard rewards | File → talk `0482` | [[tasks/leaderboard-badges-talk]] — ended **Park** |
 | G — Coin economy + rewarded ads | File → talk `0480` | moved to the Backlog board **on hold** (*"Park it indefinitely in backlog"*); the rewarded ad was split out as build `0488` ([[tasks/rewarded-video-double-match-xp]]) |
 | H — Clans | File → talk `0479` | [[tasks/clans-talk]] — ended **Park** |
@@ -59,3 +59,4 @@ rewarded ads, and clans. Answer the cross-cutting questions, then give each item
 - [[decisions/sprint-8]] — where the agenda sat before
 - [[decisions/sprint-backlog]] — where the talks `0478`, `0480`, `0481` ended up
 - [[tasks/leaderboard-core-system-definition]] — task `0234`, the core leaderboard item F waits on; findings FINAL 2026-10-28, nothing built
+- [[tasks/territory-patterns-yandex-iap]]

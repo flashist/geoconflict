@@ -2,20 +2,12 @@ import { Howler } from "howler";
 import { LitElement, TemplateResult, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { translateText } from "../../../client/Utils";
-import { ColorPalette, Pattern } from "../../../core/CosmeticSchemas";
 import { EventBus } from "../../../core/EventBus";
 import { ColoredTeams, GameType } from "../../../core/game/Game";
 import { GameUpdateType, WinUpdate } from "../../../core/game/GameUpdates";
 import { GameView } from "../../../core/game/GameView";
 import { AllPlayersStats, PlayerParticipation } from "../../../core/Schemas";
-import "../../components/PatternButton";
-import {
-  fetchCosmetics,
-  handlePurchase,
-  patternRelationship,
-} from "../../Cosmetics";
 import { EmailSubscribeModal } from "../../EmailSubscribeModal";
-import { getUserMe } from "../../jwt";
 import { isEliminated } from "../../PlayerElimination";
 import { SendWinnerEvent } from "../../Transport";
 import { Layer } from "./Layer";
@@ -91,9 +83,6 @@ export class WinModal extends LitElement implements Layer {
   private isWin = false;
 
   @state()
-  private patternContent: TemplateResult | null = null;
-
-  @state()
   private isSubscribeButtonEnabled = false;
 
   @state()
@@ -117,8 +106,6 @@ export class WinModal extends LitElement implements Layer {
 
   private _title: string;
   private _body = "";
-
-  private rand = Math.random();
 
   // Override to prevent shadow DOM creation
   createRenderRoot() {
@@ -162,7 +149,6 @@ export class WinModal extends LitElement implements Layer {
               ${this._body}
             </p>`
         : nothing}
-        ${this.innerHtml()}
         ${this.showButtons ? this.renderRewardedSection() : nothing}
         <div
           class="${this.showButtons
@@ -241,87 +227,6 @@ export class WinModal extends LitElement implements Layer {
     `;
   }
 
-  innerHtml() {
-    // Flashist Adaptation: removing the steam wishlist link
-    // if (isInIframe() || this.rand < 0.25) {
-    //   return this.steamWishlist();
-    // }
-    return this.renderPatternButton();
-  }
-
-  renderPatternButton() {
-    // Flashist Adaptation: removing the open-front mention
-    return html``;
-    // return html`
-    //   <div class="text-center mb-6 bg-black/30 p-2.5 rounded">
-    //     <h3 class="text-xl font-semibold text-white mb-3">
-    //       ${translateText("win_modal.support_openfront")}
-    //     </h3>
-    //     <p class="text-white mb-3">
-    //       ${translateText("win_modal.territory_pattern")}
-    //     </p>
-    //     <div class="flex justify-center">${this.patternContent}</div>
-    //   </div>
-    // `;
-  }
-
-  async loadPatternContent() {
-    const me = await getUserMe();
-    const patterns = await fetchCosmetics();
-
-    const purchasablePatterns: {
-      pattern: Pattern;
-      colorPalette: ColorPalette;
-    }[] = [];
-
-    for (const pattern of Object.values(patterns?.patterns ?? {})) {
-      for (const colorPalette of pattern.colorPalettes ?? []) {
-        if (
-          patternRelationship(pattern, colorPalette, me, null) === "purchasable"
-        ) {
-          const palette = patterns?.colorPalettes?.[colorPalette.name];
-          if (palette) {
-            purchasablePatterns.push({
-              pattern,
-              colorPalette: palette,
-            });
-          }
-        }
-      }
-    }
-
-    if (purchasablePatterns.length === 0) {
-      this.patternContent = html``;
-      return;
-    }
-
-    // Shuffle the array and take patterns based on screen size
-    const shuffled = [...purchasablePatterns].sort(() => Math.random() - 0.5);
-    const isMobile = window.innerWidth < 768; // md breakpoint
-    const maxPatterns = isMobile ? 1 : 3;
-    const selectedPatterns = shuffled.slice(
-      0,
-      Math.min(maxPatterns, shuffled.length),
-    );
-
-    this.patternContent = html`
-      <div class="flex gap-4 flex-wrap justify-start">
-        ${selectedPatterns.map(
-      ({ pattern, colorPalette }) => html`
-            <pattern-button
-              .pattern=${pattern}
-              .colorPalette=${colorPalette}
-              .requiresPurchase=${true}
-              .onSelect=${(p: Pattern | null) => { }}
-              .onPurchase=${(p: Pattern, colorPalette: ColorPalette | null) =>
-          handlePurchase(p, colorPalette)}
-            ></pattern-button>
-          `,
-    )}
-      </div>
-    `;
-  }
-
   steamWishlist(): TemplateResult {
     // Flashist Adaptation: disabling even a possibility of shwing the steam text anywhere in the game
     return html``;
@@ -357,7 +262,6 @@ export class WinModal extends LitElement implements Layer {
   }
 
   async show() {
-    await this.loadPatternContent();
     this.isVisible = true;
     this.requestUpdate();
     setTimeout(() => this.revealButtons(), 3000);

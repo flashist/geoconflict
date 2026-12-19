@@ -70,3 +70,4 @@
 - [[decisions/incident-2026-10-25-lost-citizenship-player-id-change]]
 - [[systems/player-profile-store]]
 - [[tasks/stop-consuming-profile-box-live-check]] — task `0511` (S1v): boot line read OFF on the live box, 2026-10-27 and 2026-10-28
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

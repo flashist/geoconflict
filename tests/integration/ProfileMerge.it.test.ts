@@ -400,6 +400,23 @@ RUN("profile merge (integration)", () => {
     const source = await createYandexPlayer(pool, "zz0503-src");
     await buy(source, "zz0503-tok-s", TEST_ITEM);
 
+    const owns = (
+      platformUserId: string,
+      playerId: string,
+      productId = TEST_ITEM,
+    ) =>
+      identities.hasMappedEntitlement(
+        PLATFORM_YANDEX_GAMES,
+        platformUserId,
+        playerId,
+        productId,
+      );
+    await expect(owns("zz0503-src", source)).resolves.toBe(true);
+    await expect(owns("zz0503-src", keep)).resolves.toBe(false);
+    await expect(owns("zz0503-src", source, "test_other_item")).resolves.toBe(
+      false,
+    );
+
     const inspected = await merge.inspect(
       { into: keep, sources: [source] },
       new Date(),
@@ -415,6 +432,8 @@ RUN("profile merge (integration)", () => {
     expect(await count("player_entitlements", keep)).toBe(1);
     expect(await count("player_entitlements", source)).toBe(0);
     expect(await player(source)).toMatchObject({ is_paid_citizen: false });
+    await expect(owns("zz0503-src", source)).resolves.toBe(false);
+    await expect(owns("zz0503-src", keep)).resolves.toBe(true);
   });
 
   test("a source with two receipts for the same durable item is refused", async () => {

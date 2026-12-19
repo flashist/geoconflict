@@ -3,6 +3,8 @@
 **Date**: 2026-10-07
 **Status**: accepted
 
+> **2026-12-19 MSK — 0530 amendment and local implementation:** owner-approved in the live Lead session, closed (agent-closed — not owner-verified). Paid pattern admission is the first verified-only use, through the shared executable identity policy and a request-bound Profile decision. All six candidates were disabled at 0530 completion; 0011 locally enables the approved free three only, with paid three disabled. Public activation waits for 0532. Earlier October decisions below describe the original four uses and slice A; the dated amendment governs paid appearance. No production confirmation, build or deployment. See [[tasks/multiplayer-pattern-ownership]] and [[tasks/upstream-api-and-pattern-entitlements]]. Source: `ai-agents/knowledge-base/decisions/adr-124-join-token-profile-server-vouches-for-the-game-servers-identity-funnel.md` — ``Amendment — 2026-12-19 MSK, `0530`: verified-only paid pattern admission`` and implementation evidence.
+
 > 🆕 **2026-10-10 sync — verified live by `0405`** ([[tasks/join-token-identity-vouch-live]]): match-start verified
 > share 95.3 % vs login 97.55 % (not-verified 4.7 % vs 2.45 %, counted differently). Put to the owner as **re-raise
 > trigger 2** — ruling *"Not 'much worse', leave it (Recommended)"*: **trigger 2 NOT hit**, no task, Decision 4 not
@@ -13,7 +15,7 @@
 > **Drafted and accepted 2026-10-07.** Drafted by `fkit-architect` for task `0332` (phase 1), with no owner channel;
 > every ruling, and the acceptance itself, arrived by relay from `fkit-lead` (live `AskUserQuestion` in the
 > `fkit lead` session). Owner sign-off, verbatim: **"Accept with answers (Recommended)"** (Q8).
-> **Amended later the same day** — `0323` cancelled; the start-time counter is now the only planned reader of
+> **Amended later the same day** — `0323` cancelled; the start-time counter was then the only planned reader of
 > `verified`. No decision changed.
 >
 > **Supersedes in part** [[decisions/adr-103-identity-trust-seam]] — **design rule 2 only** (the funnel's planned
@@ -79,7 +81,7 @@ Three facts from the code shaped the decision (per the ADR and report):
      past that the token is ignored, with one warn line carrying `clientID` only. **No queue of resolves:** at most one
      waits behind the one in flight, and it reads the newest held token when it starts. A real client sends at most one
      late token per socket, so 2 is headroom, not a budget.
-5. **One policy decides what an unverified player loses — and today it is nothing.**
+5. **Original Decision 5 (2026-10-07): all four uses allow unverified players.** The 2026-12-19 amendment below adds paid pattern admission.
 
    | Use | Unverified player | Owner ruling (verbatim) |
    |---|---|---|
@@ -112,7 +114,32 @@ verified sessions); an audience-bound, minutes-long join ticket (**not now** —
 policy across two boxes, fails open on rollback); a `null` from the funnel for unverified players (one null cannot
 express four separate rulings — and would have denied all four, which the owner kept open).
 
+### 2026-12-19 MSK amendment — verified-only paid pattern admission
+
+Owner approval relayed by Lead: «Да, начать реализацию 0530». The verified-only trigger has fired for a new use. Decision 5 now has this executable policy in `src/server/IdentityPolicy.ts` (`UNVERIFIED_IDENTITY_POLICY`, `identityAdmits`):
+
+| Use | Unverified player | Authority |
+|---|---|---|
+| `xpCredit` | allow | Original Q2 |
+| `citizenBadge` | allow | Original Q3 |
+| `privateLobbyGate` | allow | Original Q4 |
+| `approvedName` | allow | Original Q5 |
+| `paidPattern` (new multiplayer admission) | deny | Approved 0530 plan, points 2–4 |
+
+`GameServer.runProfileResolve` reads `identityAdmits("paidPattern", resolved.verified)` using literal true from the fresh response. The initially missing executable table was added and accepted in Round 2; original four policies continue. The October counter-only and no-table descriptions refer to slice A.
+
+- The authenticated Profile resolve accepts optional `requestedPattern`, returns optional positive `patternDecision` for the exact selection, mapped product and session expiry. The vouch and `hasMappedEntitlement` bind verified internal player, current platform mapping and exact durable product in one database snapshot for ownership (including merge handling). `PATTERN_ACCESS_POLICY` (`src/core/PatternAccess.ts`) requires explicit enabled rules, existing colors and valid local catalogue. Free requires the explicit rule and catalogue, paid additionally requires a fresh matching decision. All six rules are disabled locally.
+- Missing, malformed, false, late, expired, mismatched or unavailable evidence, disabled/unknown selection or invalid catalogue yields default appearance. Sticky verification, raw ID, citizen/name state, legacy flares/wildcards and local refs cannot grant paid appearance. The game applies the decision before freezing the shared roster; start never waits for vouch. A new or rolled-back Profile without the decision safely falls back. Deploy compatible Profile then game before enabling candidates, and observe Decision 6 rollback order.
+- OD-2: ownership list only in verified owner view. The internal contract discloses just the positive requested-item decision; every denial/unknown omits it. Credentials, grant, private denial details and ownership list stay out of public/unverified responses, peer messages, roster, archive, logs and telemetry. Peers see the permitted appearance.
+- **0530 Q5**, owner verbatim «Один раз при входе в лобби, в пределах действующей сессии (рекомендую)»: point-in-time admission authorization within the same binding until session expiry and roster fixation. A new session/account/match needs a fresh decision; a later observed changed mapping invalidates it. No second mandatory lookup at start or continuous revocation polling.
+- **0530 Q6**, owner verbatim «Сохранять обычное переподключение к начатому матчу без дополнительной проверки узора»: ordinary rejoin retains the frozen roster under existing reconnect identity policy, including expired session/unavailable Profile. Late replies cannot alter it. Re-raise only if a grant survives expiry or changed binding at new admission/roster fixation, crosses into a new match, frozen appearance changes, or owner revises Q5/Q6.
+- R1/R2/R3 resolved: optional decision bounded to 500 ms from resolve entry; malformed update invalidates the grant while retaining eligible distinct-session replacement within existing cap; outstanding optional reads capped at two per repository including queued acquisitions until actual settlement. Round 3 Ready to merge, zero new confirmed defects. `0397` EN/RU notice and assessment of affected unverified non-citizens completed locally in [[tasks/territory-patterns]] (worklog `Recovered changes and integration checkpoint`): paid implies citizen, free patterns need no verified owner view, existing unverified-citizen route suffices. 0008 catalogue failure hardening completed locally. No new production validation.
+
+Source: the canonical ADR amendment and its dated implementation evidence, `ai-agents/tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md` — `What to build`, with evidence in [[tasks/multiplayer-pattern-ownership]].
+
 ## Consequences
+
+**2026-12-19 amendment:** the four original forged-id residuals remain applicable to their allow uses. Paid admission now requires verified request-bound ownership locally. Optional lookup saturation may suppress legitimate paid appearance, with ordinary identity/perks returned. The production effect remains unconfirmed because candidates are disabled and no deployment is evidenced. The Q5/Q6 accepted residuals and their re-raise conditions are above. The earlier consequences below describe the original 0332 build.
 
 - **Positive:** the game server can tell a verified player from an asserted id, and counts how many match players are
   verified — the number any later enforcement decision needs. The log fix stops a pre-existing log of whole client
@@ -156,6 +183,8 @@ who") counts as *"presented to players"* under ADR-115's re-raise trigger. Owner
 
 ## Related
 
+- [[tasks/multiplayer-pattern-ownership]] — 0530 verified-only admission and review evidence
+
 - [[tasks/join-token-identity-vouch]] — task `0332`: the design (phase 1) and the build (slice A) of this ADR
 - [[tasks/long-session-refresh-popup]] — task `0404`: the exit for `0332`'s review finding R2 (a token over 24 h old sent at join reads as `expired`)
 - [[decisions/adr-103-identity-trust-seam]] — superseded in part (design rule 2 only)
@@ -164,12 +193,12 @@ who") counts as *"presented to players"* under ADR-115's re-raise trigger. Owner
 - [[decisions/adr-116-verified-login]] — the verified login this ADR carries to the game server; residual 7 stays open
 - [[decisions/adr-123-login-numbers-monitored-not-gate]] — the login numbers no longer gate `0332`'s deploy
 - [[decisions/adr-121-login-signature-24h-window]] — the 24 h Yandex signed-data window behind the 3–7 % unverified share
-- [[decisions/cancelled-tasks]] — `0323` (the name mark), cancelled the same day; the counter is now the only planned reader of `verified`
+- [[decisions/cancelled-tasks]] — `0323` (the name mark), cancelled the same day; the counter was then the only planned reader of `verified`
 - [[tasks/verified-login-enforce-live]] — task `0395`: `vfy: true` live, this ADR's precondition
 - [[tasks/approved-name-in-multiplayer-matches]] — task `0322`, the funnel's approved-name user
 - [[tasks/citizen-verified-icon]] — task `0068`, the funnel's ★ user
 - [[tasks/private-lobby-citizen-perk]] — task `0302`, the funnel's private-lobby user
-- [[tasks/session-verified-status-line]] — task `0397`: its *not confirmed* text is reworded only by a future flip
+- [[tasks/session-verified-status-line]] — task `0397`: EN/RU notice update and affected non-citizen evaluation delivered locally in 0011; public activation pending 0532
 - [[systems/telemetry]] — the two new counters
 - [[systems/player-profile-store]] — the profile server and its resolve route
 - [[decisions/sprint-7]] — the board: `0332` at rank 9, `0323` cancelled
@@ -183,3 +212,4 @@ who") counts as *"presented to players"* under ADR-115's re-raise trigger. Owner
 - [[tasks/join-token-identity-vouch-live]] — task `0405`: trigger 2 not hit (owner ruling 2026-10-10)
 - [[tasks/routes-it-test-verified-field]] — task `0431`: the integration test updated for the resolve reply's `verified` key
 - [[decisions/adr-128-owner-run-profile-merge]] — 2026-10-27: a session token minted for a merged-away source reads as `other_player` for up to 24 h — expected and harmless under Decision 5
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

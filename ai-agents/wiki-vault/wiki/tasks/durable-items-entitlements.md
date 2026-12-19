@@ -4,6 +4,8 @@
 **Status**: done (agent-closed — not owner-verified)
 **Sprint/Tag**: Sprint 9, rank 25 (ADR-035 append rank; on merit directly below `0495`) / task `0496` / build B4 of the shared purchase flow
 
+> **2026-12-19 MSK — 0009 findings and 0530 completion:** B4 provides durable ownership and verified owner view. At 0009 findings Worker checked legacy flares before async Profile resolve, without item ownership. [[tasks/multiplayer-pattern-ownership]] closes that local gap using B4, vouch and internal authentication for exact-item multiplayer authorization before roster fixation; the full list stays private. All six candidates disabled at 0530 completion, no production proof. 0008 catalog hardening is locally Done (agent-closed — not owner-verified), production deployment/validation outstanding; 0011 is locally Done (agent-closed — not owner-verified); 0529 Backlog is eligible for local work, and 0532 Backlog P9 gates public free and paid pattern activation. Source: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md` §3.1–3.3; [[tasks/upstream-api-and-pattern-entitlements]]; `ai-agents/tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md` — `Status` and `What to build`.
+
 > **2026-12-19 MSK** — [[tasks/entitlements-privacy-live-check]] (0497) moved to [[decisions/sprint-11]] P2 and remains blocked on 0527 (P1). See `ai-agents/sprints/sprint-11.md` — `waiting on server-metrics verification in 0527`.
 
 > **2026-11-05 update:** [[tasks/entitlements-privacy-live-check]] (0497) is blocked on 0523 after 0522 build/deploy. Migration and fresh confirmed GET are owner-reported PASS; original unverified-read and test purchase checks remain NOT RUN. Older backlog references below are historical. Source: `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md` — `2026-11-05 — owner-approved acceptance and dependency amendment`.
@@ -50,6 +52,8 @@ with a test-only product string that is **not** added to `PAYMENT_PRODUCT_IDS`.
 - Blocks `0497`, and with `0495` the item builds `0486`, `0010`, `0011` (owner OD-3).
 
 ## Related
+
+- [[tasks/multiplayer-pattern-ownership]] — local B4 ownership integration; 0497 live verification remains independent
 - [[tasks/entitlements-privacy-live-check]] — 0497 amended verification
 
 - [[systems/shared-purchase-flow]] — the flow
@@ -62,3 +66,5 @@ with a test-only product string that is **not** added to `PAYMENT_PRODUCT_IDS`.
 - [[tasks/profile-backup-restore-reproof-006]] — the drill's table inventory (now 13)
 - [[decisions/sprint-9]] — the board (rank 25); `0497` at 26
 - [[tasks/stop-consuming-profile-box-s1]] — task `0506`, 2026-10-26: durable items are never consumed either; this code now deploys with S1 (owner: *"Hold it"*)
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.
+- [[tasks/territory-patterns-yandex-iap]]

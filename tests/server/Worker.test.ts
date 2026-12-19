@@ -18,6 +18,13 @@
 import { EventEmitter } from "events";
 import { readFileSync } from "fs";
 import { join } from "path";
+import { Logger } from "winston";
+import { GameEnv, ServerConfig } from "../../src/core/configuration/Config";
+import { ClientJoinMessageSchema } from "../../src/core/Schemas";
+import { GameManager } from "../../src/server/GameManager";
+import { PrivilegeRefresher } from "../../src/server/PrivilegeRefresher";
+import { PATTERN_ACCESS_POLICY } from "../../src/core/PatternAccess";
+import { ProfileApiClient } from "../../src/server/ProfileApiClient";
 import {
   REQUESTER_SETTLE_MS,
   awaitRequesterSettled,
@@ -254,4 +261,129 @@ describe("clientFromJoin (task 0332)", () => {
     expect(source.match(/new Client\(/g)).toHaveLength(1);
     expect(source).toContain("const client = clientFromJoin(");
   });
+
+  it.each([true, false])(
+    "parsed refs go through admission and the shared roster (catalogue available: %s)",
+    async (available) => {
+      jest.useFakeTimers();
+      try {
+        const productId = "test-diagonal-product";
+        const catalog = {
+          patterns: {
+            diagonal: {
+              name: "diagonal",
+              pattern: "AAAAAQ",
+              affiliateCode: null,
+              product: null,
+            },
+          },
+        };
+        const requestedPattern = { patternName: "diagonal" };
+        const resolvePlayer = jest.fn().mockResolvedValue({
+          playerId: "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e01",
+          isCitizen: false,
+          verified: true,
+          patternDecision: {
+            ...requestedPattern,
+            productId,
+            expiresAtMs: Date.now() + 30_000,
+          },
+        });
+        const log = {
+          info: jest.fn(),
+          warn: jest.fn(),
+          error: jest.fn(),
+          child: jest.fn(),
+        };
+        log.child.mockReturnValue(log);
+        jest.replaceProperty(PATTERN_ACCESS_POLICY, "diagonal", {
+          kind: "paid",
+          enabled: true,
+          productId,
+        });
+        const refresher = new PrivilegeRefresher(
+          "http://api.test/cosmetics.json",
+          log as unknown as Logger,
+        );
+        jest
+          .spyOn(global, "fetch")
+          .mockResolvedValue(
+            available
+              ? ({ ok: true, json: async () => catalog } as Response)
+              : ({ ok: false, status: 503 } as Response),
+          );
+        await refresher.refreshNow();
+        const gm = new GameManager(
+          {
+            aiPlayersConfig: () => ({ enabled: false }),
+            env: () => GameEnv.Dev,
+            turnIntervalMs: () => 100,
+          } as unknown as ServerConfig,
+          log as unknown as Logger,
+          { resolvePlayer } as unknown as ProfileApiClient,
+          () => refresher.get(),
+        );
+        const game = gm.createGame("game1234", undefined);
+        const joinMsg = ClientJoinMessageSchema.parse({
+          ...joinMessage({
+            profileSession: SENTINEL_TOKEN,
+            token: "123e4567-e89b-12d3-a456-426614174000",
+          }),
+          cosmetics: {
+            ...requestedPattern,
+            color: "#112233",
+            patternDecision: { productId },
+            pattern: { name: "legacy" },
+          },
+        });
+        const flares = ["pattern:*", "color:112233"];
+        const cosmeticResult = refresher
+          .get()
+          .isAllowed(flares, joinMsg.cosmetics ?? {});
+        expect(cosmeticResult).toEqual({
+          type: "allowed",
+          cosmetics: available ? { color: { color: "#112233" } } : {},
+        });
+        if (cosmeticResult.type !== "allowed") throw new Error("Join rejected");
+        const ws = Object.assign(new EventEmitter(), {
+          send: jest.fn(),
+          close: jest.fn(),
+          readyState: 1,
+        });
+        const client = clientFromJoin(
+          joinMsg,
+          { ...auth, flares },
+          "127.0.0.1",
+          ws as never,
+          cosmeticResult.cosmetics,
+        );
+        expect(client.requestedPattern).toEqual(requestedPattern);
+        expect(gm.addClient(client, game.id, 0)).toBe(true);
+        await Promise.resolve();
+        expect(resolvePlayer).toHaveBeenCalledWith(
+          "yx-1",
+          SENTINEL_TOKEN,
+          requestedPattern,
+        );
+        game.start();
+        const start = ws.send.mock.calls
+          .map(([message]) => JSON.parse(message))
+          .find((message) => message.type === "start");
+        expect(start.gameStartInfo.players[0].cosmetics).toEqual(
+          available
+            ? {
+                color: { color: "#112233" },
+                pattern: { name: "diagonal", patternData: "AAAAAQ" },
+              }
+            : {},
+        );
+        expect(ws.close).not.toHaveBeenCalled();
+        expect(JSON.stringify(start)).not.toContain(productId);
+      } finally {
+        jest.restoreAllMocks();
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      }
+    },
+  );
 });

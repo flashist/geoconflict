@@ -4,7 +4,7 @@
 **Status**: done (agent-closed — not owner-verified)
 **Sprint/Tag**: Sprint 10 · task 0523 · P4 (former Sprint 9 append rank 47)
 
-**2026-12-19 MSK** — At the owner’s request, 0523 closed by transfer to **0527, Sprint 11 P1 (Backlog)**. No verification PASS. 0523 blocks nothing. [[tasks/entitlements-privacy-live-check]] (0497, Sprint 11 P2) remains blocked on 0527.
+**2026-12-19 MSK** — At the owner’s request, 0523 closed by transfer to **0527, Sprint 11 P1 (Backlog at transfer)**. No verification PASS. 0523 blocks nothing. [[tasks/entitlements-privacy-live-check]] (0497, Sprint 11 P2) remains blocked on 0527.
 
 **2026-12-04 carryover:** At carryover, 0523 was in Backlog on [[decisions/sprint-10]] and blocked only `0497`. The profile release does not establish metric arrival, release attribution or healthy collection; no observation window or result is verified here. Source: `ai-agents/sprints/done/sprint-10.md` — `Addendum — 2026-12-04`.
 
@@ -21,6 +21,8 @@ Original monitoring criteria from the 0523 brief under `Verification steps`
 
 ## Outcome
 The `0525` release record supplies profile `0.0.167-profile.2` for this check. Passing release smoke does not satisfy the metric-readiness gate or start the observation clock.
+
+**0527 is in progress since 2026-12-19 MSK.** The owner instructed «Начни работу над спринтом 11», relayed by Lead. The board records the start under `Addendum — Sprint 11 started` in `ai-agents/sprints/sprint-11.md`. No observation results, full-day aggregates or PASS are reported by this board update. `0497` remains blocked on verification; `0528` waits for the final assessment regardless of verdict.
 
 **0527 owns the pending check.** It inherits daily aggregate readings for **19–25 December 2026 UTC** and the final assessment, due no earlier than **26 December 2026 at 00:00 UTC (03:00 MSK)**. No new week or extension was approved. Prior 0523 evidence is historical only. Source: `ai-agents/tasks/backlog/0527-verify-0523-weekly-results/brief.md` — `Final assessment no earlier`.
 

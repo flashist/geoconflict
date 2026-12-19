@@ -20,7 +20,7 @@ looked stale.
 
 🚨 **HOW THIS STATUS WAS ESTABLISHED, STATED PLAINLY SO A LATER READER CAN WEIGH IT: it was COPIED
 FROM THE BOARD, NOT VERIFIED AGAINST THE WORLD.** ⛔ **Nobody checked this turn whether
-[`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md)'s findings are still
+[`0009`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md)'s findings are still
 outstanding, whether payment infrastructure now exists, or whether the owner has since ruled on the
 design set.** The owner's reasoning is **evidence, not proof**, and it was recorded as such at the
 time it was given.

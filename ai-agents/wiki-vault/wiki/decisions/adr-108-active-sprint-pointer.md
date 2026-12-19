@@ -3,7 +3,9 @@
 **Date**: 2026-08-24 *(updates: 2026-09-07, 2026-09-08)*
 **Status**: superseded in part by **fkit ADR-047** (upstream; owner-accepted as the superseding ADR 2026-09-24) — **the 2026-09-08 amendment still stands**. *(Was: accepted — re-confirmed in practice 2026-09-07, still unshipped upstream; scope widened by an in-place amendment 2026-09-08. The earlier wording below is kept in full.)*
 
-> **2026-12-19 MSK — No active sprint.** `ai-agents/sprints/plan-index.md` records `select-active` returning `active none` under `Current snapshot — 2026-12-19 MSK`. The `Sprint directory` now lists Sprints 9 and 10 as Done and Sprint 11 as Backlog. This resolves the December 6 display discrepancy. The selection rule is unchanged.
+> **2026-12-19 MSK — Sprint 11 is in progress.** The owner instructed «Начни работу над спринтом 11», relayed by Lead. `ai-agents/sprints/plan-index.md` under `Current snapshot — 2026-12-19 MSK` and `Sprint directory` records [[decisions/sprint-11]] as in progress along with P1 `0527`. P4 `0009` and P8 `0530` are archived Done (agent-closed — not owner-verified); P5 `0008` is Done (agent-closed — not owner-verified), locally reviewed with deployment/validation outstanding; P6 `0011` is locally Done (agent-closed — not owner-verified) after P5; P7 `0529` Backlog is eligible for local implementation and P9 `0532` Backlog gates public pattern activation, per Sprint 11 board `Addendum — 0011 local completion`. This is the recorded board state; selector execution was not checked in this ingest.
+
+> **2026-12-19 MSK — earlier, before sprint start:** The plan index recorded `select-active` returning `active none` and Sprint 11 in Backlog (now under `History — status at the time of each entry`). Sprints 9 and 10 are Done. This resolved the December 6 display discrepancy. The selection rule is unchanged.
 
 > **2026-12-06 — board status only:** [[decisions/sprint-9]] is archived (agent-closed — not owner-verified); [[decisions/sprint-10]] is planned with a Backlog banner, not started. The `Sprint Files` table in `ai-agents/sprints/plan-index.md` repoints Sprint 9 but still calls it in progress. The boards supersede that display text; no pointer policy changed or selector behavior tested.
 
@@ -176,6 +178,7 @@ The pointer is a **dotfile** so the existing `*.md` candidate scan never sees it
   A review finding that merely notes *"active-sprint can be wrong when several plans are open, absent a pointer"* is **closed by this ADR** — that is the recorded interim state, not a new defect.
 
 ## Related
+- [[decisions/sprint-11]] — in progress since 2026-12-19 MSK
 - [[decisions/sprint-10]] — archived 2026-12-19 (agent-closed — not owner-verified)
 
 - [[systems/agent-conventions]] — the project's standing law on task and sprint vocabularies, and where the "ask by name" interim workaround lives in practice; also carries the two board-level status exceptions the dashboard still does not render

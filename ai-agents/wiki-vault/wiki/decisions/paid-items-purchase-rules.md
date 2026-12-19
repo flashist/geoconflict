@@ -76,3 +76,4 @@ That flow was designed once as `0484` and built as B1–B4 — see [[systems/sha
 - [[decisions/sprint-9]] — the board that ran the talks
 - [[systems/project-brief]] — `PROJECT.md`'s "any purchase grants citizenship", which Q2 makes *full paid*
 - [[tasks/leaderboard-core-system-definition]] — task `0234`: the leaderboard badges wait on; rank value is earned per match, citizens only
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

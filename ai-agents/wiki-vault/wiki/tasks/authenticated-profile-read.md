@@ -118,3 +118,4 @@ a purchase can still infer it — closing it would mean refusing unverified read
 - [[tasks/paid-citizen-ad-free-live]] — task `0398` (closed 2026-10-08): the first reader of `isPaidCitizen`, live
 - [[tasks/paid-citizen-thank-you-line]] — task `0407` (built 2026-10-08): the paid thank-you reads S3b's `isPaidCitizen`
 - [[tasks/explainer-buy-for-earned-citizens]] — task `0409` (built 2026-10-08): the earned-citizen Buy needs S3b's verified owner view
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PatternSelectionSchema } from "../PatternAccess";
 import { InternalPlayerIdSchema } from "./InboxContract";
 import { PlatformSchema } from "./Platform";
 
@@ -80,8 +81,17 @@ export const PlayerResolveRequestSchema = z.object({
    * name. A bad value is read as absent instead, and the resolve still answers 200.
    */
   sessionToken: z.string().min(1).max(1024).optional().catch(undefined),
+  requestedPattern: PatternSelectionSchema.optional().catch(undefined),
 });
 export type PlayerResolveRequest = z.infer<typeof PlayerResolveRequestSchema>;
+
+// Presence is a positive decision for one paid selection. The product binding
+// lets game servers reject a decision from a different policy version.
+export const PatternDecisionSchema = PatternSelectionSchema.extend({
+  productId: z.string().min(1),
+  expiresAtMs: z.number().int().positive(),
+});
+export type PatternDecision = z.infer<typeof PatternDecisionSchema>;
 
 /**
  * The resolved internal id plus the display-only citizen flag (task 0068) and,
@@ -115,5 +125,7 @@ export const PlayerResolveResponseSchema = z.object({
    * drop the whole resolve.
    */
   verified: z.boolean().optional().catch(undefined),
+  // A denied, unavailable, malformed or older-server decision costs no identity.
+  patternDecision: PatternDecisionSchema.optional().catch(undefined),
 });
 export type PlayerResolveResponse = z.infer<typeof PlayerResolveResponseSchema>;

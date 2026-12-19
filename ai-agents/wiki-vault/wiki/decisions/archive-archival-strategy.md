@@ -3,6 +3,8 @@
 **Date**: 2026-06-01
 **Status**: accepted
 
+> **2026-12-19 MSK — 0009 findings §2.3:** normal archive reads and writes are gated in the inspected source. 0454 added the `archiveEnabled()` guard to the private-lobby path, deployed in 0.0.165; 0461 (20 October 2026) confirmed RU/EN not-found messages and no archive/commit request in own-site Network. Yandex iframe Network was not directly visible. The September ungated-read and October pre-deploy notes are historical. Current all-worker/browser traffic and absolute zero are UNKNOWN; 0030 remains independent S3/citizen archival. Source: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md` — `Archive` (§2.3); [[tasks/upstream-api-and-pattern-entitlements]].
+
 > 🆕 **2026-10-03 — phase 2 ("later, with citizenship") is POSTPONED INDEFINITELY, and its read path is decided.**
 > The owner moved `0030` to the Backlog board (*"we will pospone the Archive Matches tasks…"*), ruled the
 > citizenship precondition met (*"Yes, it's done"*), and ruled the shape for when it restarts: a **new dedicated

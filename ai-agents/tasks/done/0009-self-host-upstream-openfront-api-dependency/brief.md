@@ -4,13 +4,17 @@
 0009
 
 ## Sprint
-Backlog
+Sprint 11
+
+> Pulled from the Backlog board on 2026-12-19 MSK at the owner’s request, relayed by Lead (territory patterns).
 
 ## Priority
-Unscheduled
+4
 
 ## Status
-🔲 Backlog
+✅ Done (agent-closed — not owner-verified)
+
+> **Started 2026-12-19 MSK.** Owner request «Давай начнём работу над задачей 0011», relayed by Lead. Started prerequisite 0009 (findings phase only). Owner accepted local findings on 2026-12-19 MSK (Q4, relayed by Lead); 0530 precedes 0008 and 0011. See the acceptance record below.
 
 ## Owner
 fkit-architect
@@ -58,15 +62,16 @@ That makes this task materially more important than "tidy up an inherited config
   data.
 - Task `0008` (fail-closed privileges) now depends on these findings.
 
-**Priority note, honestly stated:** the backlog board is unranked by design, so there is no rank to
-raise. The owner's ruling (2026-08-09) is that this should be **pulled into a sprint ahead of any
-cosmetics monetization work**. That ordering takes effect when it is pulled, not from a number here.
+**Historical priority note (2026-08-09):** the backlog board is unranked by design. The owner ruled that this should be **pulled into a sprint ahead of any cosmetics monetization work**. Implemented on 2026-12-19 with the Sprint 11 placement ahead of 0008, 0011 and 0529.
 
 **Investigation-first, deliberately.** The owner said "eventually", which sets direction but not
 scope. Writing an implementation brief for self-hosting three services before knowing whether any of
 them is even called would be scoping on a guess. So phase 1 is findings; the build is briefed after.
 
 ## What to build
+
+> **2026-12-19 MSK — Sprint 11, findings phase only.** The [17 December IAP report](../../../knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md) finds the durable-item base in place (0496 Done) and legacy `flares` still gating patterns in match code. Current production traffic and the trusted entitlement-to-match path remain open. Establish how Geoconflict-owned, verified profile entitlements can be used for an approved paid pattern, including the identity/trust boundary, without exposing the private ownership list. Distinguish existing capabilities from any additional work. If the findings require a separate migration or new architecture, return its scope and sequence to the owner before implementation; this phase remains a findings deliverable.
+
 
 **Phase 1 — findings only.** A document in `ai-agents/knowledge-base/reports/` answering:
 
@@ -191,10 +196,7 @@ them from findings, or leave them and say why.
 ## Notes
 
 - **Depends on:** nothing
-- **Blocks:** 0008; and any cosmetics monetization work gated by `PrivilegeChecker` (Task 9 flags,
-  Task 9a territory patterns). ⚠️ **Both of these were re-checked on 2026-09-22 and stand** —
-  `0010` and `0011` both cite this task as the entitlement origin, so the coupling is genuine. Only
-  the archive item was downgraded; see below.
+- **Blocks:** 0530 (trusted pattern ownership); 0010 (Backlog, existing findings dependency). The 2026-09-22 coupling to cosmetics was genuine; Q3/Q4 on 2026-12-19 MSK establish 0530 → 0008 → 0011 → 0529 for patterns. Flags remain outside the new task scope. Only the archive item was downgraded by the earlier ruling; see below.
 - **Related / touches (NOT a blocker):** `0030` replaces `Archive.ts:32`'s `jwtIssuer()` POST with an
   S3 write, removing the archive leg from this task's scope. Not a blocker.
 - ~~**Blocks** ... the S3-backed citizen-gated archive task (`0030-archive-s3-backed-citizen-gated`,
@@ -222,3 +224,13 @@ them from findings, or leave them and say why.
   confused report.
 - **Escalate immediately, mid-investigation, if finding 3 turns up personal data leaving RU
   infrastructure.** Do not save it for the write-up.
+
+## Owner acceptance of findings — 2026-12-19 MSK
+
+Q4, given live by the owner and relayed by Lead. Asked «По 0009 уже получен ответ, нужный для узоров. Осталось проверить, обращается ли рабочая игра к старому API сейчас. Предлагаю принять локальные findings, зафиксировать неизвестный фактический трафик и перейти к новой задаче проверки владения узором. Это не подтверждение работы в проде.» Owner, verbatim: **«Принять findings 0009 и перейти дальше (рекомендую)»**.
+
+Accepted the local findings for phase 1 in the [19 December report](../../../knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md). Effective current runtime configuration across environments/workers, actual legacy identity/entitlement/archive/matchmaking traffic and egress, ultimate recipients and recipient geography / personal-data transfer outside RU infrastructure remain **UNKNOWN**. No confirmed incident; no production proof. The report's proposed live evidence checks are residual possible follow-up work requiring separate authorization, not additional production acceptance requirements for closure or pattern work. No new live checks were performed.
+
+Q3, given live the same day and relayed by Lead: **«Да, добавить отдельную задачу в спринт 11 (рекомендую)»**. Filed [0530](../../done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md) (Sprint 11 P8, fkit-coder) for the narrow trusted multiplayer pattern ownership integration in §3.3. The approved scope is the next build gate before 0008, 0011 and 0529; implementation design still requires approval. No legacy API rebuild, automatic flare import or new payment/storage implementation is authorized by this ruling. 0527/0497 retain their existing independent verification scope. The two disputed wiki claims remain explicitly qualified for the reasons in report §4; Lead will route the source findings and closure to fkit-wiki.
+
+Phase 1 closure authorized on accepted local findings with the above residuals. Closing this task does not establish current production behavior or completion of future self-hosting work.

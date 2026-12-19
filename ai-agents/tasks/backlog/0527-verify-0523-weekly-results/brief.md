@@ -10,7 +10,7 @@ Sprint 11
 1
 
 ## Status
-🔲 Backlog
+🔄 In progress
 
 ## Owner
 fkit-producer
@@ -28,7 +28,7 @@ as history. 0527 inherits the daily readings and remaining verification for
 
 During the approved window only, read anonymized summaries on the profile and Uptrace servers
 over SSH for privacy, citizenship, rule activity and visible failures. Record dated aggregates
-in this task's `worklog.md` for each UTC day per §5.2. Include source, query, release, coverage,
+in this task's [worklog.md](worklog.md) for each UTC day per §5.2. Include source, query, release, coverage,
 gaps, GETs and disclosures, grant attempts and qualifying transitions, rules, failures and findings.
 Attribute owner reports. Report incidents to the owner immediately.
 
@@ -63,7 +63,7 @@ List unresolved findings and recommend the next decision to Mark.
 ## Notes
 
 - **Depends on:** 0523 — soft, not hard. Historical evidence only.
-- **Blocks:** [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) in Sprint 11 pending actual verification.
+- **Blocks:** [0528](../0528-standardize-uptrace-profile-monitors/brief.md) until the final assessment is recorded (any verdict), and [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) in Sprint 11 pending actual verification.
   Preserve its two owner-reported passes and checks 3/4 as `NOT RUN`.
   No automatic closure, waiver or unblocking.
 - Technical Verify and independent review remain required. Refer insufficient evidence to the owner.

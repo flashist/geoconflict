@@ -1,5 +1,11 @@
-import { Cosmetics } from "../CosmeticSchemas";
-import { PlayerPattern } from "../Schemas";
+import type { Cosmetics } from "../CosmeticSchemas";
+import {
+  canSelectPattern,
+  getPatternAccess,
+  PatternSelection,
+  PatternSelectionSchema,
+} from "../PatternAccess";
+import type { PlayerPattern } from "../Schemas";
 
 const PATTERN_KEY = "territoryPattern";
 
@@ -128,37 +134,35 @@ export class UserSettings {
     }
   }
 
-  // For development only. Used for testing patterns, set in the console manually.
-  getDevOnlyPattern(): PlayerPattern | undefined {
-    const data = localStorage.getItem("dev-pattern") ?? undefined;
-    if (data === undefined) return undefined;
-    return {
-      name: "dev-pattern",
-      patternData: data,
-      colorPalette: {
-        name: "dev-color-palette",
-        primaryColor: localStorage.getItem("dev-primary") ?? "#ffffff",
-        secondaryColor: localStorage.getItem("dev-secondary") ?? "#000000",
-      },
-    } satisfies PlayerPattern;
+  getSelectedPatternSelection(): PatternSelection | undefined {
+    const data = localStorage.getItem(PATTERN_KEY);
+    if (data === null) return undefined;
+    const parts = data.replace(/^pattern:/, "").split(":");
+    if (parts.length > 2) return undefined;
+    const [patternName, patternColorPaletteName] = parts;
+    const parsed = PatternSelectionSchema.safeParse({
+      patternName,
+      patternColorPaletteName,
+    });
+    if (!parsed.success || !getPatternAccess(parsed.data)) return undefined;
+    return parsed.data;
   }
 
-  getSelectedPatternName(cosmetics: Cosmetics | null): PlayerPattern | null {
-    if (cosmetics === null) return null;
-    let data = localStorage.getItem(PATTERN_KEY) ?? null;
-    if (data === null) return null;
-    const patternPrefix = "pattern:";
-    if (data.startsWith(patternPrefix)) {
-      data = data.slice(patternPrefix.length);
+  getSelectedPatternName(
+    cosmetics: Cosmetics | null,
+    verifiedProductIds: readonly string[] = [],
+  ): PlayerPattern | null {
+    const selection = this.getSelectedPatternSelection();
+    if (
+      !cosmetics ||
+      !selection ||
+      !canSelectPattern(selection, verifiedProductIds)
+    ) {
+      return null;
     }
-    const [patternName, colorPalette] = data.split(":");
-    const pattern = cosmetics.patterns[patternName];
-    if (pattern === undefined) return null;
-    return {
-      name: patternName,
-      patternData: pattern.pattern,
-      colorPalette: cosmetics.colorPalettes?.[colorPalette],
-    } satisfies PlayerPattern;
+    const pattern = cosmetics.patterns[selection.patternName];
+    if (pattern?.name !== selection.patternName) return null;
+    return { name: pattern.name, patternData: pattern.pattern };
   }
 
   setSelectedPatternName(patternName: string | undefined): void {

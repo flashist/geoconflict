@@ -22,7 +22,7 @@ import "./components/baseComponents/Button";
 import "./components/baseComponents/Modal";
 import "./components/Difficulties";
 import "./components/Maps";
-import { fetchCosmetics } from "./Cosmetics";
+import { loadSelectedPattern } from "./Cosmetics";
 import { FlagInput } from "./FlagInput";
 import { JoinLobbyEvent } from "./Main";
 import { UsernameInput } from "./UsernameInput";
@@ -522,13 +522,7 @@ export class SinglePlayerModal extends LitElement {
     if (!flagInput) {
       console.warn("Flag input element not found");
     }
-    const cosmetics = await fetchCosmetics();
-    let selectedPattern = this.userSettings.getSelectedPatternName(cosmetics);
-    selectedPattern ??= cosmetics
-      ? (this.userSettings.getDevOnlyPattern() ?? null)
-      : null;
-
-    const selectedColor = this.userSettings.getSelectedColor();
+    const selectedPattern = await loadSelectedPattern(this.userSettings);
 
     this.dispatchEvent(
       new CustomEvent("join-lobby", {
@@ -548,7 +542,6 @@ export class SinglePlayerModal extends LitElement {
                   //     ? ""
                   //     : flagInput.getCurrentFlag(),
                   pattern: selectedPattern ?? undefined,
-                  color: selectedColor ? { color: selectedColor } : undefined,
                 },
                 // Singleplayer builds its start info locally and never reaches the
                 // profile API, so there is no citizen icon here (0068 residual 3).

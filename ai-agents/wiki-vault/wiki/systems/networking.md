@@ -68,7 +68,7 @@ Geoconflict networking is a worker-routed WebSocket plus HTTP system. Clients co
 - [[tasks/yandex-identity-plumbing]] — Yandex unique ID carried through the join payload into the server-side client
 - [[tasks/profile-match-end-crediting]] — winner-message participation payload and late identity refresh used for XP crediting
 - [[systems/architecture-overview]] — worker sharding, the HTTP surface, and the three auth layers
-- [[decisions/adr-102-privilege-refresher-fails-open]] — the fail-open entitlement checker each worker holds
+- [[decisions/adr-102-privilege-refresher-fails-open]] — each worker’s catalogue checker and locally implemented default/last-good fallback
 - [[decisions/incident-2026-08-22-public-lobbies-outage]] — the outage that exposed the dead crash-recovery path and the all-20 scheduling gate
 - [[tasks/master-lobbies-worker-exit-diagnostics]] — task 0055's parseable lobbies body and worker-exit logging in `Master.ts`
 - [[decisions/adr-109-worker-index-placement-contract]] — why the index is fixed and the game ID moves instead

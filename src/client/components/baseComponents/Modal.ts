@@ -77,6 +77,21 @@ export class OModal extends LitElement {
         overflow-y: auto;
         backdrop-filter: blur(8px);
       }
+
+      :host(#territoryPatternsModal) .c-modal__wrapper {
+        min-width: min(340px, 100%);
+        max-width: min(860px, 100%);
+      }
+
+      :host(#territoryPatternsModal) .c-modal__content {
+        touch-action: pan-y;
+      }
+
+      @media (max-width: 400px) {
+        :host(#territoryPatternsModal) .c-modal__content {
+          padding: 0.75rem;
+        }
+      }
     `,
   ];
   public open() {

@@ -180,8 +180,8 @@ Record the answers and the outcome in this folder's `worklog.md`.
   [`0067`](../../done/0067-name-change-citizens-only/brief.md),
   [`0323`](../../cancelled/0323-mark-a-server-confirmed-approved-name-in-matches/brief.md) (cancelled),
   [`0010`](../../backlog/0010-re-enable-flags-paid-non-country-cosmetic/brief.md),
-  [`0011`](../../backlog/0011-re-enable-territory-patterns/brief.md),
-  [`0009`](../../backlog/0009-self-host-upstream-openfront-api-dependency/brief.md),
+  [`0011`](../../done/0011-re-enable-territory-patterns/brief.md),
+  [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md),
   [`0301`](../../done/0301-citizenship-explainer-popup-and-purchase-funnel/brief.md) (what the popup promises).
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.
 

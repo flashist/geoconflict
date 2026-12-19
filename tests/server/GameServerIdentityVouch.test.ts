@@ -15,12 +15,28 @@ import {
   GameType,
 } from "../../src/core/game/Game";
 import { ClientID, GameConfig } from "../../src/core/Schemas";
+import { Cosmetics } from "../../src/core/CosmeticSchemas";
+import {
+  PatternSelection,
+  PatternAccessPolicy,
+  PATTERN_ACCESS_POLICY,
+} from "../../src/core/PatternAccess";
+import {
+  PatternDecision,
+  PlayerResolveResponse,
+} from "../../src/core/profile/CreditContract";
 import { Client } from "../../src/server/Client";
 import {
   GameServer,
   MAX_LATE_PROFILE_SESSIONS_PER_CLIENT,
 } from "../../src/server/GameServer";
 import { ProfileApiClient } from "../../src/server/ProfileApiClient";
+import { PrivilegeRefresher } from "../../src/server/PrivilegeRefresher";
+import {
+  DefaultAppearancePrivilegeChecker,
+  PrivilegeChecker,
+  PrivilegeCheckerImpl,
+} from "../../src/server/Privilege";
 
 /**
  * Task 0332 (ADR-124). The game server forwards the player's profile session token
@@ -87,6 +103,7 @@ function makeServer(
   resolvePlayer: jest.Mock,
   lobbyCreatorID?: string,
   log: Logger = testLogger(),
+  getPrivilegeChecker?: () => PrivilegeChecker,
 ): GameServer {
   return new GameServer(
     "game1234",
@@ -99,6 +116,7 @@ function makeServer(
       creditMatch: jest.fn().mockResolvedValue(undefined),
     } as unknown as ProfileApiClient,
     lobbyCreatorID,
+    getPrivilegeChecker,
   );
 }
 
@@ -108,6 +126,8 @@ function makeClient(
     clientID?: string;
     yandexPlayerId?: string | null;
     profileSession?: string | null;
+    requestedPattern?: PatternSelection;
+    flares?: string[];
   } = {},
 ): Client {
   const client = new Client(
@@ -115,12 +135,13 @@ function makeClient(
     "persistent-1",
     null,
     undefined,
-    undefined,
+    over.flares,
     "127.0.0.1",
     "player",
     ws as never,
     undefined,
     over.yandexPlayerId === undefined ? "yx-1" : over.yandexPlayerId,
+    over.requestedPattern,
   );
   // What Worker does with a join's token, right after construction.
   client.profileSession = over.profileSession ?? null;
@@ -678,4 +699,663 @@ describe("GameServer: start-time identity counter (task 0332)", () => {
       unverified: 0,
     });
   });
+});
+
+const paidSelection = { patternName: "diagonal" };
+const freeSelection = { patternName: "stripes_v" };
+const fixtureProduct = "test-diagonal-product";
+const patternPolicy: PatternAccessPolicy = {
+  diagonal: { kind: "paid", enabled: true, productId: fixtureProduct },
+  stripes_v: { kind: "free", enabled: true },
+  stripes_h: { kind: "free", enabled: false },
+  mountain_ridge: { kind: "paid", enabled: true, productId: null },
+};
+const validPattern = (name: string) => ({
+  name,
+  pattern: "AAAAAQ",
+  affiliateCode: null,
+  product: null,
+});
+const fixtureCatalog: Cosmetics = {
+  patterns: Object.fromEntries(
+    ["diagonal", "stripes_v", "stripes_h", "mountain_ridge", "legacy"].map(
+      (name) => [name, validPattern(name)],
+    ),
+  ),
+};
+function fixtureChecker(catalog = fixtureCatalog, policy = patternPolicy) {
+  return new PrivilegeCheckerImpl(
+    catalog,
+    (value) => Buffer.from(value, "base64url"),
+    policy,
+  );
+}
+function positiveDecision(
+  over: Partial<PatternDecision> = {},
+): PlayerResolveResponse {
+  return {
+    playerId: PLAYER_1,
+    isCitizen: false,
+    verified: true,
+    patternDecision: {
+      ...paidSelection,
+      productId: fixtureProduct,
+      expiresAtMs: Date.now() + 30_000,
+      ...over,
+    },
+  };
+}
+function startRoster(ws: MockWebSocket) {
+  const start = ws.send.mock.calls
+    .map(([message]) => JSON.parse(message))
+    .find((message) => message.type === "start");
+  expect(start).toBeDefined();
+  return start.gameStartInfo.players;
+}
+
+describe("0530: multiplayer pattern admission", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  function setup(
+    resolvePlayer = jest.fn().mockResolvedValue(positiveDecision()),
+    checker: PrivilegeChecker = fixtureChecker(),
+  ) {
+    const server = makeServer(
+      resolvePlayer,
+      undefined,
+      testLogger(),
+      () => checker,
+    );
+    const ws = new MockWebSocket();
+    const client = makeClient(ws, {
+      profileSession: TOKEN,
+      requestedPattern: paidSelection,
+      flares: ["pattern:*", "pattern:diagonal"],
+    });
+    return { server, ws, client, resolvePlayer };
+  }
+
+  test("verified exact paid decision freezes identical appearance for peers, no private fields", async () => {
+    const { server, ws, client, resolvePlayer } = setup();
+    const peer = new MockWebSocket();
+    server.addClient(client, 0);
+    server.addClient(
+      makeClient(peer, {
+        clientID: "guest001",
+        yandexPlayerId: null,
+        requestedPattern: freeSelection,
+      }),
+      0,
+    );
+    await flushPromises();
+    expect(resolvePlayer.mock.calls).toEqual([["yx-1", TOKEN, paidSelection]]);
+    expect(client.profileSession).toBeNull();
+    server.start();
+    const roster = startRoster(ws);
+    expect(roster).toEqual(startRoster(peer));
+    expect(roster.map((player) => player.cosmetics?.pattern?.name)).toEqual([
+      "diagonal",
+      "stripes_v",
+    ]);
+    for (const privateValue of [
+      TOKEN,
+      PLAYER_1,
+      fixtureProduct,
+      "patternDecision",
+      "expiresAtMs",
+      "requestedPattern",
+      "sessionKey",
+    ]) {
+      expect(JSON.stringify(roster)).not.toContain(privateValue);
+      expect(JSON.stringify(server.gameInfo())).not.toContain(privateValue);
+    }
+  });
+
+  test.each([
+    ["missing decision (old Profile)", () => reply(true)],
+    [
+      "unverified despite decision",
+      () => ({ ...positiveDecision(), verified: false }),
+    ],
+    ["wrong product", () => positiveDecision({ productId: "other-item" })],
+    [
+      "wrong pattern",
+      () => positiveDecision({ patternName: "mountain_ridge" }),
+    ],
+    [
+      "wrong palette",
+      () => positiveDecision({ patternColorPaletteName: "arbitrary" }),
+    ],
+    ["expired response", () => positiveDecision({ expiresAtMs: Date.now() })],
+    ["unavailable Profile", () => null],
+  ])(
+    "%s falls back without rejecting a join, even with legacy flares",
+    async (_label, response) => {
+      const { server, ws, client } = setup(
+        jest.fn().mockResolvedValue(response()),
+      );
+      server.addClient(client, 0);
+      await flushPromises();
+      server.start();
+      expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+      expect(ws.close).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    { patternName: "stripes_h" },
+    { patternName: "mountain_ridge" },
+    { patternName: "legacy" },
+    { patternName: "diagonal", patternColorPaletteName: "arbitrary" },
+    { patternName: "stripes_v", patternColorPaletteName: "arbitrary" },
+    undefined,
+  ])(
+    "guest/default or out-of-policy selection %j cannot produce a pattern",
+    async (requestedPattern) => {
+      const { server, ws, resolvePlayer } = setup();
+      const client = makeClient(ws, {
+        requestedPattern,
+        yandexPlayerId: null,
+        flares: ["pattern:*"],
+      });
+      server.addClient(client, 0);
+      await flushPromises();
+      server.start();
+      expect(resolvePlayer).not.toHaveBeenCalled();
+      expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    },
+  );
+
+  test("a tokenless claimed id and a guest cannot obtain paid appearance even with an unsolicited positive reply", async () => {
+    const { server, ws, resolvePlayer } = setup();
+    const guest = new MockWebSocket();
+    server.addClient(makeClient(ws, { requestedPattern: paidSelection }), 0);
+    server.addClient(
+      makeClient(guest, {
+        clientID: "guest001",
+        yandexPlayerId: null,
+        profileSession: TOKEN,
+        requestedPattern: paidSelection,
+      }),
+      0,
+    );
+    await flushPromises();
+    server.start();
+    expect(resolvePlayer.mock.calls).toEqual([["yx-1"]]);
+    expect(
+      startRoster(ws).every(
+        (player) => player.cosmetics?.pattern === undefined,
+      ),
+    ).toBe(true);
+  });
+
+  test("a late token can authorize before start; a repeated current token does not recheck", async () => {
+    const { server, ws, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockResolvedValueOnce(reply(false))
+        .mockResolvedValueOnce(positiveDecision()),
+    );
+    server.addClient(makeClient(ws, { requestedPattern: paidSelection }), 0);
+    await flushPromises();
+    sendUpdateIdentity(ws, "yx-1", TOKEN);
+    await flushPromises();
+    sendUpdateIdentity(ws, "yx-1", TOKEN);
+    await flushPromises();
+    server.start();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1"],
+      ["yx-1", TOKEN, paidSelection],
+    ]);
+    expect(startRoster(ws)[0].cosmetics.pattern.name).toBe("diagonal");
+  });
+
+  test("start does not wait for pending response; late completion does not affect reconnect", async () => {
+    const pending = deferred<PlayerResolveResponse>();
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValue(reply(true)),
+    );
+    server.addClient(client, 0);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    pending.resolve(positiveDecision());
+    await flushPromises();
+    const rejoin = new MockWebSocket();
+    server.addClient(
+      makeClient(rejoin, {
+        requestedPattern: paidSelection,
+        profileSession: TOKEN_2,
+      }),
+      0,
+    );
+    await flushPromises();
+    expect(startRoster(rejoin)).toEqual(startRoster(ws));
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1"],
+    ]);
+  });
+
+  test("session expires between decision and roster fixation", async () => {
+    const { server, ws, client } = setup();
+    server.addClient(client, 0);
+    await flushPromises();
+    jest.setSystemTime(Date.now() + 30_000);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("new session after a successful vouch discards the old paid decision; sticky identity stays", async () => {
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockResolvedValueOnce(positiveDecision())
+        .mockResolvedValueOnce(reply(false)),
+    );
+    server.addClient(client, 0);
+    await flushPromises();
+    sendUpdateIdentity(ws, "yx-1", TOKEN_2);
+    await flushPromises();
+    server.start();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN_2, paidSelection],
+    ]);
+    expect(client.identityVerified).toBe(true);
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("a superseded in-flight reply cannot authorize the newer session", async () => {
+    const old = deferred<PlayerResolveResponse>();
+    const current = deferred<PlayerResolveResponse>();
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockReturnValueOnce(old.promise)
+        .mockReturnValueOnce(current.promise),
+    );
+    server.addClient(client, 0);
+    sendUpdateIdentity(ws, "yx-1", TOKEN_2);
+    old.resolve(positiveDecision());
+    await flushPromises();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN_2, paidSelection],
+    ]);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    current.resolve(positiveDecision());
+    await flushPromises();
+  });
+
+  test("a late positive reply from a replaced socket cannot authorize its replacement", async () => {
+    const old = deferred<PlayerResolveResponse>();
+    const { server, client } = setup(
+      jest
+        .fn()
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValueOnce(reply(false)),
+    );
+    server.addClient(client, 0);
+    const ws = new MockWebSocket();
+    server.addClient(
+      makeClient(ws, {
+        requestedPattern: paidSelection,
+        profileSession: TOKEN_2,
+      }),
+      0,
+    );
+    old.resolve(positiveDecision());
+    await flushPromises();
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("an old token returning after a different generation requires a fresh answer", async () => {
+    const old = deferred<PlayerResolveResponse>();
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValueOnce(reply(false)),
+    );
+    server.addClient(client, 0);
+    sendUpdateIdentity(ws, "yx-1", TOKEN_2);
+    sendUpdateIdentity(ws, "yx-1", TOKEN);
+    old.resolve(positiveDecision());
+    await flushPromises();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN, paidSelection],
+    ]);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("identity-only retry of a failed resolve cannot repeat the paid check", async () => {
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(positiveDecision()),
+    );
+    server.addClient(client, 0);
+    await flushPromises();
+    await (server as any).startProfileResolve(client);
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN],
+    ]);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("a changed resolved internal identity invalidates the earlier decision", async () => {
+    const mergedId = "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e02";
+    const { server, ws, client } = setup(
+      jest
+        .fn()
+        .mockResolvedValueOnce(positiveDecision())
+        .mockResolvedValueOnce({ ...reply(false), playerId: mergedId }),
+    );
+    server.addClient(client, 0);
+    await flushPromises();
+    await (server as any).startProfileResolve(client);
+    expect(client.profilePlayerId).toBe(mergedId);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("a new match checks the same session again", async () => {
+    const { server, ws, client, resolvePlayer } = setup(
+      jest
+        .fn()
+        .mockResolvedValueOnce(positiveDecision())
+        .mockResolvedValueOnce(reply(false)),
+    );
+    server.addClient(client, 0);
+    await flushPromises();
+    server.start();
+    expect(startRoster(ws)[0].cosmetics.pattern.name).toBe("diagonal");
+    const next = makeServer(resolvePlayer, undefined, testLogger(), () =>
+      fixtureChecker(),
+    );
+    const nextWs = new MockWebSocket();
+    next.addClient(
+      makeClient(nextWs, {
+        requestedPattern: paidSelection,
+        profileSession: TOKEN,
+      }),
+      0,
+    );
+    await flushPromises();
+    next.start();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN, paidSelection],
+    ]);
+    expect(startRoster(nextWs)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test.each(["same id", "different id", "missing token"])(
+    "prestart reconnect (%s) cannot inherit old paid decision",
+    async (kind) => {
+      const { server, client, resolvePlayer } = setup(
+        jest
+          .fn()
+          .mockResolvedValueOnce(positiveDecision())
+          .mockResolvedValueOnce(reply(false)),
+      );
+      server.addClient(client, 0);
+      await flushPromises();
+      const ws = new MockWebSocket();
+      const rejoin = makeClient(ws, {
+        requestedPattern: paidSelection,
+        yandexPlayerId: kind === "different id" ? "yx-2" : "yx-1",
+        profileSession: kind === "missing token" ? null : TOKEN_2,
+      });
+      server.addClient(rejoin, 0);
+      await flushPromises();
+      expect(resolvePlayer.mock.calls[1]).toEqual(
+        kind === "missing token"
+          ? ["yx-1"]
+          : [kind === "different id" ? "yx-2" : "yx-1", TOKEN_2, paidSelection],
+      );
+      server.start();
+      expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    },
+  );
+
+  test("positive prestart reconnect gets a fresh decision; started reconnect retains the frozen paid pattern", async () => {
+    const { server, client, resolvePlayer } = setup();
+    server.addClient(client, 0);
+    await flushPromises();
+    const ws = new MockWebSocket();
+    server.addClient(
+      makeClient(ws, {
+        requestedPattern: paidSelection,
+        profileSession: TOKEN_2,
+      }),
+      0,
+    );
+    await flushPromises();
+    server.start();
+    expect(startRoster(ws)[0].cosmetics.pattern.name).toBe("diagonal");
+    const rejoin = new MockWebSocket();
+    server.addClient(
+      makeClient(rejoin, {
+        requestedPattern: freeSelection,
+        yandexPlayerId: "yx-2",
+      }),
+      0,
+    );
+    await flushPromises();
+    expect(startRoster(rejoin)).toEqual(startRoster(ws));
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN_2, paidSelection],
+      ["yx-2"],
+    ]);
+  });
+
+  test.each(["different account", "malformed session"])(
+    "%s update invalidates the paid authorization without changing the sticky id",
+    async (kind) => {
+      const { server, ws, client } = setup();
+      server.addClient(client, 0);
+      await flushPromises();
+      ws.emit(
+        "message",
+        JSON.stringify({
+          type: "update_identity",
+          yandexPlayerId: kind === "different account" ? "yx-2" : "yx-1",
+          profileSession: kind === "malformed session" ? 42 : TOKEN_2,
+        }),
+      );
+      await flushPromises();
+      server.start();
+      expect(client.yandexPlayerId).toBe("yx-1");
+      expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    },
+  );
+
+  test("a malformed update invalidates the old grant but a distinct valid session can recover", async () => {
+    const { server, ws, client, resolvePlayer } = setup();
+    server.addClient(client, 0);
+    await flushPromises();
+    expect(client.identityVerified).toBe(true);
+    sendUpdateIdentity(ws, "yx-1", "");
+    sendUpdateIdentity(ws, "yx-1", TOKEN);
+    await flushPromises();
+    expect(resolvePlayer.mock.calls).toEqual([["yx-1", TOKEN, paidSelection]]);
+    sendUpdateIdentity(ws, "yx-1", TOKEN_2);
+    await flushPromises();
+    expect(resolvePlayer.mock.calls).toEqual([
+      ["yx-1", TOKEN, paidSelection],
+      ["yx-1", TOKEN_2, paidSelection],
+    ]);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics.pattern.name).toBe("diagonal");
+  });
+
+  test("a malformed update invalidates a pending grant even if its positive reply arrives later", async () => {
+    const pending = deferred<PlayerResolveResponse>();
+    const { server, ws, client, resolvePlayer } = setup(
+      jest.fn().mockReturnValueOnce(pending.promise),
+    );
+    server.addClient(client, 0);
+    sendUpdateIdentity(ws, "yx-1", "");
+    pending.resolve(positiveDecision());
+    await flushPromises();
+    expect(client.identityVerified).toBe(true);
+    expect(client.profileSession).toBeNull();
+    expect(resolvePlayer.mock.calls).toEqual([["yx-1", TOKEN, paidSelection]]);
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test("a malformed update does not reset the late session budget", async () => {
+    const { server, ws, client, resolvePlayer } = setup();
+    server.addClient(client, 0);
+    await flushPromises();
+    for (let i = 0; i < MAX_LATE_PROFILE_SESSIONS_PER_CLIENT; i++) {
+      sendUpdateIdentity(ws, "yx-1", `v1.zz0332-synthetic-token-${i}.mac`);
+      await flushPromises();
+    }
+    sendUpdateIdentity(ws, "yx-1", "");
+    sendUpdateIdentity(ws, "yx-1", TOKEN_2);
+    await flushPromises();
+    expect(resolvePlayer).toHaveBeenCalledTimes(
+      1 + MAX_LATE_PROFILE_SESSIONS_PER_CLIENT,
+    );
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+  });
+
+  test.each([
+    ["no catalog", () => new DefaultAppearancePrivilegeChecker()],
+    ["missing entry", () => fixtureChecker({ patterns: {} })],
+    [
+      "invalid bitmask",
+      () =>
+        fixtureChecker({
+          patterns: {
+            diagonal: { ...validPattern("diagonal"), pattern: "AA" },
+          },
+        }),
+    ],
+    [
+      "mismatched catalog key",
+      () =>
+        fixtureChecker({ patterns: { diagonal: validPattern("stripes_v") } }),
+    ],
+    [
+      "production policy disabled",
+      () =>
+        new PrivilegeCheckerImpl(fixtureCatalog, (value) =>
+          Buffer.from(value, "base64url"),
+        ),
+    ],
+  ])("%s falls back to default with ordinary play", async (_label, checker) => {
+    const { server, ws, client } = setup(
+      jest.fn().mockResolvedValue(positiveDecision()),
+      checker(),
+    );
+    server.addClient(client, 0);
+    await flushPromises();
+    server.start();
+    expect(startRoster(ws)[0].cosmetics?.pattern).toBeUndefined();
+    expect(ws.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("0008: catalogue recovery and the frozen match roster", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.replaceProperty(
+      PATTERN_ACCESS_POLICY,
+      "diagonal",
+      patternPolicy.diagonal,
+    );
+    jest.replaceProperty(
+      PATTERN_ACCESS_POLICY,
+      "stripes_v",
+      patternPolicy.stripes_v,
+    );
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test.each([true, false])(
+    "catalogue recovers before start: %s",
+    async (beforeStart) => {
+      const resolvePlayer = jest.fn().mockResolvedValue(positiveDecision());
+      const fetchMock = jest
+        .spyOn(global, "fetch")
+        .mockRejectedValue(new Error("offline"));
+      const refresher = new PrivilegeRefresher(
+        "http://api.test/cosmetics.json",
+        testLogger(),
+      );
+      await refresher.refreshNow();
+      const server = makeServer(resolvePlayer, undefined, testLogger(), () =>
+        refresher.get(),
+      );
+      const owner = new MockWebSocket();
+      const guest = new MockWebSocket();
+      server.addClient(
+        makeClient(owner, {
+          profileSession: TOKEN,
+          requestedPattern: paidSelection,
+        }),
+        0,
+      );
+      server.addClient(
+        makeClient(guest, {
+          clientID: "guest001",
+          yandexPlayerId: null,
+          requestedPattern: freeSelection,
+        }),
+        0,
+      );
+      await flushPromises();
+      expect(resolvePlayer.mock.calls).toEqual([
+        ["yx-1", TOKEN, paidSelection],
+      ]);
+      if (!beforeStart) server.start();
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => fixtureCatalog,
+      } as Response);
+      await refresher.refreshNow();
+      if (beforeStart) server.start();
+      const roster = startRoster(owner);
+      expect(roster).toEqual(startRoster(guest));
+      expect(roster.map((player) => player.cosmetics?.pattern?.name)).toEqual(
+        beforeStart ? ["diagonal", "stripes_v"] : [undefined, undefined],
+      );
+      expect(owner.close).not.toHaveBeenCalled();
+      expect(guest.close).not.toHaveBeenCalled();
+      fetchMock.mockRejectedValue(new Error("offline again"));
+      await refresher.refreshNow();
+      resolvePlayer.mockResolvedValue(null);
+      const reconnect = new MockWebSocket();
+      server.addClient(
+        makeClient(reconnect, { requestedPattern: paidSelection }),
+        0,
+      );
+      await flushPromises();
+      expect(startRoster(reconnect)).toEqual(roster);
+    },
+  );
 });

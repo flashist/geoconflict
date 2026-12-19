@@ -240,6 +240,10 @@ The Sprint 4c lobby/map investigation found that public-lobby `Failed to fetch` 
 
 The actionable server-side gap was map manifests: `nginx.conf` cached and served stale `.bin`, images, `.js`, `.css`, and `.html`, but `/maps/*.json` manifests fell through to the default backend proxy. A transient backend 503 therefore reached players directly, even though the static manifest asset was present. The fix adds a `/maps/*.json` cache/stale rule, adds map fetch retry/backoff and better URL/status context, and downgrades recoverable lobby/menu fetch aborts to warnings. See [[tasks/s4c-investigate-lobby-map-fetch]].
 
+### Cosmetic catalogue health (0008, 2026-12-19 MSK)
+
+Each worker locally logs `No valid cosmetics catalogue; using default appearance` at the 15 s grace expiry and subsequent failed regular refreshes without a valid checker. Failure reasons are deduplicated and first successful load after failure logs `Privilege checker recovered after cosmetics fetch failure`. Last-good catalogue data remains available on refresh failure. Source: `ai-agents/knowledge-base/decisions/adr-102-privilege-refresher-fails-open.md` — `Per-worker signal and recovery`, `src/server/PrivilegeRefresher.ts` — `warnIfUnavailable` and `recordFailure`. See [[tasks/privilege-refresher-fail-closed-migration]]. Remote telemetry delivery, actual worker processes and monitor configuration remain unverified; independent 0527 observation scope retained.
+
 ## Gotchas / Known Issues
 
 - `BasicTracerProvider` v2 has no `.register()` — use `trace.setGlobalTracerProvider(provider)` instead

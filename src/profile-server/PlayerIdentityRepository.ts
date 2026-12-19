@@ -76,6 +76,9 @@ const PLAYERS_PKEY = "players_pkey";
 /** Find-or-create gives up after this many attempts (then the route answers 500). */
 export const MAX_RESOLVE_ATTEMPTS = 3;
 
+// Reserve most of the shared ten-connection pool for ordinary Profile work.
+const MAX_PENDING_ENTITLEMENT_LOOKUPS = 2;
+
 const FIND_IDENTITY_SQL = `
 SELECT player_id FROM player_identities
 WHERE platform = $1 AND platform_user_id = $2
@@ -135,6 +138,7 @@ type CreateAttempt =
 export class PlayerIdentityRepository {
   /** Epoch ms of the last metric-hook warning; see HOOK_WARN_INTERVAL_MS. */
   private lastHookWarnAt = 0;
+  private pendingEntitlementLookups = 0;
 
   constructor(
     private readonly pool: Pool,
@@ -151,6 +155,34 @@ export class PlayerIdentityRepository {
       platformUserId,
     ]);
     return res.rows.length > 0 ? String(res.rows[0].player_id) : null;
+  }
+
+  async hasMappedEntitlement(
+    platform: Platform,
+    platformUserId: string,
+    playerId: string,
+    productId: string,
+  ): Promise<boolean> {
+    if (this.pendingEntitlementLookups >= MAX_PENDING_ENTITLEMENT_LOOKUPS) {
+      return false;
+    }
+    this.pendingEntitlementLookups++;
+    try {
+      // The mapping and ownership must share a snapshot: a merge can change both.
+      const res = await this.pool.query(
+        `SELECT EXISTS (
+        SELECT 1 FROM player_identities i
+        JOIN player_entitlements e ON e.player_id = i.player_id
+        WHERE i.platform = $1 AND i.platform_user_id = $2
+          AND i.player_id = $3 AND e.product_id = $4
+      ) AS owned`,
+        [platform, platformUserId, playerId, productId],
+      );
+      return res.rows[0]?.owned === true;
+    } finally {
+      // A route timeout may leave this operation queued in pg or still running.
+      this.pendingEntitlementLookups--;
+    }
   }
 
   /**

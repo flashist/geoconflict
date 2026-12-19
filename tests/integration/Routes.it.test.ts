@@ -14,7 +14,11 @@ import { createHmac } from "crypto";
 import { Pool } from "pg";
 import request from "supertest";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
-import { PaymentsRepository } from "../../src/profile-server/PaymentsRepository";
+import {
+  durableItemGrant,
+  PaymentsRepository,
+  PRODUCT_GRANTS,
+} from "../../src/profile-server/PaymentsRepository";
 import { createApp } from "../../src/profile-server/Routes";
 import {
   TEST_SESSION_CONFIG,
@@ -141,6 +145,73 @@ RUN("profile API over real Postgres (integration)", () => {
       .set("authorization", `Bearer ${TOKEN}`)
       .send({ credits: [{ gameId, playerId, xpAwarded }] });
   }
+
+  test("verified resolve authorizes the exact durable item over real Postgres", async () => {
+    const productId = "test_durable_item";
+    const owner = await createYandexPlayer(pool, P);
+    const other = await createYandexPlayer(pool, "yandex-http-2");
+    const items = new PaymentsRepository(pool, undefined, {
+      ...PRODUCT_GRANTS,
+      [productId]: durableItemGrant(null),
+    });
+    const intentId = await items.createIntent(owner, productId);
+    await items.grantPaidPurchase({
+      playerId: owner,
+      productId,
+      purchaseToken: "test-purchase-0530",
+      intentId,
+      rawPayload: '{"test":true}',
+    });
+    const patternApp = createApp(
+      realProfileRepo(pool),
+      undefined,
+      undefined,
+      undefined,
+      TEST_SESSION_CONFIG,
+      {
+        patternAccessPolicy: {
+          diagonal: { kind: "paid", enabled: true, productId },
+          circuit_board: {
+            kind: "paid",
+            enabled: true,
+            productId: "test_other_item",
+          },
+        },
+      },
+    );
+    const resolve = (
+      platformUserId: string,
+      playerId: string,
+      patternName: string,
+    ) =>
+      request(patternApp)
+        .post("/internal/v1/players/resolve")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          platform: "yandex_games",
+          platformUserId,
+          sessionToken: bearerFor(playerId, { verified: true }).slice(
+            "Bearer ".length,
+          ),
+          requestedPattern: { patternName },
+        });
+    const allowed = await resolve(P, owner, "diagonal");
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.patternDecision).toMatchObject({
+      patternName: "diagonal",
+      productId,
+    });
+    expect(allowed.body).not.toHaveProperty("entitlements");
+    for (const denied of [
+      await resolve(P, owner, "circuit_board"),
+      await resolve("yandex-http-2", other, "diagonal"),
+      await resolve("yandex-http-2", owner, "diagonal"),
+    ]) {
+      expect(denied.status).toBe(200);
+      expect(denied.body).not.toHaveProperty("patternDecision");
+      expect(denied.body).not.toHaveProperty("entitlements");
+    }
+  });
 
   test("inbox: earning citizenship over HTTP sends exactly ONE citizenship_earned message", async () => {
     const resolved = await resolveOverHttp(P);

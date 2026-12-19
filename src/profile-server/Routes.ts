@@ -25,8 +25,14 @@ import {
 } from "../core/profile/CreditContract";
 import type {
   CreditResult,
+  PatternDecision,
+  PlayerResolveRequest,
   PlayerResolveResponse,
 } from "../core/profile/CreditContract";
+import {
+  getPatternAccess,
+  type PatternAccessPolicy,
+} from "../core/PatternAccess";
 import {
   MarkReadRequestSchema,
   SendMessageRequestSchema,
@@ -146,6 +152,9 @@ import {
 
 const log = logger.child({ comp: "routes" });
 
+// Leave the identity response well inside the private-lobby start gate's budget.
+const PATTERN_AUTHORIZATION_BUDGET_MS = 500;
+
 /**
  * The repository surface the routes depend on (structural — eases mocking).
  * Server.ts binds it over PlayerProfileRepository + PlayerIdentityRepository.
@@ -185,6 +194,12 @@ export interface ProfileRepo {
     platformUserId: string,
     source: ResolveSource,
   ): Promise<ResolvedPlayer>;
+  hasMappedEntitlement?(
+    platform: Platform,
+    platformUserId: string,
+    playerId: string,
+    productId: string,
+  ): Promise<boolean>;
   /** Whether a one-off XP grant of `kind` exists for the player (task 0271). */
   hasXpGrant(playerId: string, kind: XpGrantKind): Promise<boolean>;
 }
@@ -244,6 +259,8 @@ export interface SessionConfig {
  */
 export interface AppOptions {
   loginCreateEnabled?: boolean;
+  /** Fixture override; production uses the shared policy. */
+  patternAccessPolicy?: PatternAccessPolicy;
   metrics?: ProfileMetrics;
   /** Task 0277. Absent ⇒ the alert webhook route is not mounted at all. */
   alertRelay?: AlertRelayConfig;
@@ -614,6 +631,57 @@ export function createApp(
   const rewardedMatchXp = options?.rewardedMatchXp;
   // Task 0325. "" ⇒ the login's signature check counts `no_secret`, nothing else.
   const playerSignatureSecret = options?.playerSignatureSecret ?? "";
+
+  async function authorizeRequestedPattern(
+    request: PlayerResolveRequest,
+    playerId: string,
+    vouch: ResolveVouchOutcome,
+    deadline: number,
+  ): Promise<PatternDecision | undefined> {
+    const selection = request.requestedPattern;
+    if (
+      !selection ||
+      vouch !== "verified" ||
+      request.sessionToken === undefined
+    ) {
+      return undefined;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const access = getPatternAccess(selection, options?.patternAccessPolicy);
+      if (access?.kind !== "paid" || !repo.hasMappedEntitlement)
+        return undefined;
+      // Keep the decision bounded by the signed session even if the query stalls.
+      const session = verifySessionToken(sessionSecret, request.sessionToken);
+      if (session.status !== "ok") return undefined;
+      const expiresAtMs = session.claims.exp * 1000;
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) return undefined;
+      const owned = await Promise.race([
+        repo.hasMappedEntitlement(
+          request.platform,
+          request.platformUserId,
+          playerId,
+          access.productId,
+        ),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), remaining);
+        }),
+      ]);
+      if (!owned || performance.now() >= deadline || expiresAtMs <= Date.now()) {
+        return undefined;
+      }
+      return { ...selection, productId: access.productId, expiresAtMs };
+    } catch {
+      // SQL errors may include private values; identity resolution still succeeds.
+      log.warn(
+        "POST /internal/v1/players/resolve: pattern authorization unavailable",
+      );
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /**
    * The ONE place every player-facing route learns who is asking (task 0012
@@ -1081,6 +1149,7 @@ export function createApp(
   // ⛔ Never log the token, never pass it to the repository. A malformed token is
   // already `undefined` from the schema, so it still answers 200.
   app.post("/internal/v1/players/resolve", internalAuth, async (req, res) => {
+    const patternDeadline = performance.now() + PATTERN_AUTHORIZATION_BUDGET_MS;
     const parsed = PlayerResolveRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "bad_request" });
@@ -1116,6 +1185,13 @@ export function createApp(
         displayName: resolved.profile.display_name,
         verified: vouch === "verified",
       };
+      const patternDecision = await authorizeRequestedPattern(
+        parsed.data,
+        resolved.playerId,
+        vouch,
+        patternDeadline,
+      );
+      if (patternDecision) body.patternDecision = patternDecision;
       res.status(200).json(body);
     } catch (error) {
       // No player or platform id in the line (ADR-113 / design §6).

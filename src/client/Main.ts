@@ -38,7 +38,7 @@ import {
 } from "./CitizenshipCard";
 import "./StaleBuildModal";
 import { joinLobby } from "./ClientGameRunner";
-import { fetchCosmetics } from "./Cosmetics";
+import { getPurchaseProfileSource, loadSelectedPattern } from "./Cosmetics";
 import "./DarkModeButton";
 import { DarkModeButton } from "./DarkModeButton";
 import { toggleDevMode } from "./DevMode";
@@ -79,7 +79,6 @@ import {
   HANDOFF_DELAY_MS,
   createPurchaseCoordinator,
   type PurchaseCoordinator,
-  type PurchaseProfileSource,
   setPurchaseCoordinator,
 } from "./PurchaseCoordinator";
 import { lobbyIdFromJoinHash } from "./PrivateLobbyInvite";
@@ -117,11 +116,7 @@ import {
 import { UserSettingModal } from "./UserSettingModal";
 import "./UsernameInput";
 import { UsernameInput } from "./UsernameInput";
-import {
-  generateCryptoRandomUUID,
-  incrementGamesPlayed,
-  isInIframe,
-} from "./Utils";
+import { generateCryptoRandomUUID, incrementGamesPlayed } from "./Utils";
 import "./components/NewsButton";
 import { NewsButton } from "./components/NewsButton";
 import "./components/baseComponents/Button";
@@ -226,12 +221,7 @@ class Client {
   // The page's one purchase flow for every Buy surface (task 0494).
   private readonly purchaseCoordinator: PurchaseCoordinator =
     createPurchaseCoordinator({
-      profileSource: () => {
-        const card = document.querySelector("citizenship-card");
-        return card !== null && "snapshot" in card
-          ? (card as unknown as PurchaseProfileSource)
-          : null;
-      },
+      profileSource: getPurchaseProfileSource,
       runProductPurchase,
       catalogPrice: (productId) =>
         FlashistFacade.instance.getCatalogProduct(productId)?.price ?? null,
@@ -510,27 +500,15 @@ class Client {
     this.patternsModal = document.querySelector(
       "territory-patterns-modal",
     ) as TerritoryPatternsModal;
-    if (
-      !this.patternsModal ||
-      !(this.patternsModal instanceof TerritoryPatternsModal)
-    ) {
-      console.warn("Territory patterns modal element not found");
-    }
     const patternButton = document.getElementById(
       "territory-patterns-input-preview-button",
     );
-    if (isInIframe() && patternButton) {
-      patternButton.style.display = "none";
-    }
-
     if (
-      !this.patternsModal ||
-      !(this.patternsModal instanceof TerritoryPatternsModal)
+      !(this.patternsModal instanceof TerritoryPatternsModal) ||
+      patternButton === null
     ) {
-      console.warn("Territory patterns modal element not found");
+      throw new Error("Territory patterns picker missing");
     }
-    if (patternButton === null)
-      throw new Error("territory-patterns-input-preview-button");
     this.patternsModal.previewButton = patternButton;
     this.patternsModal.refresh();
     patternButton.addEventListener("click", () => {
@@ -781,39 +759,7 @@ class Client {
 
     // Handle different hash sections
     if (decodedHash.startsWith("#purchase-completed")) {
-      // Parse params after the ?
-      const status = params.get("status");
-
-      if (status !== "true") {
-        alertAndStrip("purchase failed");
-        return;
-      }
-
-      const patternName = params.get("pattern");
-      if (!patternName) {
-        // alert("Something went wrong. Please contact support.");
-        console.log(
-          "ERROR! Something went wrong. Please contact support. if (!patternName) {",
-        );
-        console.error("purchase-completed but no pattern name");
-        return;
-      }
-
-      this.userSettings.setSelectedPatternName(patternName);
-      const token = params.get("login-token");
-
-      if (token) {
-        strip();
-        window.addEventListener("beforeunload", () => {
-          // The page reloads after token login, so we need to save the pattern name
-          // in case it is unset during reload.
-          this.userSettings.setSelectedPatternName(patternName);
-        });
-        this.tokenLoginModal.open(token);
-      } else {
-        alertAndStrip(`purchase succeeded: ${patternName}`);
-        this.patternsModal.refresh();
-      }
+      strip();
       return;
     }
 
@@ -845,11 +791,7 @@ class Client {
       }
     }
     if (decodedHash.startsWith("#affiliate=")) {
-      const affiliateCode = decodedHash.replace("#affiliate=", "");
       strip();
-      if (affiliateCode) {
-        this.patternsModal.open(affiliateCode);
-      }
     }
     if (decodedHash.startsWith("#refresh")) {
       // Flashist Adaptation
@@ -922,9 +864,7 @@ class Client {
         gameID: lobby.gameID,
         serverConfig: config,
         cosmetics: {
-          color: this.userSettings.getSelectedColor() ?? undefined,
-          patternName: pattern?.name ?? undefined,
-          patternColorPaletteName: pattern?.colorPalette?.name ?? undefined,
+          ...pattern,
           flag:
             this.flagInput === null || this.flagInput.getCurrentFlag() === "xx"
               ? ""
@@ -1007,10 +947,8 @@ class Client {
   // everything that happened during it (task 0228).
   private async loadJoinSetup() {
     const config = await getServerConfigFromClient();
-    const pattern = this.userSettings.getSelectedPatternName(
-      await fetchCosmetics(),
-    );
     const yandexPlayerId = await FlashistFacade.instance.getYandexUniqueId();
+    const pattern = this.userSettings.getSelectedPatternSelection();
     return { config, pattern, yandexPlayerId };
   }
 
@@ -1040,12 +978,7 @@ class Client {
     ) as UsernameInput;
     const username = usernameInput?.getCurrentUsername() ?? "Player";
 
-    const cosmetics = await fetchCosmetics().catch(() => null);
-    let selectedPattern = this.userSettings.getSelectedPatternName(cosmetics);
-    selectedPattern ??= cosmetics
-      ? (this.userSettings.getDevOnlyPattern() ?? null)
-      : null;
-    const selectedColor = this.userSettings.getSelectedColor();
+    const selectedPattern = await loadSelectedPattern(this.userSettings);
 
     document.dispatchEvent(
       new CustomEvent("join-lobby", {
@@ -1060,7 +993,6 @@ class Client {
                 username,
                 cosmetics: {
                   pattern: selectedPattern ?? undefined,
-                  color: selectedColor ? { color: selectedColor } : undefined,
                 },
                 // Singleplayer builds its start info locally and never reaches the
                 // profile API, so there is no citizen icon here (0068 residual 3).
@@ -1115,13 +1047,7 @@ class Client {
     }
     const username = usernameInput.getCurrentUsername();
 
-    const cosmetics = await fetchCosmetics();
-    let selectedPattern = this.userSettings.getSelectedPatternName(cosmetics);
-    selectedPattern ??= cosmetics
-      ? (this.userSettings.getDevOnlyPattern() ?? null)
-      : null;
-
-    const selectedColor = this.userSettings.getSelectedColor();
+    const selectedPattern = await loadSelectedPattern(this.userSettings);
 
     document.dispatchEvent(
       new CustomEvent("join-lobby", {
@@ -1136,7 +1062,6 @@ class Client {
                 username,
                 cosmetics: {
                   pattern: selectedPattern ?? undefined,
-                  color: selectedColor ? { color: selectedColor } : undefined,
                 },
                 // Singleplayer builds its start info locally and never reaches the
                 // profile API, so there is no citizen icon here (0068 residual 3).

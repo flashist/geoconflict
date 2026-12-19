@@ -434,7 +434,7 @@ Source: `ai-agents/sprints/done/plan-sprint-5.md` *(moved from ~~`ai-agents/spri
 - [[tasks/investigate-clans-system]] — Investigation findings: what is implemented, what is broken, and recommended next steps for Task 12
 - [[decisions/adr-105-compact-maps-out-of-rotation]] — the map-regeneration fix scheduled here is that ADR's expected exit
 - [[decisions/adr-102-privilege-refresher-fails-open]] — Task 11's **earn-only** coin design is what downgraded that ADR's "coin chain" residual; if coins ever become purchasable with money, its trigger must be re-ruled first
-- [[decisions/sprint-backlog]] — tasks `0010` / `0011` (flags, territory patterns), which Task 8a and Task 15 both depend on and which are not scheduled in any sprint plan
+- [[decisions/sprint-backlog]] — tasks `0010` / `0011` (flags, territory patterns), which Task 8a and Task 15 originally depended on; `0011` is now scheduled in Sprint 11 (2026-12-19 MSK), with purchases in `0529`; `0010` remains on Backlog
 - [[decisions/adr-108-active-sprint-pointer]] — this plan being legitimately open alongside 4 and 6 is the condition that makes an unnamed status request return the wrong board
 - [[decisions/adr-104-archiving-disabled]] — the ADR `0030` is the expected exit from, and the client archive read (`0292`) its verification depends on
 - [[decisions/archive-archival-strategy]] — the phase split that made `0030` the "later, with citizenship" half now scheduled here

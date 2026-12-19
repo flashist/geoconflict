@@ -4,6 +4,8 @@
 **Status**: done
 **Sprint/Tag**: Sprint 4c / stabilization
 
+> **2026-12-19 MSK update:** the fail-open behavior below is historical. 0008 locally replaced it with default appearance until a valid catalogue, retaining last-good data and per-worker failure/recovery signals. Done (agent-closed — not owner-verified); production validation/deployment outstanding. See [[tasks/privilege-refresher-fail-closed-migration]].
+
 ## Goal
 
 Restore the production `/cosmetics.json` endpoint and remove repeated cosmetics-related telemetry noise while preserving the intended fail-open behavior for optional cosmetics.

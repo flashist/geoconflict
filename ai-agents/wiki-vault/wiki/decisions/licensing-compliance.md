@@ -107,6 +107,22 @@ go-live is NOT unblocked.** No other task's status changed at this close.
 
 See [[tasks/licensing-asset-audit]] and [[tasks/licensing-remediation]].
 
+## Territory-pattern provenance — 2026-12-19 MSK
+
+Source: `ai-agents/knowledge-base/reports/2026-12-19-0011-territory-pattern-provenance.md` — §1–4 (local review) and §5 (Lead's public upstream verification). Owner Q1 approved the initial set and existing territory/border colors including team colors; provenance findings support retaining all six.
+
+| Access | Exact repository patterns |
+|---|---|
+| Free | `stripes_v`, `stripes_h`, `checkerboard` |
+| Paid | `diagonal`, `mountain_ridge`, `circuit_board` (historical `donor` entries) |
+
+- All six exact names, bitmask keys and full JSON entries in the [historical upstream catalog](https://github.com/openfrontio/OpenFrontIO/blob/822d08bb7cc4d14c75bc0882e326b2a07b10de75/resources/cosmetics/cosmetics.json) at commit `822d08bb7cc4d14c75bc0882e326b2a07b10de75` (2025-11-03 21:25:54 UTC) match first fork import `feea527d`. Last preceding catalog change `34648b61a2352cc8698f97d734b733803b6ed119` (2025-08-02 04:45:24 UTC). The fork catalog blob is identical at import, inspected HEAD and working copy (`e06d4e5fb9bb8e42895b95680830009d02eef669`).
+- [Historical LICENSE-ASSETS](https://github.com/openfrontio/OpenFrontIO/blob/822d08bb7cc4d14c75bc0882e326b2a07b10de75/LICENSE-ASSETS) matches the first import byte-for-byte (SHA-256 `b4709e29925db4e328dc99550166b87693bc9b4c84350aa3d43bd9fc1997f258`). It licenses `/resources` under CC BY-SA 4.0 with attribution to OpenFront or OpenFront LLC; external premium API assets and `/proprietary` are excluded. [Historical LICENSING.md](https://github.com/openfrontio/OpenFrontIO/blob/822d08bb7cc4d14c75bc0882e326b2a07b10de75/LICENSING.md#L75-L93) supports this distinction. This resolves the local review's earlier uncertainty about open versus external origin of the three donor masks; no evidence identifies these six as excluded assets. Individual authorship and possible separate third-party rights remain unestablished.
+- The report's §5 cites the [current upstream notice](https://github.com/openfrontio/OpenFrontIO/blob/main/LICENSE-ASSETS), [CC BY-SA 4.0 description](https://creativecommons.org/licenses/by-sa/4.0/) and [legal text](https://creativecommons.org/licenses/by-sa/4.0/legalcode.en). Commercial use is permitted subject to license terms. In-game access may be sold while preserving recipients' licensed rights to the artwork. Before release, record OpenFront/OpenFront LLC attribution, license notices, changes, ShareAlike for distributed adaptations and preservation of licensed rights without added restrictions. License compliance in the shipped game and absolute legal clearance are unestablished. Investigate any actual new rights claim before including the affected design; owner approval of original replacements if needed.
+- Exclude the specified unresolved/branded/character designs (`openfront_qr`, `openfront`, `grogu`, `grogu_head`) from the initial offer. 0011 implements and verifies license compliance, picker and rendering; 0529 handles catalog, sale grouping/prices and purchaser activation. No legal or release assurance is implied by the findings. See [[decisions/sprint-11]].
+
+**Local implementation evidence, later 2026-12-19 MSK:** [[tasks/territory-patterns]] delivered the six unchanged-mask notices in `resources/LICENSE`, source Credits and visible EN/RU footer. Post-fix isolated build verified packaged license byte equality, six names, OpenFront attribution, pinned upstream source, CC BY-SA 4.0, change information, ShareAlike and preservation of licensed rights; browser smoke verified visible localized attribution in both templates. Source: 0011 worklog `Independent post-fix isolated rebuild, browser and Solo verification`. Individual authorship, absolute legal clearance and released-game compliance remain unestablished. 0529 must verify applicable compliance before sales; investigate any actual new rights claim and obtain owner approval for replacement if needed. 0532 gates public cosmetic activation, including free designs.
+
 ## Related
 
 - [[systems/game-overview]] — fork/adaptation context and upstream divergence notes
@@ -120,3 +136,5 @@ See [[tasks/licensing-asset-audit]] and [[tasks/licensing-remediation]].
 - [[decisions/sprint-backlog]] — the board holding `0073`, the task that owns the open H3 residual
 - [[tasks/licensing-remediation]] — the 0066 remediation implementing the 0025 audit's V1/A1/H1 fixes (agent-closed; deployed in `362a2f9`; live checks RAN AND PASSED 2026-08-30 by byte-identity against a nonexistent control, not by 404)
 - [[tasks/yandex-catalog-registration]] — task `0014`, the other pre-launch gate on paid citizenship; closed 2026-09-22, every deliverable owner-attested
+- [[systems/player-infrastructure]]
+- [[tasks/territory-patterns-yandex-iap]]

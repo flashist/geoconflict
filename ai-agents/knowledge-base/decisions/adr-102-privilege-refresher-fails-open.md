@@ -5,6 +5,10 @@
   upstream OpenFront** and present at the fork's first commit, `feea527`, 2025-11-04.
 - **Deciders:** Upstream OpenFront.io wrote it. **Owner (Mark Dolbyrev) ruled on it for Geoconflict on
   2026-08-09**, in an interview via the producer session.
+- **Corrections:** 2026-12-19 MSK — conditional acceptance and expiry trigger, current behaviour,
+  startup-grace option, consequences/closeout shield, upstream dependency and implementation
+  references. ⚠️ = drifted fact, ⛔ = overturned decision. Prior decision text is historical and left
+  byte-identical; Status stays `accepted`. See *Amendment — 2026-12-19 MSK, `0008` local implementation*.
 
 > **The ruling (owner, 2026-08-09).** Fail-open is **accepted while nothing is sold**, together with
 > a **pre-commitment to migrate to fail-closed at the first paid entitlement**. This is the
@@ -53,6 +57,11 @@
 > — no paid entitlement of any kind. See "re-raise only if" for the exact trigger and what falls due
 > when it fires.
 >
+> ⚠️ **2026-12-19 MSK — the accepted trigger has fired.** The conditional fail-open acceptance and its
+> closeout shield have expired. See the dated amendment below for trigger evidence and local
+> implementation status, deliberately not restated here, so there is one place to keep true rather
+> than two. Text above left byte-identical.
+>
 > **A dependency discovered after the ruling (2026-08-09):** the entitlement data this checker
 > consumes comes from the **upstream OpenFront user API**, not from Geoconflict. That makes the
 > fail-closed migration depend on task `0009`. See "Upstream-API dependency" below — it changes the
@@ -89,6 +98,11 @@ failures with the same message are suppressed so an outage cannot flood telemetr
 (`src/server/PrivilegeRefresher.ts:75-82`). A previously-good checker is **never discarded** on a
 later failed refresh — the last known-good document keeps serving.
 
+> ⚠️ **2026-12-19 MSK — historical implementation.** See the dated amendment below for the current
+> fallback, refresh, retention and telemetry behavior, deliberately not restated here, so there is
+> one place to keep true rather than two. Verified against local code 2026-12-19. Text above left
+> byte-identical.
+
 ## Options — the architect's analysis, and what the owner ruled on it
 
 *None of these were weighed by Geoconflict when the code was written; they were written in 2026-08 to
@@ -110,6 +124,12 @@ inform the ruling, which came 2026-08-09.*
   Not deferred indefinitely — deferred to a named trigger. The tradeoff knowingly
   accepted in the meantime is a **silent fleet-wide entitlement bypass during any master outage**,
   with no alerting on it (see Consequences).
+
+  > ⛔ **2026-12-19 MSK — the fail-open part of the startup-grace target is superseded** by
+  > [ADR-129](adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely.md), Decision 4,
+  > and the owner-approved `0008` plan. Apply the dated amendment below throughout startup grace.
+  > The retry window and non-blocking ordinary play remain the migration's intent. Text above left
+  > byte-identical.
 
 ## Consequences
 
@@ -196,6 +216,12 @@ inform the ruling, which came 2026-08-09.*
   a "Sprint 5 cosmetics store" that does not exist** — this ADR is the current authority until the
   producer updates it.
 
+  > ⚠️ **2026-12-19 MSK — historical scheduling, risk and telemetry record.** The first-paid-entitlement
+  > gate has fired, the previous closeout shield is void, and the local migration is implemented and
+  > reviewed. See the dated amendment below for verification and outstanding production evidence,
+  > deliberately not restated here, so there is one place to keep true rather than two. Text above left
+  > byte-identical.
+
 ## Where the trigger's named items actually sit on the roadmap
 
 Corrected 2026-08-09 against the sprint plans, because earlier drafts of this ADR cited a roadmap
@@ -241,12 +267,16 @@ Consequences:
   not under `graphics/layers/`.)
 - ⚠️ **Unverified: whether that upstream call is live in production.** This has **not** been checked
   and must not be asserted either way. Task `0009` —
-  `ai-agents/tasks/backlog/0009-self-host-upstream-openfront-api-dependency/brief.md` — determines it.
+  `ai-agents/tasks/done/0009-self-host-upstream-openfront-api-dependency/brief.md` — determines it.
   Recorded here as a **dependency and an open uncertainty, not a conclusion.**
 - **Sequencing consequence:** `0008` should not be scoped or estimated until `0009` answers where
   entitlement data will come from. If the answer is "self-hosted", `0008` is roughly the grace-window
   change it is briefed as. If the answer is "still upstream at the time of the first sale", `0008`
   grows to include an entitlement-origin change. **Which of those is true is not yet known.**
+
+  > ⚠️ **2026-12-19 MSK — dependency resolved for local implementation.** See the dated amendment
+  > below for the accepted `0009` findings and `0530` prerequisite, deliberately not restated here,
+  > so there is one place to keep true rather than two. Text above left byte-identical.
 
 **Adjacent, but not the same — ADR-103.** `adr-103-identity-trust-seam-client-asserted-yandex-id.md`
 covers a *different* trust seam: the **Yandex player id** asserted by the client and accepted
@@ -279,3 +309,82 @@ entitled to*, and its upstream source is OpenFront, not Yandex.
 - Tasks `0010` (flags) / `0011` (territory patterns) — the first paid entitlements that would fire
   this trigger, briefed 2026-08-09, both blocked on `0009`.
 - Task `0009` — self-host the upstream OpenFront API; **`0008` depends on its answer**
+
+## Amendment — 2026-12-19 MSK, `0008` local implementation
+
+Recorded by `fkit-architect` under [`decisions/README.md`](README.md), *Immutability starts at
+`accepted`*: the pre-committed trigger has fired. All prior decision text is historical and left
+byte-identical. Status stays `accepted` as the record of the conditional ruling. Its permission to fail
+open has expired. The implementation below is verified against local working-tree code 2026-12-19.
+
+**Trigger and authority.** Paid citizenship went live on 2026-09-26 (`../PROJECT.md`, *live since
+2026-09-26*; [17 December IAP report](../reports/2026-12-17-geoconflict-yandex-iap-potential.md),
+*26 сентября*, records actual purchases). It meets the accepted broad trigger. The migration is due
+and the old fail-open closeout shield is void. The owner accepted the local
+[`0009` findings](../reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md) on
+2026-12-19 (Q4, relayed by Lead, with production upstream traffic/runtime/egress still unknown).
+[`0530`](../../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/plan.md), points
+2–4 and Q5/Q6, establishes trusted pattern ownership locally before `0008`. The
+[owner-approved `0008` plan](../../tasks/done/0008-privilege-refresher-fail-closed-migration/plan.md),
+*Plan presented to owner (verbatim)* and *Live owner instruction (verbatim)*, records the owner's
+instruction to formalize the standing purchases policy and continue development, treated as approval
+by Lead. [ADR-129](adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely.md), Decisions
+2–4, supplies the accepted policy, including safe fallback during startup grace.
+
+**Actual local implementation (`0008`)**
+
+- Each worker owns a `PrivilegeRefresher` (`src/server/Worker.ts`, `privilegeRefresher.start()`).
+  Startup grace is **15 seconds**, with attempts every **5 seconds** (0/5/10 seconds plus shared
+  sub-second jitter). First success or grace expiry starts regular refresh (default **180 seconds**
+  plus sub-second jitter). Each attempt has **one 3-second total request budget** for response headers
+  and body read using the same abort signal. Concurrent callers share the in-flight promise; regular
+  callbacks skip active loads, preventing overlapping refreshes. `src/server/PrivilegeRefresher.ts`,
+  `STARTUP_GRACE_MS`, `STARTUP_RETRY_MS`, `REQUEST_TIMEOUT_MS`, `startRegularRefresh`, `refreshNow`,
+  `response.json()`.
+- **Default appearance from startup, including throughout grace and after expiry**, whenever no
+  validated catalogue is available. `DefaultAppearancePrivilegeChecker.isAllowed()` returns `allowed`
+  with empty cosmetics for ordinary join, and `resolvePattern()` returns `undefined`. Even approved free
+  selections require valid rendering data. Unknown, disabled or unverified paid selections cannot grant
+  paid appearance. Even trusted paid authorization cannot render a missing pattern. Catalogue failure
+  never delays or blocks ordinary gameplay. With valid data, enabled free patterns and verified paid
+  selections follow the `0530` policy. `src/server/Privilege.ts`, `DefaultAppearancePrivilegeChecker`,
+  `matchesPatternDecision`, `resolvePattern`; `src/core/PatternAccess.ts`, `getPatternAccess`;
+  `src/server/Worker.ts`, `cosmeticResult`.
+- **Retain the last known-good validated catalogue/checker.** HTTP/network/body/JSON failures, invalid
+  schema, decoded pattern or key/name mismatch, and timeout leave any previous checker serving. A valid
+  catalogue grants no ownership. Absent individual entries resolve to default.
+  `src/server/PrivilegeRefresher.ts`, `CosmeticsSchema.safeParse`, `new PrivilegeCheckerImpl`;
+  `src/core/CosmeticSchemas.ts`, `PatternDataSchema`.
+- **Per-worker signal and recovery.** Without a valid checker at grace expiry and after subsequent
+  failed regular refreshes, the worker warns `No valid cosmetics catalogue; using default appearance`.
+  Failure reasons are deduplicated. The first successful load after failure logs
+  `Privilege checker recovered after cosmetics fetch failure` and clears failure/unavailable state.
+  `src/server/PrivilegeRefresher.ts`, `warnIfUnavailable`, `recordFailure`, `reportedUnavailable`.
+  Remote telemetry delivery and monitor configuration are outside the local implementation.
+- **Preserve ownership and match continuity (ADR-129, `0530` Q5/Q6).** A verified exact paid selection
+  can be authorized on lobby admission even while rendering data is missing. Recovery before roster
+  fixation may render it within its valid owner/session/selection binding. A new session, account or
+  match requires fresh trusted authorization. Ordinary started-match reconnect retains the frozen
+  roster during Profile failure or session expiry. Late responses never change started-match appearance.
+  Confirmed durable ownership remains intact and temporary fallback requires no repurchase.
+  `src/server/GameServer.ts`, `runProfileResolve`, `identityAdmits("paidPattern", resolved.verified)`,
+  `matchCosmetics`; `src/server/Privilege.ts`, `matchesPatternDecision`. All six production pattern
+  candidates remain disabled (`src/core/PatternAccess.ts`, `PATTERN_ACCESS_POLICY`). Valid-catalogue
+  legacy color authorization and flag suppression continue.
+
+**Local verification and review evidence.** The [`0008` worklog](../../tasks/done/0008-privilege-refresher-fail-closed-migration/worklog.md),
+*Independent verification-only worker* and *Stateful review closeout (final evidence)*, record full
+`npm test` **244/244 suites, 5,572 passed, 1 skipped, 5,573 total** (Docker secret-boundary harness,
+and the flag SVG test returns early), focused 6/6 suites and 100/100 tests passed, TypeScript, scoped
+ESLint and diff checks passed. The [`0008` review](../../tasks/done/0008-privilege-refresher-fail-closed-migration/review.md),
+*Coverage* and *Round 1 decision*, records **Ready to merge**, zero confirmed defects, `closed-out`.
+Primary and fresh adversarial passes both executed local checks/probes using `gpt-6.2-sol`.
+Both passes used the same model. A different model is recommended for a broader second opinion.
+
+**Residual / delivery status.** The migration is implemented and reviewed locally. Production migration
+is **not deployed or verified**. Actual worker processes, live-server/browser behavior, DB integration,
+remote telemetry delivery/monitors, Docker and full unscoped lint are outside the recorded verification.
+The earlier production upstream-traffic uncertainty remains. Re-raise concrete violations of the
+accepted fallback, trusted authorization, last-good retention or match continuity under ADR-129, and
+any continuing fail-open after the trigger. Production delivery and verification remain outstanding.
+Existing `0011`/`0529` activation scope and ADR-129's residuals apply.

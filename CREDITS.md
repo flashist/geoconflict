@@ -26,3 +26,10 @@ Licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 ## Icons
 
 Icons from [The Noun Project](https://thenounproject.com/)
+
+## Territory patterns
+
+Vertical stripes, horizontal stripes, checkerboard, diagonal, mountain ridge
+and circuit board are attributed to OpenFront LLC under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+See the [distributed asset license and change notice](resources/LICENSE).

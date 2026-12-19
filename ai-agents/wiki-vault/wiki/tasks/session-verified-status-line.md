@@ -4,6 +4,8 @@
 **Status**: done (agent-closed — not owner-verified) — **built and committed (`036a5c8`); LIVE since 2026-10-08** in game `0.0.157`, checked by `0400` (⚠️ check 8 not passed) *(was: "NOT deployed" — true until 2026-10-08)*
 **Sprint/Tag**: Sprint 7, rank 46 (append rank, not a merit rank; on merit directly below `0250`) / task `0397`
 
+> **2026-12-19 MSK — new paid-pattern use under ADR-124:** 0530 adds verified-only paid admission locally; all six candidates disabled at 0530 completion. 0011 delivered the EN/RU account-confirmation notice locally: paid territory patterns unavailable for new multiplayer admission until confirmation, purchases retained. Unverified non-citizens unaffected because shared grants and database constraint enforce paid implies citizen; free patterns need no verified owner view, so existing unverified-citizen notice route suffices. Three free rules enabled locally, paid three disabled. Public activation waits for 0532; no new live evidence. Source: 0011 worklog `Recovered changes and integration checkpoint`. Source: ADR-124 amendment and dated implementation evidence; see [[tasks/multiplayer-pattern-ownership]].
+
 > 📌 **2026-10-16 sync — all three status events are now seen in GameAnalytics** (`0418`,
 > [[tasks/citizenship-status-events-recheck]]): 2026-10-08..15, `Unverified` 57, `Restart` 1 (08 Oct only),
 > `ReadFailed` 1,716. `0400`'s check-8 gap counted closed by owner ruling *"Accept and close"*. ⚠️ Whether `Restart`
@@ -118,6 +120,8 @@ unverified.
 
 ## Related
 
+- [[tasks/multiplayer-pattern-ownership]] — verified-only paid pattern use triggered the notice requirement delivered locally in 0011
+
 - [[tasks/citizenship-status-events-recheck]] — task `0418`: all three status events seen over 2026-10-08..15; check 8's gap closed by owner ruling
 - [[tasks/paid-citizen-ad-free]] — task `0248`, which may deploy only with or after this
 - [[tasks/authenticated-profile-read]] — task `0250`, the S3b owner view this reads
@@ -144,3 +148,4 @@ unverified.
 - [[tasks/explainer-buy-for-earned-citizens]] — task `0409`, which reuses the verified signal for the popup's Buy guard
 - [[decisions/adr-125-log-in-and-buy-skips-reload]] — 2026-10-24: `profile_unavailable` keeps this task's Restart game button; no automatic reload
 - [[tasks/guest-log-in-and-buy]] — task `0495` (B3): shows Restart game on `profile_unavailable`
+- [[tasks/territory-patterns]]

@@ -1,13 +1,20 @@
 # Sprint 11
 
-> ## 🔲 Backlog — 2026-12-19.
+> ## 🔄 In progress — 2026-12-19.
 
 ## Status
 
 | Status | Priority | Task | Brief |
 |---|---|---|---|
-| 🔲 Backlog | P1 | Verify 0523 weekly results *(19–25 December UTC daily readings and final assessment. Blocks 0497 in Sprint 11.)* | [`0527-verify-0523-weekly-results`](../tasks/backlog/0527-verify-0523-weekly-results/brief.md) |
+| 🔄 In progress | P1 | Verify 0523 weekly results *(19–25 December UTC daily readings and final assessment. Blocks 0497 in Sprint 11.)* | [`0527-verify-0523-weekly-results`](../tasks/backlog/0527-verify-0523-weekly-results/brief.md) |
 | 🚧 Blocked — waiting on server-metrics verification in 0527 (Sprint 11) | P2 | **Verify 0496 live: the entitlements migration applied and ownership stays private after the B4 deploy (B4v)** | [`0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy`](../tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) |
+| 🔲 Backlog | P3 | Standardize Uptrace Profile monitors #13–16 across releases *(after the 0527 assessment, any verdict)* | [`0528-standardize-uptrace-profile-monitors`](../tasks/backlog/0528-standardize-uptrace-profile-monitors/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P4 | Self-host the upstream OpenFront API dependency (findings phase) — **pull ahead of any cosmetics monetization work** | [`0009-self-host-upstream-openfront-api-dependency`](../tasks/done/0009-self-host-upstream-openfront-api-dependency/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P5 | Migrate `PrivilegeRefresher` to fail-closed | [`0008-privilege-refresher-fail-closed-migration`](../tasks/done/0008-privilege-refresher-fail-closed-migration/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P6 | Re-enable territory patterns (Task 9a) | [`0011-re-enable-territory-patterns`](../tasks/done/0011-re-enable-territory-patterns/brief.md) |
+| 🔲 Backlog | P7 | Enable Yandex IAP for territory patterns and verify purchaser activation *(after 0011)* | [`0529-enable-yandex-iap-for-territory-patterns`](../tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P8 | Enforce pattern ownership from the profile server in multiplayer | [`0530-enforce-pattern-ownership-from-profile-in-multiplayer`](../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md) |
+| 🔲 Backlog | P9 | Verify territory patterns in multiplayer and on weak physical hardware before release *(after 0011; gates public activation)* | [`0532-verify-territory-patterns-before-release`](../tasks/backlog/0532-verify-territory-patterns-before-release/brief.md) |
 
 ## Addendum — task 0527 added out of band (2026-12-19)
 
@@ -21,3 +28,85 @@ This is the first row in Sprint 11.
 2026-12-19 МСК — по решению владельца 0527 принимает ежедневные сводки за 19–25 декабря 2026 UTC
 и итоговую проверку из 0523. Подведение итогов — не раньше 26 декабря 2026 в 00:00 UTC.
 2026-12-19 МСК — по решению владельца («Согласен, перенеси») 0497 перенесена из Sprint 10 в Sprint 11 и остаётся заблокированной до проверки в 0527.
+
+## Addendum — task 0528 added out of band (2026-12-19)
+
+Mark requested version-independent Profile alerts via Lead on 2026-12-19 MSK.
+Only one version runs at a time. Wait for the 0527 assessment to preserve observation.
+No PASS required for 0528. No extra checks on updates. 0497 remains unchanged.
+
+⚠️ Priority 3 is append rank, NOT a merit ranking — flagged for owner confirmation.
+
+**On merit this belongs directly below 0527**, because the next Profile release could leave privacy and citizenship violations unseen and trigger false missing-metric alerts.
+
+## Addendum — Sprint 11 started (2026-12-19 MSK)
+
+Mark instructed «Начни работу над спринтом 11», relayed by Lead. Started P1 `0527` under its approved observation scope. P2 `0497` remains blocked and P3 `0528` waits for the final assessment. Current ranks retained; no re-ranking decision.
+
+
+## Addendum — territory patterns and Yandex IAP added out of band (2026-12-19 MSK)
+
+Owner request relayed by Lead: «Добавь в этот спринт задачи по in-app-purchase: паттерн территории - найди такую задачу в беклоге, она где-то есть - суть такая, что нам нужно вернуть этот функционал в игру». Pulled 0009 (findings only), 0008 and 0011 from the canonical Backlog board; filed 0529 for item-specific Yandex catalog registration/approval, durable-item purchase and purchaser activation, since 0011 excludes purchase flow. Scope is territory patterns. See the [17 December report](../knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md) and the [approved shared purchase-flow spec](../knowledge-base/reports/2026-10-24-design-shared-purchase-flow.md).
+
+⚠️ Priority 4 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0528**, because the existing verification/monitoring commitments retain priority and 0009 findings must precede the cosmetics work; the investigation itself has no task dependency.
+
+⚠️ Priority 5 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0009**, because its findings are the remaining gate to fail-closed enforcement (ADR-102 trigger met by paid citizenship).
+
+⚠️ Priority 6 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0008**, because a paid selection needs a trusted entitlement source and fail-closed enforcement.
+
+⚠️ Priority 7 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0011**, because its approved pattern set and verified selection path are needed before item-specific purchase activation.
+
+0014, 0495 and 0496 are Done (agent-closed — not owner-verified); 0497 live verification remains open under its existing gate. Owner rulings on the initial candidate set (3 free + 3 paid), existing territory/border colors and removal of legacy gutter-ad coupling are recorded in [0011](../tasks/done/0011-re-enable-territory-patterns/brief.md). At that point, per-design rights/provenance/attribution review remained outstanding; see the subsequent findings update below. Exact prices remain pending in 0529. The approved rule granting full paid citizenship with each paid item remains in force. Catalog registration/approval and purchaser use have yet to be verified. If 0009 discovers additional entitlement-source work, scope it with the owner after findings.
+
+Knock-on: 0009 gates 0008, 0011 and 0529 on Sprint 11 and 0010 on Backlog; 0008 gates 0011 and 0529 on Sprint 11; 0011 gates 0529 and the existing Backlog talk 0481. 0481's existing owner gate explicitly extends to 0529 (properly enabled pattern IAP) and retains its flags/live-sales condition. P1–P3 and the observation scope are unchanged.
+
+2026-12-19 MSK — owner request «Давай начнём работу над задачей 0011», relayed by Lead. Started P4 `0009` (findings phase only). P5 `0008` and P6 `0011` remain blocked; P1 `0527` observation continues.
+
+
+## Addendum — task 0530 added out of band (2026-12-19 MSK)
+
+Owner ruling Q3, given live on 2026-12-19 MSK and relayed by Lead: «Да, добавить отдельную задачу в спринт 11 (рекомендую)». Scope: trusted profile ownership → multiplayer enforcement for the exact requested pattern/palette, verified internal identity and a minimal private server-to-server entitlement decision. Reuse existing vouch and durable ownership; implementation design still requires approval. See [0009 findings §3.3](../knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md) and [0530](../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md).
+
+⚠️ Priority 8 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0009**, because trusted ownership must be implemented before 0008 fail-closed, 0011 picker and 0529 paid activation. Actual sequence by dependencies: 0009 → 0530 → 0008 → 0011 → 0529; all in Sprint 11. 0481 on Backlog waits through 0011 and 0529 under its existing owner gate. P1–P3 and the 0527 observation remain independent. No re-ranking.
+
+Owner ruling Q4, given live on 2026-12-19 MSK and relayed by Lead: «Принять findings 0009 и перейти дальше (рекомендую)». Local findings accepted; effective runtime, actual legacy API traffic/egress and recipient geography UNKNOWN. No production proof and no additional production acceptance gate for this residual. Q1/Q2 on initial designs/colors and gutter ad removal stand; per-design rights clearance and item prices/catalogue remain with 0011/0529.
+
+
+## Addendum — 0530 planning and provenance findings (2026-12-19 MSK)
+
+0009 is ✅ Done (agent-closed — not owner-verified). Lead started the 0530 fkit-coder plan-only consult; P8 is 🔄 In progress, with the implementation plan gate pending owner approval. P5 0008 waits on 0530, P6 0011 waits on 0530 and 0008. The completed [territory-pattern provenance findings](../knowledge-base/reports/2026-12-19-0011-territory-pattern-provenance.md) (§5) support the owner-selected six designs; Architect recommends retaining all six. Attribution and CC BY-SA 4.0 compliance remain delivery criteria before release and paid activation. Individual authorship and absolute legal clearance are unestablished; investigate any actual new rights claim before release of the affected design. P7 0529 follows 0011.
+
+## Addendum — 0530 local completion (2026-12-19 MSK)
+
+P8 0530 is ✅ Done (agent-closed — not owner-verified). Mark approved the implementation plan through Lead («Да, начать реализацию 0530»); Round 3 is Ready to merge, R1–R3 resolved, zero new confirmed defects. Final targeted 623/623 and PostgreSQL 49/49 passed after R3; full unit suite 5,557 passed / 1 Docker skip before R3. See [closed review](../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/review.md) and [final evidence packet](../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/worklog.md). Bundle build skipped; no production proof, deployment or public pattern activation. Both measured review passes used the same model.
+
+P5 0008 is 🔲 Backlog, eligible because 0009 and 0530 are Done and the first paid entitlement trigger is met. P6 0011 remains 🚧 Blocked — waiting on 0008 fail-closed. P7 0529 remains 🔲 Backlog, waiting on 0011. No task started; existing priorities retained.
+
+2026-12-19 MSK — owner approved the next step («Одобряю следующий шаг») after Lead proposed 0008. P5 0008 is 🔄 In progress for local plan preparation; implementation plan approval is pending.
+
+## Addendum — 0008 local completion and 0011 start (2026-12-19 MSK)
+
+P5 [0008](../tasks/done/0008-privilege-refresher-fail-closed-migration/brief.md) is ✅ Done (agent-closed — not owner-verified). Owner-approved local implementation; [review](../tasks/done/0008-privilege-refresher-fail-closed-migration/review.md) closed-out, Round 1 Ready to merge, zero findings. [Verification](../tasks/done/0008-privilege-refresher-fail-closed-migration/worklog.md): 244/244 suites, 5,572 passed, 1 Docker secret-boundary skip; 6/6 focused suites, 100/100 passed; TypeScript, scoped ESLint and diff checks passed. Both reviewers measured (`gpt-6.2-sol`). Both passes used the same model. A different model is recommended for a broader second opinion. ADR-102 dated amendment complete; ADR-129 accepted. Production deployment and validation remain outstanding.
+
+P6 0011 is 🔄 In progress after 0008 closure, per owner ruling «Да, реализовать 0011 после 0008» in the [persisted approved plan](../tasks/done/0011-re-enable-territory-patterns/plan.md). P7 0529 remains 🔲 Backlog, waiting on 0011. P1–P3 and the 0527 observation scope retain their existing status and dependencies. No re-ranking.
+
+
+## Addendum — task 0532 added out of band (2026-12-19 MSK)
+
+Mark selected live in the Lead session on 2026-12-19 MSK, relayed by Lead, verbatim **«Да, принять локальные проверки и завести проверку до релиза»**. Accept 0011's bounded local checks for local completion: actual Solo browser gameplay, two local WebSocket peers, team/territory renderer and +2.8% steady render mean at 4× CPU throttle (paused synthetic scene, earlier snapshot). The two-pixel anomaly remains unexplained; six additional matches, 24 timed samples and 5,812 comparisons yielded zero mismatches. See [0011 brief](../tasks/done/0011-re-enable-territory-patterns/brief.md) and its worklog. This does not establish full network browser gameplay or real weak-device performance. 0011 remains 🔄 In progress until coder review closeout and the producer mover.
+
+Filed one [pre-release verification task, 0532](../tasks/backlog/0532-verify-territory-patterns-before-release/brief.md), 🔲 Backlog, owned by fkit-coder, after 0011. It covers a full real local/authorized staging two-browser match (both views, actual capture/transfer, teams), representative weak physical-device steady and incremental rendering performance, memory if practical, and revisiting the unreproduced anomaly. Public cosmetic release (including free picker/pattern activation) and 0529 public paid activation wait for the verification gate. No production access or actual payments authorized.
+
+⚠️ Priority 9 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0011**, because it takes the remaining release verification from 0011 and must precede public cosmetic activation. 0529 local planning and implementation remain eligible after 0011 closes and may proceed while 0532 is pending. 0481 still waits on the existing properly enabled IAP condition through 0529. P1–P3, including 0527's observation scope, and 0531 on Backlog retain their existing scheduling. No re-ranking or new work started.
+
+## Addendum — 0011 local completion (2026-12-19 MSK)
+
+P6 [0011](../tasks/done/0011-re-enable-territory-patterns/brief.md) is ✅ Done (agent-closed — not owner-verified), closed by Producer via `fkit-task-done` at Lead's request. Owner approved the [plan](../tasks/done/0011-re-enable-territory-patterns/plan.md) verbatim «Да, реализовать 0011 после 0008», then selected live in the Lead session, relayed by Lead, «Да, принять локальные проверки и завести проверку до релиза». [Review](../tasks/done/0011-re-enable-territory-patterns/review.md) Status `closed-out`; Round 2 Ready to merge (validation-gated), R1 and supplemental import regression resolved, zero new confirmed defects. Both passes used the same model. A different model is recommended for a broader second opinion. [Worklog](../tasks/done/0011-re-enable-territory-patterns/worklog.md): final 247/247 unit suites, 5,604 passed, one Docker-boundary skip; TypeScript, scoped lint, diff check, isolated post-fix build and browser smoke passed. Previous intermittent failures and retries remain recorded. Six further Solo matches, 24 timed samples, 5,812 pixel comparisons, zero mismatches; original two-pixel anomaly cause unresolved.
+
+P9 [0532](../tasks/backlog/0532-verify-territory-patterns-before-release/brief.md) retains the owner-accepted deferred actual two-browser multiplayer match (both views, capture/transfer, team colors, incremental rendering), weak physical-device steady and incremental performance, memory if practical, and anomaly revisit. Public cosmetic activation, including free picker/patterns and paid offers, waits on this pre-release verification. P7 [0529](../tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md) remains 🔲 Backlog, eligible for local planning/implementation after 0011. No production verification, deployment, public activation, actual payment or new work start.

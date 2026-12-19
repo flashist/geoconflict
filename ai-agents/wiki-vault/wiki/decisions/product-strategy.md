@@ -3,7 +3,11 @@
 **Date**: 2026-04-16
 **Status**: accepted
 
-> **2026-12-19 MSK — No active sprint.** `ai-agents/sprints/plan-index.md` now records `active none` under `Current snapshot — 2026-12-19 MSK`. The `Sprint directory` lists [[decisions/sprint-9]] and [[decisions/sprint-10]] as archived (agent-closed — not owner-verified). [[decisions/sprint-11]] remains in Backlog. This resolves the December 6 discrepancy. Strategy and experiments policy are unchanged.
+> **2026-12-19 MSK — owner-directed territory pattern IAP:** 0009 local findings accepted and archived (agent-closed — not owner-verified), current production traffic/runtime/egress/geography UNKNOWN. Q3 added 0530, now Done (agent-closed — not owner-verified) after owner-approved local implementation, all six candidates disabled at 0530 completion, no production proof/build/deploy for 0530. 0008 fail-closed is locally Done (agent-closed — not owner-verified), production deployment/validation outstanding; 0011 is locally Done (agent-closed — not owner-verified); 0529 Backlog is eligible for local work, and 0532 Backlog P9 gates public free and paid pattern activation. Owner-approved six designs (3/3), existing colors and removal of legacy gutter linkage; provenance supports all six; attribution/license notices verified in local build, release compliance and actual rights claims remain release criteria. Exact product choices and rank confirmation pending. The 17 December nickname recommendation below is research history. The approved paid-item rules, P1–P3 and verification gates remain in force. See [[decisions/sprint-11]]. Source — `ai-agents/sprints/sprint-11.md`, `Addendum — 0011 local completion`, `Addendum — task 0532 added out of band` and `Addendum — 0530 planning and provenance findings`; `ai-agents/sprints/plan-index.md`, `Current snapshot — 2026-12-19 MSK`.
+
+> **2026-12-19 MSK — Sprint 11 started.** The owner instructed «Начни работу над спринтом 11», relayed by Lead. The `Current snapshot — 2026-12-19 MSK` and `Sprint directory` in `ai-agents/sprints/plan-index.md` show [[decisions/sprint-11]] and P1 `0527` in progress. P2 `0497` remains blocked on verification, and P3 `0528` waits for the final assessment regardless of verdict.
+
+> **2026-12-19 MSK — earlier, before the start:** The plan index recorded `select-active` returning `active none` and Sprint 11 in Backlog (now under `History — status at the time of each entry`). The directory lists [[decisions/sprint-9]] and [[decisions/sprint-10]] as archived (agent-closed — not owner-verified). This resolved the December 6 discrepancy. Strategy and experiments policy are unchanged.
 
 > **2026-12-06 sync:** `ai-agents/sprints/plan-index.md` (`Sprint Files`) repoints the Sprint 9 table entry to the archive but still says in progress and omits Sprint 10. Use the actual board banners: [[decisions/sprint-9]] closed 2026-12-05 (agent-closed — not owner-verified); [[decisions/sprint-10]] planned, not started. No strategy or experiments policy changed.
 
@@ -147,11 +151,13 @@ Mobile deep optimization remains parked — desktop is the core audience. Revisi
 
 ## Related
 
+- [[tasks/multiplayer-pattern-ownership]] — local prerequisite for territory pattern rollout
+
 - [[decisions/sprint-7]] — created 2026-09-27, started 2026-09-29 and closed 2026-10-09 (agent-closed — not owner-verified)
 - [[decisions/sprint-8]] — *Paid Citizenship Perks and More Content*, created 2026-09-29, ~~not started~~ ~~in progress since 2026-10-12~~ ✅ closed 2026-10-16 (agent-closed — not owner-verified), no goal
 - [[decisions/sprint-9]] — created and started 2026-10-16 (9 rows at that snapshot); archived 2026-12-05
 - [[decisions/sprint-10]] — carryover verification, archived 2026-12-19 with three rows closed and two moved
-- [[decisions/sprint-11]] — Backlog. P1 `0527` took over the 19–25 December UTC readings and final assessment from `0523` without a PASS. P2 `0497` moved from Sprint 10 P1 and remains blocked on `0527`.
+- [[decisions/sprint-11]] — In progress since 2026-12-19 MSK. P1 `0527` is in progress on the 19–25 December UTC check transferred from `0523` without a PASS. P2 `0497` moved from Sprint 10 P1 and remains blocked on `0527`. P3 `0528` waits for the assessment regardless of verdict.
 
 - [[decisions/sprint-1]] — stop the bleeding
 - [[decisions/sprint-2]] — fix onboarding

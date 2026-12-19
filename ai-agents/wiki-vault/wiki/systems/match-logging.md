@@ -3,6 +3,8 @@
 **Layer**: server
 **Key files**: `src/server/GameServer.ts`, `src/server/Archive.ts`, `src/server/Logger.ts`, `src/server/Master.ts`
 
+> **2026-12-19 MSK — 0009 findings §2.3:** normal archive reads and writes are gated in the inspected source. 0454 added the `archiveEnabled()` guard to the private-lobby path, deployed in 0.0.165; 0461 (20 October 2026) confirmed RU/EN not-found messages and no archive/commit request in own-site Network. Yandex iframe Network was not directly visible. The September ungated-read and October pre-deploy notes are historical. Current all-worker/browser traffic and absolute zero are UNKNOWN; 0030 remains independent S3/citizen archival. Source: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md` — `Archive` (§2.3); [[tasks/upstream-api-and-pattern-entitlements]].
+
 ## Summary
 
 What is recorded per match, where it goes, and what cannot be retrieved. Investigated 2026-04-07.
@@ -17,7 +19,7 @@ Source: `ai-agents/knowledge-base/server-match-logging-state.md`
 ### Where Logs Go
 - **stdout** — Winston JSON logger (`src/server/Logger.ts`), always active
 - **OTEL/Uptrace** — active only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (prod only)
-- **Archive endpoint** — inherited full-game-record POST to `config.jwtIssuer()/game/{gameID}` at match end. Sprint 4c found this route is broken in production, so `archiveEnabled()` is currently `false` and archive **writes** no-op until S3-backed, citizen-gated archival exists. 🔴 **WRITES ONLY — corrected 2026-09-22.** The flag has exactly **two** consumers, `src/server/Archive.ts` and `src/client/LocalServer.ts`. The **read** of the same endpoint is **not** behind it and is still live in production — see *Gotchas* below.
+- **Archive endpoint** — inherited full game record POST via issuer at match end. `archiveEnabled()` is false in inspected code, gating writes and the normal private-lobby archive read (0454, verified historically by 0461; see dated update above). S3-backed citizen-gated archival is postponed; current absolute traffic is unmeasured.
 - No local database or file writes
 
 ### What Is Logged (stdout/OTEL)

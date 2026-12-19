@@ -89,7 +89,7 @@ Three things look like dead code or half-finished config and are **deliberate**:
 
 - **The non-Yandex web build is dormant, not dead.** The Discord/email account path (`AccountModal`, `jwt.ts`) is wired, but `<account-button>` is absent from the Yandex template. It is kept as a future option. **Do not remove it as dead code.**
 - **The `staging` environment is intentionally half-present.** Every deploy script accepts it and `example.env` has a full staging block, but there is no `.env.staging` on disk and no box. Left as-is knowingly — a deploy to `staging` will fail, and that is accepted.
-- **The upstream OpenFront API is to be self-hosted eventually** — not a leftover to rip out, and not a permanent dependency. Findings task `0009` scopes it. See [[decisions/sprint-backlog]].
+- **The upstream OpenFront API is to be self-hosted eventually** — not a leftover to rip out, and not a permanent dependency. Findings task `0009` scopes it. **2026-12-19 MSK:** local findings accepted and archived (agent-closed — not owner-verified), current runtime/traffic/egress/geography UNKNOWN. 0530 trusted Profile pattern ownership is Done (agent-closed — not owner-verified) locally, with all six candidates disabled at 0530 completion and no production proof; 0008 is locally Done (agent-closed — not owner-verified), deployment/validation outstanding; 0011 is locally Done (agent-closed — not owner-verified); free three enabled locally, paid three disabled. 0529 Backlog local work eligible, 0532 Backlog P9 gates public free/paid activation; legacy auth/matchmaking rebuild is conditional and 0030 independent. See [[decisions/sprint-backlog]] and [[tasks/upstream-api-and-pattern-entitlements]].
 
 **ADR numbering is a working rule, not just a convention:** `ADR-001`–`ADR-099` are fkit toolkit ADRs; this project's own ADRs start at `ADR-101`. Allocate new project ADRs from 101 up, never from 001. See [[decisions/adr-numbering-two-series]].
 
@@ -148,6 +148,8 @@ Sprint 4 — *In-App Monetization & Citizenship*. The player profile store epic 
 - The brief points at `ai-agents/sprints/plan-index.md` as the strategic spine and priority table. Unsprinted work now lives on **two** boards — see [[decisions/sprint-backlog]].
 
 ## Related
+
+- [[tasks/multiplayer-pattern-ownership]] — local trusted pattern ownership, deployment and activation pending
 
 - [[systems/architecture-overview]] — the technical counterpart; module map, deploy topology, ranked risks
 - [[systems/agent-conventions]] — the standing working agreements this brief summarizes

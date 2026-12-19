@@ -1,10 +1,12 @@
 import { context, trace } from "@opentelemetry/api";
+import { createHash } from "node:crypto";
 import ipAnonymize from "ip-anonymize";
 import { Logger } from "winston";
 import WebSocket from "ws";
 import { z } from "zod";
 import { GameEnv, ServerConfig } from "../core/configuration/Config";
 import { GameType } from "../core/game/Game";
+import { PatternDecision } from "../core/profile/CreditContract";
 import {
   ClientID,
   ClientMessageSchema,
@@ -17,6 +19,7 @@ import {
   Intent,
   JoinUsernameSchema,
   PlayerParticipation,
+  PlayerCosmetics,
   PlayerRecord,
   ServerDesyncSchema,
   ServerErrorMessage,
@@ -34,8 +37,10 @@ import {
 } from "../core/profile/MatchQualification";
 import { archive, finalizeGameRecord } from "./Archive";
 import { Client } from "./Client";
+import { identityAdmits } from "./IdentityPolicy";
 import { errorName } from "./Logger";
 import { ProfileApiClient } from "./ProfileApiClient";
+import { matchesPatternDecision, PrivilegeChecker } from "./Privilege";
 
 export enum GamePhase {
   Lobby = "LOBBY",
@@ -99,6 +104,24 @@ type ProfileResolveEntry = {
   /** false while a queued resolve still waits for the one before it. */
   started: boolean;
 };
+
+type PatternAdmission = {
+  sessionKey: string | null;
+  requested: boolean;
+  invalidated?: boolean;
+  authorization?: {
+    yandexId: string;
+    playerId: string;
+    decision: PatternDecision;
+  };
+};
+
+// Deduplicate a session after its bearer token has been discarded by the vouch.
+function sessionKey(token: string | null): string | null {
+  return token === null
+    ? null
+    : createHash("sha256").update(token).digest("hex");
+}
 
 export class GameServer {
   private sentDesyncMessageClients = new Set<ClientID>();
@@ -173,6 +196,9 @@ export class GameServer {
   // the one in flight, instead of being lost to the shared tokenless one.
   private profileResolves = new WeakMap<Client, ProfileResolveEntry>();
 
+  // Each admitted socket/session has its own generation, independent of sticky vouch.
+  private patternAdmissions = new WeakMap<Client, PatternAdmission>();
+
   // Task 0332, review R1. How many late session tokens each Client has handed in —
   // see MAX_LATE_PROFILE_SESSIONS_PER_CLIENT. Keyed by the object, like
   // profileResolves: a reconnect's new socket starts again at zero.
@@ -210,6 +236,7 @@ export class GameServer {
     public gameConfig: GameConfig,
     private profileApiClient: ProfileApiClient,
     lobbyCreatorID?: string,
+    private getPrivilegeChecker?: () => PrivilegeChecker,
   ) {
     this.log = log_.child({ gameID: id });
     this.LobbyCreatorID = lobbyCreatorID ?? undefined;
@@ -330,6 +357,11 @@ export class GameServer {
     }
 
     // Remove stale client if this is a reconnect
+    const selection = client.requestedPattern;
+    const needsPatternVouch =
+      !this._hasStarted &&
+      selection !== undefined &&
+      this.getPrivilegeChecker?.().patternAccess(selection)?.kind === "paid";
     const existing = this.activeClients.find(
       (c) => c.clientID === client.clientID,
     );
@@ -365,12 +397,10 @@ export class GameServer {
         // unconditional carry: carried across a different identity it would show
         // another player's name. The fresh resolve below refreshes it (before start).
         client.approvedName = existing.approvedName;
-        // Task 0332 (ADR-124). A vouch already made for this same id carries too,
-        // and the rejoining socket's token is then not needed: dropped, so the
-        // fresh resolve below goes out without one.
+        // A paid-pattern admission cannot inherit the ADR-124 sticky vouch.
         if (existingIdentity.verified) {
           client.identityVerified = true;
-          client.profileSession = null;
+          if (!needsPatternVouch) client.profileSession = null;
         }
       }
 
@@ -401,6 +431,13 @@ export class GameServer {
 
     this.allClients.set(client.clientID, client);
 
+    if (needsPatternVouch) {
+      this.patternAdmissions.set(client, {
+        sessionKey: sessionKey(client.profileSession),
+        requested: false,
+      });
+    }
+
     // Resolve an authenticated player's internal profile id as early as join, so it
     // is ready before match-end crediting and before the Citizenship UI reads it.
     this.resolveProfileForClient(client);
@@ -417,7 +454,8 @@ export class GameServer {
       // Buffer.byteLength is correct for both Buffer and string (handles multi-byte chars)
       this.bytesReceived += Buffer.byteLength(message);
       try {
-        const parsed = ClientMessageSchema.safeParse(JSON.parse(message));
+        const rawMessage = JSON.parse(message);
+        const parsed = ClientMessageSchema.safeParse(rawMessage);
         if (!parsed.success) {
           const error = z.prettifyError(parsed.error);
           this.log.error(
@@ -517,6 +555,20 @@ export class GameServer {
             const idChanged = client.setYandexPlayerIdIfUnset(
               clientMsg.yandexPlayerId,
             );
+            if (this.getCreditableYandexId(client) !== clientMsg.yandexPlayerId) {
+              this.patternAdmissions.delete(client);
+            } else if (
+              rawMessage.profileSession !== undefined &&
+              clientMsg.profileSession === undefined
+            ) {
+              // Keep eligibility for a distinct session, but reject even pending
+              // answers for this invalidated generation.
+              const admission = this.patternAdmissions.get(client);
+              if (admission) {
+                admission.invalidated = true;
+                delete admission.authorization;
+              }
+            }
             // Task 0332 (ADR-124). It may also carry the profile session token, when
             // the client's login finished after the join. A token sent with a
             // DIFFERENT id leaves the id as it was; the vouch then answers
@@ -658,7 +710,7 @@ export class GameServer {
         // here for the whole match, like the citizen flag below.
         username: this.matchDisplayName(c),
         clientID: c.clientID,
-        cosmetics: c.cosmetics,
+        cosmetics: this.matchCosmetics(c),
         // The single point where the citizen flag is frozen for the whole match:
         // one object, broadcast identically to every client (late joiners included).
         isCitizen: c.isCitizen,
@@ -668,6 +720,7 @@ export class GameServer {
         clientID: ai.clientID,
       })),
     });
+    this.patternAdmissions = new WeakMap();
     if (!result.success) {
       const error = z.prettifyError(result.error);
       this.log.error("Error parsing game start info", { message: error });
@@ -1479,8 +1532,8 @@ export class GameServer {
    * session token is a valid `vfy:true` session of exactly the player that id
    * resolves to (ADR-124 D1–D3). Every user of identity — crediting, the ★, the
    * private-lobby gate, the approved name — reads it through here. Today all four
-   * still allow an unverified player (ADR-124 D5); a per-use policy, when one
-   * exists, goes on top of this, never around it.
+   * still allow an unverified player (ADR-124 D5); paid-pattern admission uses
+   * the current resolve's vouch because the sticky flag cannot prove ownership.
    *
    * The ONLY reader of `client.yandexPlayerId` and `client.identityVerified`.
    */
@@ -1516,11 +1569,29 @@ export class GameServer {
     return identity.verified ? "verified" : "unverified";
   }
 
+  private matchCosmetics(client: Client): PlayerCosmetics | undefined {
+    const selection = client.requestedPattern;
+    const authorization = this.patternAdmissions.get(client)?.authorization;
+    const decision =
+      authorization &&
+      authorization.playerId === client.profilePlayerId &&
+      authorization.yandexId === this.getCreditableYandexId(client)
+        ? authorization.decision
+        : undefined;
+    const pattern =
+      selection &&
+      this.getPrivilegeChecker?.().resolvePattern(selection, decision);
+    if (client.cosmetics === undefined && pattern === undefined)
+      return undefined;
+    return { ...client.cosmetics, pattern };
+  }
+
   /**
    * Task 0332 (ADR-124). Take a profile session token from a late `update_identity`.
    * Returns whether a NEW token was stored (so the caller resolves again). Ignored —
-   * false — when there is none, when the client is already verified (nothing left
-   * to prove), when it is the token already held, or once this client has handed in
+   * false — when there is none, when the client is already verified and no paid
+   * pattern admission needs a fresh vouch, when it is the current session, or
+   * once this client has handed in
    * MAX_LATE_PROFILE_SESSIONS_PER_CLIENT tokens (review R1: one warn line, the
    * first time only).
    * ⛔ The token is a credential: stored on the client only, never logged.
@@ -1532,7 +1603,10 @@ export class GameServer {
     if (token === undefined) {
       return false;
     }
-    if (this.getCreditableIdentity(client)?.verified === true) {
+    const admission = this.patternAdmissions.get(client);
+    const key = admission ? sessionKey(token) : null;
+    if (admission && admission.sessionKey === key) return false;
+    if (!admission && this.getCreditableIdentity(client)?.verified === true) {
       return false;
     }
     if (client.profileSession === token) {
@@ -1540,6 +1614,7 @@ export class GameServer {
     }
     const accepted = this.lateProfileSessionCounts.get(client) ?? 0;
     if (accepted >= MAX_LATE_PROFILE_SESSIONS_PER_CLIENT) {
+      this.patternAdmissions.delete(client);
       if (accepted === MAX_LATE_PROFILE_SESSIONS_PER_CLIENT) {
         // One past the limit marks "already warned".
         this.lateProfileSessionCounts.set(client, accepted + 1);
@@ -1551,6 +1626,9 @@ export class GameServer {
     }
     this.lateProfileSessionCounts.set(client, accepted + 1);
     client.profileSession = token;
+    if (admission) {
+      this.patternAdmissions.set(client, { sessionKey: key, requested: false });
+    }
     return true;
   }
 
@@ -1605,7 +1683,10 @@ export class GameServer {
     if (identity === null) {
       return Promise.resolve(null);
     }
-    const token = identity.verified ? null : client.profileSession;
+    const token =
+      identity.verified && !this.patternAdmissions.has(client)
+        ? null
+        : client.profileSession;
     const inFlight = this.profileResolves.get(client);
     if (
       inFlight !== undefined &&
@@ -1654,10 +1735,31 @@ export class GameServer {
     yandexId: string,
     token: string | null,
   ): Promise<string | null> {
+    const admission = this.patternAdmissions.get(client);
+    const selection = client.requestedPattern;
+    const requestedPattern =
+      !this._hasStarted &&
+      admission &&
+      !admission.invalidated &&
+      !admission.requested &&
+      token !== null &&
+      admission.sessionKey === sessionKey(token) &&
+      this.activeClients.includes(client) &&
+      selection &&
+      this.getPrivilegeChecker?.().patternAccess(selection)?.kind === "paid"
+        ? selection
+        : undefined;
+    if (admission && requestedPattern) admission.requested = true;
     const request =
       token === null
         ? this.profileApiClient.resolvePlayer(yandexId)
-        : this.profileApiClient.resolvePlayer(yandexId, token);
+        : requestedPattern
+          ? this.profileApiClient.resolvePlayer(
+              yandexId,
+              token,
+              requestedPattern,
+            )
+          : this.profileApiClient.resolvePlayer(yandexId, token);
     return request.then((resolved) => {
       if (resolved === null) {
         // Task 0332: a failed resolve keeps the token, so a later resolve can
@@ -1665,6 +1767,27 @@ export class GameServer {
         return null;
       }
       client.profilePlayerId = resolved.playerId;
+      if (
+        admission &&
+        requestedPattern &&
+        !admission.invalidated &&
+        !this._hasStarted &&
+        this.activeClients.includes(client) &&
+        this.patternAdmissions.get(client) === admission &&
+        this.getCreditableYandexId(client) === yandexId &&
+        identityAdmits("paidPattern", resolved.verified) &&
+        matchesPatternDecision(
+          requestedPattern,
+          this.getPrivilegeChecker?.().patternAccess(requestedPattern),
+          resolved.patternDecision,
+        )
+      ) {
+        admission.authorization = {
+          yandexId,
+          playerId: resolved.playerId,
+          decision: resolved.patternDecision,
+        };
+      }
       // Only ever set true. A `false` or a failed resolve means "not a citizen OR
       // the lookup failed", so clearing on it would let a transient outage blink a
       // citizen's icon off.
@@ -1681,7 +1804,13 @@ export class GameServer {
         );
       }
       if (token !== null) {
-        this.applyVouchResult(client, token, resolved.verified);
+        const currentAdmission = this.patternAdmissions.get(client);
+        this.applyVouchResult(
+          client,
+          token,
+          resolved.verified,
+          currentAdmission === undefined || currentAdmission === admission,
+        );
       }
       return resolved.playerId;
     });
@@ -1696,13 +1825,14 @@ export class GameServer {
    *  - `true`: the client is verified — false → true only, never cleared;
    *  - `true` or `false`: the token is dropped, because the answer is final for it
    *    (every `false` outcome is permanent for that token — owner ruling Q1,
-   *    2026-10-07). Only if it is still the token held: a newer one that arrived
-   *    meanwhile is kept.
+   *    2026-10-07). Only if it is still the token held in the same admission
+   *    generation: a newer session that arrived meanwhile is kept.
    */
   private applyVouchResult(
     client: Client,
     carriedToken: string,
     verified: boolean | undefined,
+    mayDropToken: boolean,
   ): void {
     if (verified === undefined) {
       return;
@@ -1710,7 +1840,7 @@ export class GameServer {
     if (verified) {
       client.identityVerified = true;
     }
-    if (client.profileSession === carriedToken) {
+    if (mayDropToken && client.profileSession === carriedToken) {
       client.profileSession = null;
     }
   }

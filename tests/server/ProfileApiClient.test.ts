@@ -1,5 +1,6 @@
 import { Logger } from "winston";
 import { ServerConfig } from "../../src/core/configuration/Config";
+import type { PatternDecision } from "../../src/core/profile/CreditContract";
 import { MatchCredit } from "../../src/core/profile/MatchQualification";
 import { ProfileApiClient } from "../../src/server/ProfileApiClient";
 
@@ -343,17 +344,19 @@ describe("ProfileApiClient", () => {
       );
     });
 
-    test("returns null for a json() that throws", async () => {
+    test("returns null for a json() that throws without quoting private response data", async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => {
-          throw new Error("bad json");
+          throw new Error(`bad json ${PLAYER_ID} test_durable_item`);
         },
       }) as unknown as typeof fetch;
 
-      const { client } = newClient();
+      const { client, child } = newClient();
       await expect(client.resolvePlayer("yx-1")).resolves.toBeNull();
+      expect(loggedText(child)).not.toContain(PLAYER_ID);
+      expect(loggedText(child)).not.toContain("test_durable_item");
     });
 
     test("an over-long (129-char) id is refused before any fetch, logging its length only", async () => {
@@ -421,6 +424,103 @@ describe("ProfileApiClient", () => {
         platformUserId: "yx-1",
         sessionToken: SENTINEL_TOKEN,
       });
+    });
+
+    test("forwards the exact request and retains its current verified decision", async () => {
+      const requestedPattern = { patternName: "diagonal" };
+      const patternDecision = {
+        ...requestedPattern,
+        productId: "test_durable_item",
+        expiresAtMs: Date.now() + 60_000,
+      };
+      const fetchMock = jest.fn().mockResolvedValue(
+        jsonResponse(200, {
+          playerId: PLAYER_ID,
+          isCitizen: false,
+          verified: true,
+          patternDecision,
+        }),
+      );
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const { client } = newClient();
+      const result = await client.resolvePlayer(
+        "yx-1",
+        SENTINEL_TOKEN,
+        requestedPattern,
+      );
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        platform: "yandex_games",
+        platformUserId: "yx-1",
+        sessionToken: SENTINEL_TOKEN,
+        requestedPattern,
+      });
+      expect(result?.patternDecision).toEqual(patternDecision);
+    });
+
+    test.each<[string, (decision: PatternDecision) => unknown, boolean]>([
+      ["older profile", () => undefined, true],
+      ["malformed", () => ({ patternName: "diagonal" }), true],
+      ["different selection", (decision) => ({ ...decision, patternName: "stripes_h" }), true],
+      [
+        "different palette",
+        (decision) => ({ ...decision, patternColorPaletteName: "other" }),
+        true,
+      ],
+      ["expired", (decision) => ({ ...decision, expiresAtMs: 1 }), true],
+      ["unverified", (decision) => decision, false],
+    ])(
+      "drops %s pattern response while preserving identity",
+      async (_label, makeDecision, verified) => {
+        const patternDecision = makeDecision({
+          patternName: "diagonal",
+          productId: "test_durable_item",
+          expiresAtMs: Date.now() + 60_000,
+        });
+        global.fetch = jest.fn().mockResolvedValue(
+          jsonResponse(200, {
+            playerId: PLAYER_ID,
+            isCitizen: true,
+            verified,
+            patternDecision,
+          }),
+        ) as unknown as typeof fetch;
+        const { client } = newClient();
+        const result = await client.resolvePlayer("yx-1", SENTINEL_TOKEN, {
+          patternName: "diagonal",
+        });
+        expect(result).toMatchObject({
+          playerId: PLAYER_ID,
+          isCitizen: true,
+          verified,
+        });
+        expect(result?.patternDecision).toBeUndefined();
+      },
+    );
+
+    test("an unsolicited decision cannot be reused by a resolve without a selection or token", async () => {
+      global.fetch = jest.fn().mockResolvedValue(
+        jsonResponse(200, {
+          playerId: PLAYER_ID,
+          isCitizen: false,
+          verified: true,
+          patternDecision: {
+            patternName: "diagonal",
+            productId: "test_durable_item",
+            expiresAtMs: Date.now() + 60_000,
+          },
+        }),
+      ) as unknown as typeof fetch;
+      const { client } = newClient();
+      expect(
+        (await client.resolvePlayer("yx-1", SENTINEL_TOKEN))?.patternDecision,
+      ).toBeUndefined();
+      expect(
+        (
+          await client.resolvePlayer("yx-1", undefined, {
+            patternName: "diagonal",
+          })
+        )?.patternDecision,
+      ).toBeUndefined();
     });
 
     test.each([[true], [false]])(

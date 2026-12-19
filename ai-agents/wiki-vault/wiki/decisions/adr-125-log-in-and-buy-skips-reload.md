@@ -89,3 +89,4 @@ restart?"*, the owner picked **"Guide: keep 'Later' (Recommended)"** — the pop
 - [[decisions/sprint-9]] — the board carrying `0484`, `0495` and the live check `0498`
 - [[decisions/adr-126-permanent-purchases-not-consumed]] — 2026-10-26: permanent purchases are no longer consumed; the guest flow gains a `held_elsewhere` end that hands back to D3 like `already_owned`
 - [[tasks/guest-log-in-and-buy-live-check]] — task `0498` (cancelled 2026-10-28): after login the payment window opened with no second tap, live
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

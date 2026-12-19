@@ -3,6 +3,8 @@
 **Layer**: server
 **Key files**: `src/core/profile/PlayerProfile.ts`, `src/profile-server/`, `migrations/006_player_identity.sql`, `migrations/001_player_profiles.sql`, `deploy.sh`, `build-deploy-profile.sh`, `setup-profile.sh`, `profile-checks.sh`
 
+> **2026-12-19 MSK — 0530 local implementation:** the authenticated Profile resolve can return a positive exact-item `patternDecision` for optional `requestedPattern` only after verified vouch and current mapped durable entitlement. `hasMappedEntitlement` checks the mapping and ownership in one SQL snapshot; expiry rechecked after the lookup. Absence covers denial/unknown. Optional authorization wait is bounded to 500 ms from resolve entry, with at most two outstanding optional reads per repository including pool acquisition until settlement. Existing identity/perk response and owner-only entitlement list preserved. The game binds the decision to new admission and freezes appearance. All six candidates disabled at 0530 completion. 0011 subsequently enables three free rules locally; paid three remain disabled. 0529 local work eligible and 0532 gates public activation. No production confirmation or deployment. See [[tasks/multiplayer-pattern-ownership]].
+
 > **2026-11-09 incident — API healthy; maintenance heartbeat failing.** At approximately 07:58–08:02 UTC,
 > `/health` and `/ready` returned 200 on `0.0.165-profile.1`; API and Postgres containers were healthy (up 12 days).
 > The weekly email's **20.833%** belongs to `profile-daily-checks`, **not API uptime**. The scheduled 08:00 UTC
@@ -626,6 +628,8 @@ was seen completing**. G8 stays LOW only while the credit ledger's idempotency k
 
 ## Related
 
+- [[tasks/multiplayer-pattern-ownership]] — positive-only private exact-pattern decision and bounded optional lookup
+
 - [[tasks/profile-postgres-digest-lock]] — task `0384`, this box's Postgres pinned by digest (built 2026-10-15, not deployed)
 - [[tasks/name-change-dismiss-and-clear]] — task `0314`, migration `007` and the clear decision
 - [[tasks/name-change-operator-decide-command]] — task `0312`, the decide command shipped in the profile image
@@ -741,3 +745,4 @@ was seen completing**. G8 stays LOW only while the credit ledger's idempotency k
 - [[tasks/purchase-grant-registry]] — task `0492` (B1): grant registry, per-entry reconcile (not deployed)
 - [[tasks/durable-items-entitlements]] — task `0496` (B4): migration `010`, entitlements (not deployed)
 - [[tasks/leaderboard-core-system-definition]] — task `0234` (2026-10-28): proposed `player_match_results`, per-period projection and trophies tables here — a design, nothing built
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

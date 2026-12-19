@@ -73,7 +73,7 @@ Flags return only as a **paid, non-country** cosmetic. **Do not "fix" the 404 by
   and country names); `PROJECT.md` § *Platform — Yandex Games*; `0191` *Hard constraint* — the sellable flag set is
   non-country designs only ([[tasks/citizenship-xp-progress-ui]]).
 - **Work:** `0010` — re-enable flags as a paid non-country cosmetic. 🚧 Blocked on `0009` findings + payment infra + an
-  owner decision on the design set (status as its brief read on 2026-10-08).
+  owner decision on the design set (status as its brief read on 2026-10-08). **2026-12-19 MSK:** 0009 local findings accepted; 0010 stays blocked on Backlog with the older status wording. The 0530 scope is limited to patterns. See [[tasks/upstream-api-and-pattern-entitlements]] and the current [[decisions/sprint-11]] gate.
 
 ### Rule 3 — No links or redirects that take players off Yandex Games
 

@@ -1,7 +1,10 @@
 import { base64url } from "jose";
 import { z } from "zod/v4";
+import { PatternNameSchema } from "./PatternAccess";
 import { decodePatternData } from "./PatternDecoder";
 import { PlayerPattern } from "./Schemas";
+
+export { PatternNameSchema } from "./PatternAccess";
 
 export type Cosmetics = z.infer<typeof CosmeticsSchema>;
 export type Pattern = z.infer<typeof PatternSchema>;
@@ -15,11 +18,6 @@ export const ProductSchema = z.object({
   priceId: z.string(),
   price: z.string(),
 });
-
-export const PatternNameSchema = z
-  .string()
-  .regex(/^[a-z0-9_]+$/)
-  .max(32);
 
 export const PatternDataSchema = z
   .string()

@@ -102,3 +102,4 @@
 - [[systems/player-profile-store]]
 - [[systems/shared-purchase-flow]] — the purchase flow whose receipts `transferPurchase` moves
 - [[decisions/sprint-9]] — the sprint it was recorded in
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

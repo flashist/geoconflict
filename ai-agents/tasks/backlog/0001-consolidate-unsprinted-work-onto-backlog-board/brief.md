@@ -115,7 +115,7 @@ fkit-producer
 > | Task 5 — Deep Mobile Rendering Optimization | **LIVE (parked)** | `plan-index.md:76`, condition *mobile DAU > 1,500*. `0031` is related but a different task, and says so. |
 > | Task 2i — Microsoft Clarity Session Recordings | **LIVE (parked)** | `plan-index.md:68`, condition *mobile perf confirmed stable*. |
 > | **Task 9 — Re-enable Flags** | **⛔ RESIDUE** | Duplicated by open brief [`0010-re-enable-flags-paid-non-country-cosmetic`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md), **whose title literally reads "(Task 9)"**, tracked on `backlog.md:29` with a live `🚧 Blocked` status and dated reasons. |
-> | **Task 9a — Re-enable Territory Patterns** | **⛔ RESIDUE** | Duplicated by open brief [`0011-re-enable-territory-patterns`](../0011-re-enable-territory-patterns/brief.md), **title "(Task 9a)"**, tracked on `backlog.md:30`, live `🚧 Blocked`. |
+> | **Task 9a — Re-enable Territory Patterns** | **⛔ RESIDUE** | Duplicated by open brief [`0011-re-enable-territory-patterns`](../../done/0011-re-enable-territory-patterns/brief.md), **title "(Task 9a)"**, tracked on `backlog.md:30`, live `🚧 Blocked`. |
 >
 > ⇒ ~~**True unique blind spot: 23 rows, not 25 and not 17.**~~ **True unique blind spot: 21 rows
 > as of 2026-09-26** (23 still to move, less the Task 9 / 9a residue; the 2026-09-08 figure was 23,
@@ -208,7 +208,7 @@ once, already pointing at its final `<NNNN>-<slug>/brief.md` path.
 2b. 🚨 **Task 9 and Task 9a: MERGE, THEN DROP — do not carry them across as rows.** They are
    **residue**, duplicated by the open briefs
    [`0010-re-enable-flags-paid-non-country-cosmetic`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md)
-   and [`0011-re-enable-territory-patterns`](../0011-re-enable-territory-patterns/brief.md) — whose
+   and [`0011-re-enable-territory-patterns`](../../done/0011-re-enable-territory-patterns/brief.md) — whose
    titles literally read "(Task 9)" and "(Task 9a)" — already tracked on `backlog.md:29-30` with live
    `🚧 Blocked` statuses. Consolidating them as new rows would **create duplicates**. First fold
    anything useful from their `## Items` prose into `0010`/`0011`: those sections carry plan-index

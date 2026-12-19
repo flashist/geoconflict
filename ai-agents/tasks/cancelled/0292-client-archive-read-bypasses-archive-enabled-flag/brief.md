@@ -206,7 +206,7 @@ before it is built.
     free:** doing this first leaves `0030` a single clean gate to flip; doing `0030` first makes this a
     no-op it absorbs. ⚠️ Whoever does `0030` **must read this brief** — the client read is easy to miss
     because ADR-104 reads as though the whole path is already dark.
-  - [`0009-self-host-upstream-openfront-api-dependency`](../../backlog/0009-self-host-upstream-openfront-api-dependency/brief.md)
+  - [`0009-self-host-upstream-openfront-api-dependency`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md)
     — shares the destination question above with its finding 1, and its concern 3 (archive) carries a
     pointer to this task. **Neither gates the other.**
   - [`0159-reduce-archive-telemetry-noise`](../../done/0159-reduce-archive-telemetry-noise/brief.md)

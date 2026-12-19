@@ -37,7 +37,7 @@ Owner rulings, 2026-10-24 (live `AskUserQuestion`, relayed by `fkit-lead`; quote
   solution from flags/patterns? owner `fkit-architect`) and **`0486`** (build: nickname styles behind a feature flag;
   owner `fkit-coder`). `0486` depends on `0485` and — after owner ruling OD-3 — on `0495` + `0496` (B3 + B4 of the
   shared purchase flow) instead of `0484`.
-- `0010` (flags) and `0011` (patterns) also wait on the shared purchase flow.
+- `0010` (flags) and `0011` (patterns) also depended on the shared purchase flow. **2026-12-19 MSK:** the pattern foundation tasks are recorded Done; the remaining pattern gates and item-specific purchase task `0529` are on [[decisions/sprint-11]].
 
 ## Related
 

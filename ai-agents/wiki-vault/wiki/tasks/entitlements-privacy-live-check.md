@@ -4,7 +4,9 @@
 **Status**: in-progress *(blocked)*
 **Sprint/Tag**: Sprint 11 · task 0497 · P2 (former Sprint 9 append rank 26)
 
-**2026-12-19 MSK** — The owner moved 0497 from Sprint 10 P1 to Sprint 11 P2. It remains blocked on verification by **0527** (Sprint 11 P1, Backlog). Closing 0523 by transfer granted no waiver or automatic unblocking. See the 0497 brief at `Owner approved moving 0497`.
+**2026-12-19 MSK** — The owner moved 0497 from Sprint 10 P1 to Sprint 11 P2. It remains blocked on verification by **0527** (Sprint 11 P1, Backlog at transfer). Closing 0523 by transfer granted no waiver or automatic unblocking. See the 0497 brief at `Owner approved moving 0497`.
+
+**2026-12-19 MSK — sprint start:** `0527` is now in progress; `0497` remains blocked. Source: `ai-agents/sprints/sprint-11.md` — `Addendum — Sprint 11 started`.
 
 **2026-12-04 carryover:** The December 4 addendum to [[decisions/sprint-10]] listed 0523 as the blocker at that time. The November same-sprint exception below is historical placement. `0522` build and profile release are not `0523` results. The two PASS reports remain owner reports; manual checks 3/4 were not run. Source: `ai-agents/sprints/done/sprint-10.md` — `Addendum — 2026-12-04`.
 

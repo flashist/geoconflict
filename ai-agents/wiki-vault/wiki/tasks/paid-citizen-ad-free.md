@@ -123,3 +123,4 @@ everybody the moment the profile server had a bad minute.
 - [[decisions/paid-items-purchase-rules]] — 2026-10-24: every future purchase includes this perk (full paid citizen)
 - [[systems/shared-purchase-flow]] — the grant step that makes every buyer a paid citizen
 - [[tasks/rewarded-video-double-match-xp]] — task `0488`: the rewarded ad does not use this task's gate; every citizen is hidden instead
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

@@ -2,11 +2,7 @@ import { Colord } from "colord";
 import { base64url } from "jose";
 import { html, LitElement, TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import {
-  ColorPalette,
-  DefaultPattern,
-  Pattern,
-} from "../../core/CosmeticSchemas";
+import { DefaultPattern, Pattern } from "../../core/CosmeticSchemas";
 import { PatternDecoder } from "../../core/PatternDecoder";
 import { PlayerPattern } from "../../core/Schemas";
 import { translateText } from "../Utils";
@@ -18,17 +14,8 @@ export class PatternButton extends LitElement {
   @property({ type: Object })
   pattern: Pattern | null = null;
 
-  @property({ type: Object })
-  colorPalette: ColorPalette | null = null;
-
-  @property({ type: Boolean })
-  requiresPurchase: boolean = false;
-
   @property({ type: Function })
   onSelect?: (pattern: PlayerPattern | null) => void;
-
-  @property({ type: Function })
-  onPurchase?: (pattern: Pattern, colorPalette: ColorPalette | null) => void;
 
   createRenderRoot() {
     return this;
@@ -54,15 +41,7 @@ export class PatternButton extends LitElement {
     this.onSelect?.({
       name: this.pattern!.name,
       patternData: this.pattern!.pattern,
-      colorPalette: this.colorPalette ?? undefined,
     } satisfies PlayerPattern);
-  }
-
-  private handlePurchase(e: Event) {
-    e.stopPropagation();
-    if (this.pattern?.product) {
-      this.onPurchase?.(this.pattern, this.colorPalette ?? null);
-    }
   }
 
   render() {
@@ -74,9 +53,7 @@ export class PatternButton extends LitElement {
       >
         <button
           class="bg-white/90 border-2 border-black/10 rounded-lg cursor-pointer transition-all duration-200 w-full
-                 hover:bg-white hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20
-                 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
-          ?disabled=${this.requiresPurchase}
+                 hover:bg-white hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
           @click=${this.handleClick}
         >
           <div class="text-sm font-bold text-gray-800 mb-1 text-center">
@@ -87,16 +64,6 @@ export class PatternButton extends LitElement {
                   this.pattern!.name,
                 )}
           </div>
-          ${this.colorPalette !== null
-            ? html`
-                <div class="text-xs font-bold text-gray-800 mb-1 text-center">
-                  ${this.translateCosmetic(
-                    "territory_patterns.color_palette",
-                    this.colorPalette!.name,
-                  )}
-                </div>
-              `
-            : null}
           <div
             class="w-[120px] h-[120px] flex items-center justify-center bg-white rounded p-1 mx-auto"
             style="overflow: hidden;"
@@ -106,7 +73,6 @@ export class PatternButton extends LitElement {
                 ? ({
                     name: this.pattern!.name,
                     patternData: this.pattern!.pattern,
-                    colorPalette: this.colorPalette ?? undefined,
                   } satisfies PlayerPattern)
                 : DefaultPattern,
               BUTTON_WIDTH,
@@ -114,19 +80,6 @@ export class PatternButton extends LitElement {
             )}
           </div>
         </button>
-
-        ${this.requiresPurchase
-          ? html`
-              <button
-                class="w-full px-4 py-2 bg-green-500 text-white border-0 rounded-md text-sm font-semibold cursor-pointer transition-colors duration-200
-                   hover:bg-green-600"
-                @click=${this.handlePurchase}
-              >
-                ${translateText("territory_patterns.purchase")}
-                (${this.pattern!.product!.price})
-              </button>
-            `
-          : null}
       </div>
     `;
   }
@@ -142,7 +95,7 @@ export function renderPatternPreview(
   }
   return html`<img
     src="${generatePreviewDataUrl(pattern, width, height)}"
-    alt="Pattern preview"
+    alt=""
     class="w-full h-full object-contain"
     style="image-rendering: pixelated; image-rendering: -moz-crisp-edges; image-rendering: crisp-edges;"
   />`;
@@ -196,6 +149,7 @@ function generatePreviewDataUrl(
   pattern ??= DefaultPattern;
   const patternLookupKey = [
     pattern.name,
+    pattern.patternData,
     pattern.colorPalette?.primaryColor ?? "undefined",
     pattern.colorPalette?.secondaryColor ?? "undefined",
     width,

@@ -1,5 +1,11 @@
 import { z } from "zod";
 import {
+  canSelectPattern,
+  getPatternAccess,
+  PATTERN_ACCESS_POLICY,
+  type PatternAccessPolicy,
+} from "../../../src/core/PatternAccess";
+import {
   CreditBatchRequestSchema,
   CreditItemSchema,
   CreditResultSchema,
@@ -163,6 +169,131 @@ describe("PlayerResolveResponseSchema", () => {
         isCitizen: "true",
       }),
     ).toThrow();
+  });
+});
+
+describe("pattern resolve contract (0530)", () => {
+  const request = { platform: "yandex_games", platformUserId: "yandex-1" };
+  const reply = { playerId: PLAYER_ID, isCitizen: true, verified: true };
+  const selection = { patternName: "diagonal" };
+  const decision = {
+    ...selection,
+    productId: "test_durable_item",
+    expiresAtMs: Date.now() + 1000,
+  };
+
+  test("optional request and decision survive parsing; old reply drops the decision", () => {
+    expect(
+      PlayerResolveRequestSchema.parse({
+        ...request,
+        requestedPattern: selection,
+      }).requestedPattern,
+    ).toEqual(selection);
+    expect(
+      PlayerResolveResponseSchema.parse({ ...reply, patternDecision: decision })
+        .patternDecision,
+    ).toEqual(decision);
+    const old = z.object({
+      playerId: InternalPlayerIdSchema,
+      isCitizen: z.boolean(),
+      verified: z.boolean().optional(),
+    });
+    expect(old.parse({ ...reply, patternDecision: decision })).toEqual(reply);
+    expect(
+      PlayerResolveResponseSchema.parse(reply).patternDecision,
+    ).toBeUndefined();
+  });
+
+  test.each([
+    null,
+    { patternName: "pattern:*" },
+    { patternName: "diagonal", patternColorPaletteName: null },
+    { patternName: "diagonal", productId: "test_durable_item" },
+  ])(
+    "malformed requested pattern %p preserves identity",
+    (requestedPattern) => {
+      const parsed = PlayerResolveRequestSchema.parse({
+        ...request,
+        requestedPattern,
+      });
+      expect(parsed.requestedPattern).toBeUndefined();
+      expect(parsed.platformUserId).toBe(request.platformUserId);
+    },
+  );
+
+  test.each([
+    null,
+    true,
+    { ...decision, expiresAtMs: "tomorrow" },
+    { ...decision, productId: "" },
+    { ...decision, entitlements: ["test_durable_item"] },
+  ])("malformed decision %p preserves identity", (patternDecision) => {
+    const parsed = PlayerResolveResponseSchema.parse({
+      ...reply,
+      patternDecision,
+    });
+    expect(parsed.patternDecision).toBeUndefined();
+    expect(parsed).toMatchObject(reply);
+  });
+
+  test("only enabled, explicitly mapped patterns in existing colors can be used", () => {
+    expect(Object.keys(PATTERN_ACCESS_POLICY).sort()).toEqual([
+      "checkerboard",
+      "circuit_board",
+      "diagonal",
+      "mountain_ridge",
+      "stripes_h",
+      "stripes_v",
+    ]);
+    for (const patternName of ["stripes_v", "stripes_h", "checkerboard"]) {
+      expect(getPatternAccess({ patternName })).toEqual({ kind: "free" });
+      expect(canSelectPattern({ patternName }, [])).toBe(true);
+      expect(
+        getPatternAccess({ patternName, patternColorPaletteName: "global" }),
+      ).toBeUndefined();
+    }
+    for (const patternName of ["diagonal", "mountain_ridge", "circuit_board"]) {
+      expect(getPatternAccess({ patternName })).toBeUndefined();
+      expect(canSelectPattern({ patternName }, ["test_durable_item"])).toBe(
+        false,
+      );
+    }
+    const policy: PatternAccessPolicy = {
+      stripes_v: { kind: "free", enabled: true },
+      diagonal: { kind: "paid", enabled: true, productId: "test_durable_item" },
+      mountain_ridge: { kind: "paid", enabled: true, productId: null },
+    };
+    expect(getPatternAccess({ patternName: "stripes_v" }, policy)).toEqual({
+      kind: "free",
+    });
+    expect(getPatternAccess(selection, policy)).toEqual({
+      kind: "paid",
+      productId: decision.productId,
+    });
+    expect(canSelectPattern(selection, [decision.productId], policy)).toBe(
+      true,
+    );
+    expect(canSelectPattern(selection, ["other_product"], policy)).toBe(false);
+    expect(canSelectPattern(selection, [], policy)).toBe(false);
+    for (const patternName of [
+      "default",
+      "unknown",
+      "constructor",
+      "mountain_ridge",
+    ]) {
+      expect(getPatternAccess({ patternName }, policy)).toBeUndefined();
+    }
+    for (const patternName of ["stripes_v", "diagonal"]) {
+      expect(
+        getPatternAccess(
+          { patternName, patternColorPaletteName: "global" },
+          policy,
+        ),
+      ).toBeUndefined();
+      expect(
+        getPatternAccess({ patternName, patternColorPaletteName: "" }, policy),
+      ).toBeUndefined();
+    }
   });
 });
 

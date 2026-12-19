@@ -82,7 +82,7 @@ original prose is `0477`'s appendix (from `done/plan-sprint-5.md` § *8a*).
 ### Things to know — flagged, not decided here
 
 - ⚠️ **Fail-open cosmetics check.** Cosmetic entitlements fail open today, and the owner's acceptance of that
-  **expires at the first paid entitlement** (ADR-102, risk R5; [`0008`](../0008-privilege-refresher-fail-closed-migration/brief.md)).
+  **expires at the first paid entitlement** (ADR-102, risk R5; [`0008`](../../done/0008-privilege-refresher-fail-closed-migration/brief.md)).
   `0485` says whether styles pass through that check. If they do, how this build relates to `0008` is a question for
   the owner at the split — not assumed here.
 - **The Yandex catalog needs a new product per style** (owner action in the Yandex console), with the confirmed price.
@@ -138,6 +138,6 @@ original prose is `0477`'s appendix (from `done/plan-sprint-5.md` § *8a*).
   (pack talk — a pack, if sold, may fold into this build), [`0019`](../../done/0019-yandex-payments-impl/brief.md),
   [`0248`](../../done/0248-suppress-interstitial-ads-for-paid-citizens/brief.md),
   [`0301`](../../done/0301-citizenship-explainer-popup-and-purchase-funnel/brief.md),
-  [`0068`](../../done/0068-citizen-verified-icon/brief.md), [`0008`](../0008-privilege-refresher-fail-closed-migration/brief.md),
-  [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md), [`0011`](../0011-re-enable-territory-patterns/brief.md).
+  [`0068`](../../done/0068-citizen-verified-icon/brief.md), [`0008`](../../done/0008-privilege-refresher-fail-closed-migration/brief.md),
+  [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md), [`0011`](../../done/0011-re-enable-territory-patterns/brief.md).
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.

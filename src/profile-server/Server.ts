@@ -110,6 +110,13 @@ const repo: ProfileRepo = {
     identities.resolveExistingPlayer(platform, platformUserId),
   resolveOrCreatePlayer: (platform, platformUserId, source) =>
     identities.resolveOrCreatePlayer(platform, platformUserId, source),
+  hasMappedEntitlement: (platform, platformUserId, playerId, productId) =>
+    identities.hasMappedEntitlement(
+      platform,
+      platformUserId,
+      playerId,
+      productId,
+    ),
   hasXpGrant: (playerId, kind) => profiles.hasXpGrant(playerId, kind),
 };
 // Login session HMAC key (task 0271). Unset or shorter than 32 characters ⇒

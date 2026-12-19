@@ -158,8 +158,8 @@ moderation questions **stay open**. Nothing below is deleted.
 > `0010` and `0011` too — now its `**Depends on:**`. The text below is kept as written.
 
 - 🚧 **Blocked by `0010` and `0011`.** Flags [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md) and
-  patterns [`0011`](../0011-re-enable-territory-patterns/brief.md) must be live first — both are **blocked** — and behind
-  them [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md). Any build brief this talk files must
+  patterns [`0011`](../../done/0011-re-enable-territory-patterns/brief.md) must be live first — both are **blocked** — and behind
+  them [`0009`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md). Any build brief this talk files must
   carry these as its `Depends on:`; this talk does not wait on them.
 - The personal inbox exists, and the name-change review flow (`0067`, `0283`, `0312`–`0315`) is a working model for a
   review queue.
@@ -217,15 +217,15 @@ Record the answers and the outcome in this folder's `worklog.md`.
 
 ## Notes
 
-- **Depends on:** 0010, 0011 — OWNER RULING 2026-10-24, live `AskUserQuestion` in the lead session, relayed by `fkit-lead` to a spawned `fkit-producer` (ADR-021/037); ⛔ not producer precedent. Verbatim *"Move it to backlog. Should be taken into work only after flags/patterns are re-enabled and in-apps for them are built/enabled properly."* and **"Paid flags live & selling (Recommended)"** (*"When plain paid flags (0010) are live and people buy them."*). Was ~~nothing~~.
+- **Depends on:** 0010, 0011, 0529 (pattern IAP portion of the existing gate split out of 0011 on 2026-12-19; no new custom-upload scope) — OWNER RULING 2026-10-24, live `AskUserQuestion` in the lead session, relayed by `fkit-lead` to a spawned `fkit-producer` (ADR-021/037); ⛔ not producer precedent. Verbatim *"Move it to backlog. Should be taken into work only after flags/patterns are re-enabled and in-apps for them are built/enabled properly."* and **"Paid flags live & selling (Recommended)"** (*"When plain paid flags (0010) are live and people buy them."*). Was ~~nothing~~.
 - **Blocks:** nothing
 - **Placement check (2026-10-24, after the move and the `Depends on:` edit):** see the [Sprint 9](../../../sprints/done/plan-sprint-9.md) Notes line of 2026-10-24 for this move.
 - **Split from:** [`0343`](../../done/0343-discussion-parked-features-tied-to-paid-citizenship/brief.md) item E, by owner
   ruling 1 (2026-10-24). The other five talks: `0477` (nickname styling), `0478` (map voting), `0479` (clans), `0480`
   (coin economy), `0482` (leaderboard rewards). Order is the owner's (ruling 4); none waits on another.
 - **Related:** [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md),
-  [`0011`](../0011-re-enable-territory-patterns/brief.md),
-  [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md),
+  [`0011`](../../done/0011-re-enable-territory-patterns/brief.md),
+  [`0009`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md),
   [`0067`](../../done/0067-name-change-citizens-only/brief.md) (review-queue model).
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.
 

@@ -3,6 +3,8 @@
 **Layer**: shared
 **Key files**: `src/client/PurchaseCoordinator.ts`, `src/client/PurchaseOffer.ts`, `src/client/ProductPurchase.ts`, `src/client/ProductClientConfig.ts`, `src/client/PaymentsApiClient.ts`, `src/client/PaymentsReconciliation.ts`, `src/client/CitizenshipExplainerModal.ts`, `src/client/CitizenshipCard.ts`, `src/client/CitizenshipRestartOffer.ts`, `src/client/GameRestart.ts`, `src/client/flashist/FlashistFacade.ts`, `src/core/profile/PaymentsContract.ts`, `src/core/profile/PlayerProfile.ts`, `src/profile-server/PaymentsRepository.ts`, `src/profile-server/Routes.ts`, `src/profile-server/PublicProjection.ts`, `migrations/010_player_entitlements.sql`
 
+> **2026-12-19 MSK — territory patterns:** 0009 local findings accepted/archived. [[tasks/multiplayer-pattern-ownership]] local implementation Done (agent-closed — not owner-verified) after owner plan approval; previously Worker checked legacy flares before async Profile vouch. B4 now supplies a minimal verified exact-item Profile decision before roster fixation in local code, preserving OD-2 privacy and the owner-only list. All six candidates disabled at 0530 completion; no production confirmation, build or deploy for 0530. 0008 is locally Done (agent-closed — not owner-verified), production deployment/validation outstanding; 0011 is locally Done (agent-closed — not owner-verified); 0529 Backlog is eligible for local work, and 0532 Backlog P9 gates public free and paid pattern activation. 0011 locally enables three free patterns and leaves three paid candidates disabled. B3/B4 Done (agent-closed — not owner-verified); B4v 0497 remains blocked on 0527. Owner approved the six designs (3 free/3 paid), existing colors and removal of legacy gutter linkage. 0529 reuses the approved shared flow, including full paid citizenship, price above citizenship, verified-owner-only list, guest login and restart rules. Item grouping/prices, release license compliance, catalog registration/approval and actual purchaser use remain pending. Attribution and license notices verified in 0011 local build. See [[tasks/territory-patterns-yandex-iap]] for phase-specific authorization and verification. See [[tasks/upstream-api-and-pattern-entitlements]] and [[decisions/sprint-11]].
+
 > **2026-11-07:** [[tasks/purchase-rewarded-metrics-2026-11]] completed its aggregate read with purchase and guest-journey flags accepted as unproven; counts cannot prove billing, account binding or reconciliation.
 
 > **2026-11-05 update:** [[tasks/entitlements-privacy-live-check]] (0497) is blocked on the new server-metrics verifier; its owner-reported migration and fresh confirmed GET passed, while the original unverified read and test purchase were not run. Older 0497 backlog references below are historical. The 0522 instrumentation remains plan-only. Source: `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md` — `2026-11-05 — owner-approved acceptance and dependency amendment`.
@@ -121,6 +123,8 @@ kill switch (`0236`) is different: off ⇒ nothing can be bought or reconciled.
   [[systems/analytics]].
 
 ## Related
+
+- [[tasks/multiplayer-pattern-ownership]] — trusted use of B4 ownership at multiplayer admission
 - [[tasks/purchase-rewarded-metrics-2026-11]] — task 0516: aggregate purchase assessment and limitations
 - [[tasks/entitlements-privacy-live-check]] — 0497 amended verification
 
@@ -141,12 +145,14 @@ kill switch (`0236`) is different: off ⇒ nothing can be bought or reconciled.
 - [[systems/analytics]] — the purchase-funnel events
 - [[tasks/rewarded-video-double-match-xp]] — task `0488`: **not** a purchase, does not use this flow; shares the single-flight login
 - [[decisions/sprint-9]] — the board carrying B1–B5
-- [[decisions/sprint-backlog]] — the Backlog board: follow-up `0501`, and the item builds `0486`, `0010`, `0011` that will plug in
+- [[decisions/sprint-backlog]] — the Backlog board: follow-up `0501`, and item builds `0486`, `0010`; `0011` moved to Sprint 11
 - [[systems/project-brief]] — `PROJECT.md`: citizenship as the monetization spine
-- [[tasks/nickname-styling-talk]] — task `0477`: where the all-purchases rule and this flow were asked for; `0486` will be the first item
+- [[tasks/nickname-styling-talk]] — task `0477`: where the all-purchases rule and this flow were asked for; `0486` was the proposed first item in the October design
 - [[tasks/stop-consuming-design]] — task `0505`, 2026-10-26: the design that supersedes "consume after grant" for permanent products
 - [[tasks/stop-consuming-profile-box-s1]] · [[tasks/stop-consuming-client-s2]] — tasks `0506` (S1) and `0510` (S2), the build (committed, not deployed)
 - [[decisions/adr-126-permanent-purchases-not-consumed]] · [[decisions/adr-127-consume-switch-source-setting]] — 2026-10-26
 - [[decisions/adr-128-owner-run-profile-merge]] — `transferPurchase`, the one way a purchase changes profile
 - [[decisions/incident-2026-10-25-lost-citizenship-player-id-change]] — why consuming was reversed
 - [[tasks/purchase-grant-registry-live-check]] — task `0493` (B1v, cancelled 2026-10-28)
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.
+- [[tasks/territory-patterns]]

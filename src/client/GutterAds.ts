@@ -1,6 +1,5 @@
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { UserMeResponse } from "../core/ApiSchemas";
 import { isInIframe } from "./Utils";
 
 const LEFT_FUSE = "gutter-ad-container-left";
@@ -18,8 +17,10 @@ export class GutterAds extends LitElement {
     return this;
   }
 
-  private readonly boundUserMeHandler = (event: Event) =>
-    this.onUserMe((event as CustomEvent<UserMeResponse | false>).detail);
+  private readonly boundUserMeHandler = () => {
+    this.show();
+    window.enableAds = true;
+  };
 
   connectedCallback() {
     super.connectedCallback();
@@ -27,20 +28,6 @@ export class GutterAds extends LitElement {
       "userMeResponse",
       this.boundUserMeHandler as EventListener,
     );
-  }
-
-  private onUserMe(userMeResponse: UserMeResponse | false): void {
-    const flares =
-      userMeResponse === false ? [] : (userMeResponse.player.flares ?? []);
-    const hasFlare = flares.some((flare) => flare.startsWith("pattern:"));
-    if (hasFlare) {
-      console.log("No ads because you have patterns");
-      window.enableAds = false;
-    } else {
-      console.log("No flares, showing ads");
-      this.show();
-      window.enableAds = true;
-    }
   }
 
   private isScreenLargeEnough(): boolean {
@@ -60,7 +47,7 @@ export class GutterAds extends LitElement {
     }
 
     if (isInIframe()) {
-      console.log("In iframe, showing gutter ads");
+      console.log("In iframe, skipping gutter ads");
       return;
     }
 

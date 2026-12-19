@@ -43,7 +43,7 @@ moved alone.** What the four `0030` mentions actually are:
 The only `Depends on:` line naming `0030` anywhere is **this brief's own**.
 
 ~~🚩 **AND THE OPPOSITE DIRECTION EXISTS:**
-[`0009-self-host-upstream-openfront-api-dependency`](../0009-self-host-upstream-openfront-api-dependency/brief.md)
+[`0009-self-host-upstream-openfront-api-dependency`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md)
 declares it **BLOCKS** `0030` — see the contradiction flagged in `## Notes`. `0009` lives on the
 **Backlog board**, not Sprint 4, and was **not** edited.~~
 ✅ **RESOLVED LATER THE SAME DAY — struck, not deleted.** `0009`'s Blocks claim was found **stale**

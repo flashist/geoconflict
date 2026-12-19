@@ -1,7 +1,6 @@
 // Task 0397: the citizenship card's session status strings must exist,
-// non-empty, in BOTH en.json and ru.json (project rule: the two files stay in
-// sync), and must equal the owner-approved wording exactly (2026-10-06,
-// brief verification step 8) — an edit to either file is an owner decision.
+// non-empty, in BOTH en.json and ru.json and match the wording from their
+// approved task scopes (0397, 0407 and 0011).
 // Task 0407: `verified_paid` is now the paid-citizen thank-you line; its text
 // below is the owner's 0407 ruling (2026-10-08), which replaced the 0397
 // wording ("✓ Verified — …") and dropped the ✓.
@@ -16,9 +15,8 @@ function load(file: string): Record<string, Record<string, string>> {
   return JSON.parse(fs.readFileSync(path.join(LANG_DIR, file), "utf-8"));
 }
 
-// Kept explicit (not derived from en.json) so deleting a key from BOTH files
-// still fails. Owner-approved text, verbatim (0397 brief, "Approved wording";
-// `verified_paid` from the 0407 brief, "Design approval (Step 1 gate)").
+// Kept explicit so deleting a key from both files still fails. Task 0011
+// extends the 0397 notice to cover verified-only paid pattern admission.
 const APPROVED: Record<string, { en: string; ru: string }> = {
   checking: {
     en: "Checking your account…",
@@ -29,8 +27,8 @@ const APPROVED: Record<string, { en: string; ru: string }> = {
     ru: "Спасибо, что поддерживаете игру! Преимущества платного гражданства включены.",
   },
   unverified: {
-    en: "We couldn't confirm your account this time. If you bought citizenship, it's safe — you may just see ads until it's confirmed. Closing and reopening the game usually helps.",
-    ru: "Не удалось подтвердить ваш аккаунт в этот раз. Если вы купили гражданство, оно сохранено — просто до подтверждения может показываться реклама. Обычно помогает закрыть игру и открыть её снова.",
+    en: "We couldn't confirm your account this time. Any purchases you've made are safe. Until your account is confirmed, you may see ads and paid territory patterns are unavailable when joining new multiplayer matches. Closing and reopening the game usually helps.",
+    ru: "Не удалось подтвердить ваш аккаунт в этот раз. Совершённые покупки сохранены. До подтверждения может показываться реклама, а платные узоры территории недоступны при входе в новые сетевые матчи. Обычно помогает закрыть игру и открыть её снова.",
   },
   read_failed: {
     en: "We couldn't load your profile right now. Nothing is lost — a restart usually helps.",
@@ -67,7 +65,7 @@ describe("citizenship status localization (task 0397)", () => {
     expect(ru[SECTION][key]).not.toBe(en[SECTION][key]);
   });
 
-  it.each(REQUIRED_KEYS)("%s equals the owner-approved text exactly", (key) => {
+  it.each(REQUIRED_KEYS)("%s equals the required text exactly", (key) => {
     expect(en[SECTION][key]).toBe(APPROVED[key].en);
     expect(ru[SECTION][key]).toBe(APPROVED[key].ru);
   });

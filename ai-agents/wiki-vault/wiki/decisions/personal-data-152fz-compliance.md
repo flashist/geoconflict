@@ -25,6 +25,8 @@ The pseudonymization implementation task is cancelled and PR #127 was reverted. 
 - Hashing raw Yandex IDs is not the current profile-store plan. If revived, it needs a technical reason independent of the invalidated legal rationale.
 - Related PII surfaces include profile display names, Yandex IDs, possible archival fields such as clan tags, and the email subscribe surface.
 
+**2026-12-19 MSK — 0009 findings:** historical 2026-08-29 and 09-22 production API-base/issuer classifications were OWN INFRA. Current effective runtime, actual legacy identity/entitlement/archive/matchmaking traffic, egress, ultimate recipients and geography are UNKNOWN. No confirmed incident or proof of absence of transfer outside RU infrastructure. The owner accepted local findings with this residual; further live evidence requires separate authorization. Escalate any confirmed external nonresident handling of personal identifiers, names or identifying tokens. Source: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md` — `152-ФЗ — UNKNOWN`, §1–2; [[tasks/upstream-api-and-pattern-entitlements]]. Existing compliance decision stands.
+
 ## Related
 
 - [[decisions/sprint-4]]

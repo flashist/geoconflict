@@ -102,3 +102,4 @@ nothing here is asked of Yandex; `0508` asks only about the player, plus Q2 (pur
 - [[systems/player-profile-store]] · [[systems/analytics]]
 - [[tasks/purchase-grant-registry-live-check]] — task `0493` (B1v, cancelled 2026-10-28)
 - [[tasks/stop-consuming-client-live-check]] — task `0512` (S2v, cancelled 2026-10-28): T3 passed on live after the deploy
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.

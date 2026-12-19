@@ -154,8 +154,8 @@ first; the seamless continue after login stays open, for the shared flow's desig
 ### Known technical blockers — context for the future build task, not `Depends on:` of this talk
 
 - The cosmetics coins would buy are flags [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md) and
-  patterns [`0011`](../0011-re-enable-territory-patterns/brief.md) — both **blocked** — and behind them
-  [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md) (cosmetic entitlements come from the upstream
+  patterns [`0011`](../../done/0011-re-enable-territory-patterns/brief.md) — both **blocked** — and behind them
+  [`0009`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md) (cosmetic entitlements come from the upstream
   OpenFront API today). A coin economy with nothing to spend on is not shippable on its own.
 - The minimal rewarded-ad step (old "Task 6") has no brief; it sits on the older board
   [`sprint-backlog.md`](../../../sprints/sprint-backlog.md) § *Task 6*.
@@ -224,8 +224,8 @@ Record the answers and the outcome in this folder's `worklog.md`.
   ruling 1 (2026-10-24). The other five talks: `0477` (nickname styling), `0478` (map voting), `0479` (clans), `0481`
   (custom uploaded flags), `0482` (leaderboard rewards). Order is the owner's (ruling 4); none waits on another.
 - **Related:** [`0010`](../0010-re-enable-flags-paid-non-country-cosmetic/brief.md),
-  [`0011`](../0011-re-enable-territory-patterns/brief.md),
-  [`0009`](../0009-self-host-upstream-openfront-api-dependency/brief.md),
+  [`0011`](../../done/0011-re-enable-territory-patterns/brief.md),
+  [`0009`](../../done/0009-self-host-upstream-openfront-api-dependency/brief.md),
   [`sprint-backlog.md`](../../../sprints/sprint-backlog.md) § *Task 6*.
 - **Commit rule:** nothing is committed or pushed without the owner's explicit ask.
 

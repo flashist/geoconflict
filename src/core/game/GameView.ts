@@ -1,7 +1,6 @@
 import { Colord, colord } from "colord";
 import { base64url } from "jose";
 import { Config } from "../configuration/Config";
-import { ColorPalette } from "../CosmeticSchemas";
 import { PatternDecoder } from "../PatternDecoder";
 import { ClientID, GameID, Player, PlayerCosmetics } from "../Schemas";
 import { createRandomName } from "../Util";
@@ -218,19 +217,14 @@ export class PlayerView {
       .borderColor(defaultTerritoryColor);
 
     const pattern = this.cosmetics.pattern;
-    if (pattern) {
-      pattern.colorPalette ??= {
-        name: "",
-        primaryColor: defaultTerritoryColor.toHex(),
-        secondaryColor: defaultBorderColor.toHex(),
-      } satisfies ColorPalette;
-    }
+    // Appearance is frozen in the start roster; derive fallback colors without editing it.
+    const palette = pattern?.colorPalette;
 
     if (this.team() === null) {
       this._territoryColor = colord(
         this.cosmetics.color?.color ??
-        this.cosmetics.pattern?.colorPalette?.primaryColor ??
-        defaultTerritoryColor.toHex(),
+          palette?.primaryColor ??
+          defaultTerritoryColor.toHex(),
       );
     } else {
       this._territoryColor = defaultTerritoryColor;
@@ -242,9 +236,10 @@ export class PlayerView {
         : defaultBorderColor;
 
     this._borderColor = new Colord(
-      pattern?.colorPalette?.secondaryColor ??
-      this.cosmetics.color?.color ??
-      maybeFocusedBorderColor.toHex(),
+      palette?.secondaryColor ??
+        (pattern ? defaultBorderColor.toHex() : undefined) ??
+        this.cosmetics.color?.color ??
+        maybeFocusedBorderColor.toHex(),
     );
 
     this._defendedBorderColors = this.game

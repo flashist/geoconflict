@@ -1,20 +1,23 @@
 import { base64url } from "jose";
-import { formatError } from "./Logger";
 import { Logger } from "winston";
 import { CosmeticsSchema } from "../core/CosmeticSchemas";
 import {
-  FailOpenPrivilegeChecker,
+  DefaultAppearancePrivilegeChecker,
   PrivilegeChecker,
   PrivilegeCheckerImpl,
 } from "./Privilege";
 
-// Refreshes the privilege checker every 5 minutes.
-// WARNING: This fails open if cosmetics.json is not available.
+const STARTUP_GRACE_MS = 15_000;
+const STARTUP_RETRY_MS = 5_000;
+const REQUEST_TIMEOUT_MS = 3_000;
+
 export class PrivilegeRefresher {
   private privilegeChecker: PrivilegeChecker | null = null;
-  private failOpenPrivilegeChecker: PrivilegeChecker =
-    new FailOpenPrivilegeChecker();
+  private readonly defaultChecker = new DefaultAppearancePrivilegeChecker();
   private lastFailureKey: string | null = null;
+  private reportedUnavailable = false;
+  private inFlight: Promise<void> | null = null;
+  private started = false;
 
   private log: Logger;
 
@@ -26,59 +29,117 @@ export class PrivilegeRefresher {
     this.log = parentLog.child({ comp: "privilege-refresher" });
   }
 
-  public async start() {
+  public start(): void {
+    if (this.started) return;
+    this.started = true;
     this.log.info(
       `Starting privilege refresher with interval ${this.refreshInterval}`,
     );
-    // Add some jitter to the initial load and the interval.
-    setTimeout(() => void this.refreshNow(), Math.random() * 1000);
-    setInterval(
-      () => void this.refreshNow(),
-      this.refreshInterval + Math.random() * 1000,
+
+    const deadline = performance.now() + STARTUP_GRACE_MS;
+    let regularStarted = false;
+    const startRegularRefresh = () => {
+      if (regularStarted) return;
+      regularStarted = true;
+      startupTimers.forEach(clearTimeout);
+      clearTimeout(graceTimer);
+      this.warnIfUnavailable();
+      setInterval(
+        async () => {
+          if (this.inFlight) return;
+          await this.refreshNow();
+          this.warnIfUnavailable();
+        },
+        this.refreshInterval + Math.random() * 1000,
+      );
+    };
+    const tryStartup = async () => {
+      if (performance.now() >= deadline || this.privilegeChecker) {
+        startRegularRefresh();
+        return;
+      }
+      await this.refreshNow();
+      if (this.privilegeChecker) startRegularRefresh();
+    };
+    const jitter = Math.random() * 1000;
+    const startupTimers = [0, STARTUP_RETRY_MS, 2 * STARTUP_RETRY_MS].map(
+      (delay) => setTimeout(tryStartup, delay + jitter),
     );
+    const graceTimer = setTimeout(startRegularRefresh, STARTUP_GRACE_MS);
   }
 
-  public async refreshNow(): Promise<void> {
-    await this.loadPrivilegeChecker();
+  public refreshNow(): Promise<void> {
+    // Share the outstanding load so a slow response cannot overwrite newer data.
+    this.inFlight ??= this.loadPrivilegeChecker().finally(() => {
+      this.inFlight = null;
+    });
+    return this.inFlight;
   }
 
   public get(): PrivilegeChecker {
-    return this.privilegeChecker ?? this.failOpenPrivilegeChecker;
+    return this.privilegeChecker ?? this.defaultChecker;
+  }
+
+  private warnIfUnavailable(): void {
+    if (this.privilegeChecker) return;
+    this.reportedUnavailable = true;
+    this.log.warn("No valid cosmetics catalogue; using default appearance");
+  }
+
+  private recordFailure(reason: string): void {
+    if (reason === this.lastFailureKey) return;
+    this.lastFailureKey = reason;
+    this.log.warn(`Failed to fetch cosmetics: ${reason}`);
   }
 
   private async loadPrivilegeChecker(): Promise<void> {
-    this.log.info(`Loading privilege checker from ${this.endpoint}`);
+    this.log.info("Loading privilege checker");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let failure = "Request failed";
     try {
-      const response = await fetch(this.endpoint);
+      const response = await fetch(this.endpoint, {
+        signal: controller.signal,
+      });
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        this.recordFailure(`HTTP error! status: ${response.status}`);
+        return;
       }
 
+      failure = "Invalid cosmetics JSON";
       const cosmeticsData = await response.json();
+      controller.signal.throwIfAborted();
+      failure = "Invalid cosmetics data";
       const result = CosmeticsSchema.safeParse(cosmeticsData);
-
-      if (!result.success) {
-        throw new Error(`Invalid cosmetics data: ${result.error.message}`);
+      if (
+        !result.success ||
+        Object.entries(result.data.patterns).some(
+          ([name, pattern]) => name !== pattern.name,
+        )
+      ) {
+        this.recordFailure(failure);
+        return;
       }
 
       this.privilegeChecker = new PrivilegeCheckerImpl(
         result.data,
         base64url.decode,
       );
-      if (this.lastFailureKey !== null) {
+      if (this.lastFailureKey !== null || this.reportedUnavailable) {
         this.log.info(
-          `Privilege checker recovered after cosmetics fetch failure`,
+          "Privilege checker recovered after cosmetics fetch failure",
         );
         this.lastFailureKey = null;
+        this.reportedUnavailable = false;
       }
-      this.log.info(`Privilege checker loaded successfully`);
-    } catch (error) {
-      const failureKey = error instanceof Error ? error.message : String(error);
-      const failureMessage = `Failed to fetch cosmetics from ${this.endpoint}: ${formatError(error)}`;
-      if (failureKey !== this.lastFailureKey) {
-        this.log.warn(failureMessage);
-        this.lastFailureKey = failureKey;
-      }
+      this.log.info("Privilege checker loaded successfully");
+    } catch {
+      this.recordFailure(
+        controller.signal.aborted ? "Request timed out" : failure,
+      );
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
     }
   }
 }

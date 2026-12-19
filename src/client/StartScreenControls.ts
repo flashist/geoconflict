@@ -2,6 +2,7 @@ const START_SCREEN_CONTROL_IDS = [
   "settings-button",
   "feedback-button",
   "start-screen-announcements-button",
+  "territory-patterns-picker",
 ] as const;
 
 type DocumentLike = {

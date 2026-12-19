@@ -10,6 +10,7 @@ import { z } from "zod";
 import { getServerConfigFromServer } from "../core/configuration/ConfigLoader";
 import { GameType } from "../core/game/Game";
 import { TokenPayload } from "../core/ApiSchemas";
+import { PatternSelectionSchema } from "../core/PatternAccess";
 import {
   ClientJoinMessage,
   ClientMessage,
@@ -140,6 +141,10 @@ export function clientFromJoin(
   ws: WebSocket,
   cosmetics: PlayerCosmetics,
 ): Client {
+  const selection = PatternSelectionSchema.safeParse({
+    patternName: clientMsg.cosmetics?.patternName,
+    patternColorPaletteName: clientMsg.cosmetics?.patternColorPaletteName,
+  });
   const client = new Client(
     clientMsg.clientID,
     auth.persistentId,
@@ -152,6 +157,7 @@ export function clientFromJoin(
     cosmetics,
     // UNTRUSTED: stored as-is, never signature-verified. See Client.yandexPlayerId.
     clientMsg.yandexPlayerId ?? null,
+    selection.success ? selection.data : undefined,
   );
   // Task 0332 (ADR-124). Written once, here; never read by Worker. ⛔ A
   // credential — see Client.profileSession.
@@ -185,18 +191,20 @@ export async function startWorker() {
   // PROFILE_API_URL / PROFILE_INTERNAL_TOKEN are unset).
   const profileApiClient = new ProfileApiClient(config, log);
 
-  const gm = new GameManager(config, log, profileApiClient);
-
-  if (config.otelEnabled()) {
-    initWorkerMetrics(gm);
-    initOtelTracing();
-  }
-
   const privilegeRefresher = new PrivilegeRefresher(
     localCosmeticsJsonUrl(),
     log,
   );
   privilegeRefresher.start();
+
+  const gm = new GameManager(config, log, profileApiClient, () =>
+    privilegeRefresher.get(),
+  );
+
+  if (config.otelEnabled()) {
+    initWorkerMetrics(gm);
+    initOtelTracing();
+  }
 
   // Middleware to handle /wX path prefix
   app.use((req, res, next) => {

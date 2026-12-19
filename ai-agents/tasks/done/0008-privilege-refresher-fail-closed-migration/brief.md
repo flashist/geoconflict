@@ -1,16 +1,24 @@
-# Migrate `PrivilegeRefresher` to fail-closed — gated on the first paid cosmetic
+# Migrate `PrivilegeRefresher` to fail-closed — first paid entitlement trigger met
 
 ## ID
 0008
 
 ## Sprint
-Backlog
+Sprint 11
+
+> Pulled from the Backlog board on 2026-12-19 MSK at the owner’s request, relayed by Lead (territory patterns).
 
 ## Priority
-Unscheduled
+5
 
 ## Status
-🚧 Blocked — needs `0009` findings **and** the first paid entitlement (by design)
+✅ Done (agent-closed — not owner-verified)
+
+> **2026-12-19 MSK — local completion.** Owner-approved implementation and verification complete. [Review](review.md) closed-out, Round 1 Ready to merge, zero findings. [Worklog](worklog.md) records 244/244 suites, 5,572 passed, 1 Docker secret-boundary skip; focused 6/6 suites, 100/100 passed; TypeScript, scoped ESLint and diff checks passed. Both reviewers measured (`gpt-6.2-sol`). Both passes used the same model. A different model is recommended for a broader second opinion. [ADR-102 dated amendment](../../../knowledge-base/decisions/adr-102-privilege-refresher-fails-open.md) complete; [ADR-129](../../../knowledge-base/decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely.md) accepted. Production deployment and verification remain outstanding.
+
+> **2026-12-19 MSK — historical local plan preparation.** Owner approved the next step («Одобряю следующий шаг») after Lead proposed 0008. Implementation plan approval is pending.
+
+> **2026-12-19 MSK — trigger met (pre-implementation record).** Paid citizenship went live in September 2026; the [17 December IAP report](../../../knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md) records actual citizenship purchases. ADR-102’s final trigger is any paid entitlement. The migration is due. On 2026-12-19 MSK the owner accepted local 0009 findings (Q4) and approved [0530](../../done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md) (Q3) through Lead. The trusted pattern ownership path is now locally implemented and reviewed (✅ Done (agent-closed — not owner-verified)); 0008 is eligible for work. Current `PrivilegeRefresher.get()` still falls back to `FailOpenPrivilegeChecker` in the checkout. Previous status (2026-09-07): ~~🚧 Blocked — needs `0009` findings **and** the first paid entitlement (by design)~~. The reconciliation below is historical.
 
 📌 **RECONCILED UP FROM THE [Backlog board](../../../sprints/backlog.md) ON 2026-09-07, on an owner
 ruling given live in session and relayed through the spawning session.** This brief read
@@ -41,7 +49,7 @@ The owner ruled on **2026-08-09** (recorded in `adr-102`): **accept fail-open wh
 free, and pre-commit to migrating to fail-closed at the first paid cosmetic.** This brief is that
 pre-committed migration, written now so the decision does not quietly expire unnoticed.
 
-**Why the trigger is the right gate, and why this task must not ship early.** While every cosmetic is
+**Historical rationale for the trigger (2026-08-09).** While every cosmetic is
 free, fail-open costs nothing — the worst case is that players see cosmetics they would have been
 allowed anyway. Flipping to fail-closed *today* would mean a `cosmetics.json` load failure denies all
 cosmetics to all players: a visible, self-inflicted degradation guarding against a risk that does not
@@ -52,7 +60,7 @@ revenue leak that hands paid goods to non-payers, silently, with no alerting.
 fail-open."** Nobody would find out from telemetry. That gap is part of why this migration is
 pre-committed rather than left to be noticed later.
 
-**🚧 This task is blocked by design.** It must not be picked up until the trigger fires.
+**Historical trigger gate (2026-08-09):** ~~This task is blocked by design. It must not be picked up until the trigger fires.~~ The trigger has since fired on paid citizenship; owner accepted the 0009 findings and requires 0530 before this migration.
 
 **The trigger, precisely** (owner ruling 2026-08-09, second ruling of that day): **any paid
 entitlement** — anything a player pays real money for that confers an entitlement, whether or not
@@ -70,7 +78,7 @@ this checker**. So the narrow trigger would not have fired at the launch of the 
 project sells, and this pre-commitment would have sat inert. **Do not re-narrow it to "cosmetics"
 without re-checking that trace.**
 
-**Roadmap correction:** there is no "Sprint 5 cosmetics store". `plan-index.md` assigns Tasks 9 and
+**Historical roadmap correction (2026-08-09):** there is no "Sprint 5 cosmetics store". On 2026-12-19, 0011 was pulled into Sprint 11; 0010 remains on Backlog. `plan-index.md` assigns Tasks 9 and
 9a to Sprint 4, but **neither appears in the Sprint 4 plan document** — both sit unsprinted on
 `sprint-backlog.md`, blocked on payment infrastructure. `plan-sprint-5.md:150` records that Sprint 5's
 cosmetics work depends on 9 and 9a shipping first.
@@ -86,12 +94,10 @@ not from Yandex.
   service is a materially different and larger problem than "invert a boolean".
 - `GutterAds.ts:35` already suppresses ads for any player whose flares contain a `pattern:` entry —
   so the project's primary revenue source is **already** gated on upstream-supplied data.
-- **Not verified:** whether that upstream call is live in production. Task `0009` determines it.
+- **Not verified:** current upstream API traffic, effective runtime, egress and recipient geography remain UNKNOWN in the [0009 findings report](../../../knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md). The owner accepted the local findings with that residual on 2026-12-19 MSK (Q4, relayed by Lead); no production proof or additional production acceptance gate.
   Do not assume either way.
 
-**Consequence for this task:** do not start it before `0009`'s findings are in, even if the paid-
-entitlement trigger has fired. Building fail-closed on top of an entitlement source that is about to
-move would be work done twice.
+**Consequence for this task:** the findings are accepted and [0530](../../done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md) is ✅ Done (agent-closed — not owner-verified). Apply ADR-102 catalogue availability policy to the trusted source. Denial of unavailable/unverified paid appearance must preserve ordinary join and approved free/default fallback, including startup grace and last-known-good catalogue behavior.
 
 ## What to build
 
@@ -136,10 +142,10 @@ move would be work done twice.
 
 ## Notes
 
-- **Depends on:** 0009 (the entitlement source must be settled first), **and** the first paid
-  entitlement going live — paid citizenship, Task 9 (flags), or Task 9a (patterns), whichever ships
-  first. **Both conditions, not either.** Not startable before then.
-- **Blocks:** nothing
+- **Depends on:** 0530 (trusted pattern ownership implementation, Done).
+- Accepted 0009 findings are the prerequisite of 0530.
+- **Trigger met:** the other condition, the first paid entitlement going live, was met by paid citizenship in September 2026 (ADR-102; 17 December IAP report).
+- **Blocks:** 0011, 0529 (fail-closed enforcement before enabling paid patterns).
 
 - Authority: owner ruling 2026-08-09, recorded in `adr-102`. This brief exists so the pre-commitment
   is a scheduled task rather than a promise in a document.

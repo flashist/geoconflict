@@ -1,5 +1,6 @@
 import WebSocket from "ws";
 import { TokenPayload } from "../core/ApiSchemas";
+import { PatternSelection } from "../core/PatternAccess";
 import { Tick } from "../core/game/Game";
 import { ClientID, PlayerCosmetics, Winner } from "../core/Schemas";
 
@@ -90,6 +91,7 @@ export class Client {
     // Mutable (not readonly) only so a late identity refresh can fill it in when it
     // was null at join — see setYandexPlayerIdIfUnset.
     public yandexPlayerId: string | null,
+    public readonly requestedPattern?: PatternSelection,
   ) {}
 
   /**

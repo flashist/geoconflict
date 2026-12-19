@@ -1,7 +1,7 @@
 # Pre-S4 Player Infrastructure
 
 **Layer**: client | server | shared
-**Key files**: `src/client/Main.ts`, `src/client/UsernameInput.ts`, `src/core/Schemas.ts`, `src/core/Util.ts`, `src/server/Worker.ts`, `src/server/jwt.ts`, `src/server/Privilege.ts`
+**Key files**: `src/client/Main.ts`, `src/client/UsernameInput.ts`, `src/core/Schemas.ts`, `src/core/Util.ts`, `src/server/Worker.ts`, `src/server/jwt.ts`, `src/server/Privilege.ts`, `src/server/PrivilegeRefresher.ts`, `src/core/GameRunner.ts`, `src/core/validations/profanity.ts`
 
 ## Summary
 
@@ -11,30 +11,34 @@ Source: `ai-agents/knowledge-base/pre-s4-player-infra-audit-2026-06-24.md`
 
 ## Architecture
 
-- **Identity**: the live Yandex build uses a client-generated `player_persistent_id` cookie for guest continuity. The inherited Discord/email/JWT account system is effectively dead in production: account UI is hidden in the iframe and the geoconflict server does not provide the upstream account routes.
-- **Yandex player data**: before Sprint 4, the Yandex SDK supplied names and analytics context only. T3 later added `yandexPlayerId` to the join path, but that value remains client-asserted and untrusted until a separate verification boundary exists.
+- **Identity**: the legacy guest path uses a client-generated persistent-ID cookie; a bare persistent ID needs no network validation. The inherited Discord/email/JWT UI is hidden in Yandex and no legacy auth service was found in the inspected tree. Historical 2026-08-24 production probes returned HTML SPA for legacy auth/JWKS (0063); current legacy JWT usage and successful calls are UNKNOWN. The independent Yandex Profile session validates signed SDK data and vouches for the internal identity (historical 0405 live evidence).
+- **Yandex player data**: before Sprint 4, the Yandex SDK supplied names and analytics context only. T3 added client-asserted `yandexPlayerId` to join. ADR-124 subsequently added independent profile-session vouch; the claimed ID alone remains untrusted.
 - **Nicknames**: names live in `localStorage["username"]`, optionally seeded from the Yandex SDK. Strict validation is client-side; deterministic server/client sanitization happens in `PlayerImpl`.
-- **Cosmetics**: territory-pattern rendering is live, but purchase and account entitlement flows inherited from OpenFront are dead in the Yandex build. Patterns are still carried as refs on multiplayer join and re-resolved server-side.
+- **Cosmetics**: the inherited picker, server check and territory renderer remain in code. Legacy purchase flow is unsuitable for Yandex; the conditional JWT entitlement path is reachable, with successful production legacy entitlements unverified. At 0009 findings, Worker re-resolved multiplayer refs without a link to verified durable ownership. 0530 locally adds trusted Profile pattern admission through GameServer; non-pattern handling retains the legacy path.
 - **Flags**: country/custom flags are intentionally suppressed for Yandex policy/copyright reasons; `/flags/*.svg` 404s are a suppression mechanism, not a path bug.
 - **Clans**: clan tags are parsed from usernames and affect team assignment only; there is no persistent guild system. See [[systems/clans]].
 - **Monetization**: the inherited **Stripe** and **Fuse** paths are dead. The live monetization anchor is the Yandex SDK path through `FlashistFacade`, which Sprint 4 payments work extends. (Stripe/Fuse status is unchanged and carries its original June-2026 audit provenance — the 2026-08-09 flares correction below did **not** re-verify either of them, and its verdict does not transfer to them.)
-- **Flares — live, and upstream-sourced.** *Corrected 2026-08-09 from code, superseding this page's earlier claim that flares were dead alongside Stripe/Fuse. Source: direct code verification, not the June audit.* Flares are a working entitlement channel:
-  - `src/server/Worker.ts:377` — `flares = result.player.flares`, taken from `getUserMe(token, config)`, i.e. the **upstream OpenFront user API** (`src/core/ApiSchemas.ts:53`, `UserMeResponseSchema.player.flares`). **Not** Geoconflict's profile server and **not** Yandex — the entitlement source sits outside Geoconflict's own infrastructure.
-  - `src/server/Privilege.ts:16` — `PrivilegeChecker.isAllowed(flares, refs)` consumes them to gate patterns, colours, and flag layers/colours.
-  - `src/client/GutterAds.ts:35` — `flares.some((flare) => flare.startsWith("pattern:"))` suppresses gutter ads for any player holding a `pattern:` flare.
-  - **Consequence 1 — ad revenue is already coupled to cosmetic entitlements.** Ad suppression, the project's main revenue today, already turns on a third-party-supplied field, before anyone decided it should. See [[decisions/adr-102-privilege-refresher-fails-open]].
-  - **Consequence 2 — task `0009` is investigating moving the entitlement source in-house.** Self-hosting the upstream OpenFront API is a findings-phase backlog task, pulled ahead of any cosmetics monetization work. See [[decisions/sprint-backlog]].
-  - ⚠️ **What is verified is the code path, not production traffic.** The path is live and reachable in the code. Whether production actually calls that upstream service is **unverified and must not be asserted either way** — that is precisely what task `0009` exists to determine. If it is live it is also a 152-ФЗ question, since the compliance position rests on all infrastructure being RU-resident; that is a question to answer, not an accusation. Mirrors risk **R5** in [[systems/architecture-overview]].
+- **Flares — conditional legacy entitlement path.** The 2026-08-09 code correction established that the checker consumes flares; the 2026-12-19 findings refine the destination and trust claims.
+  - `src/server/Worker.ts` — search for `flares = result.player.flares`; only the legacy-JWT claims branch calls `getUserMe`; bare persistent IDs supply no flares. The protocol and schema are inherited from OpenFront (`src/core/ApiSchemas.ts`, `UserMeResponseSchema`). Historical 2026-08-29/09-22 production config classified issuer and API base OWN INFRA; current effective configuration, calls, traffic/egress, ultimate recipients and geography UNKNOWN.
+  - `src/server/Privilege.ts` — at 0009 findings, `PrivilegeChecker.isAllowed(flares, refs)` gated cosmetics using flares, before GameServer’s async Profile resolve, which returned no item ownership. See [[tasks/upstream-api-and-pattern-entitlements]]. In 0530 local code, legacy pattern flare/wildcard authorization is removed; Worker retains the untrusted selection and GameServer freezes allowed appearance using local policy/catalogue and the exact paid Profile decision. Non-pattern color/flag handling is preserved.
+  - `src/client/GutterAds.ts` — legacy `pattern:` flare detection suppressed Fuse gutter ads before 0011. Yandex iframe disables the gutter loader; Yandex interstitial policy follows paid citizenship. Owner Q2 (2026-12-19 MSK via Lead): remove the old pattern-to-gutter linkage. Free patterns have no ad effect; paid items retain full paid citizenship and associated Yandex benefits. Removal delivered locally in 0011; public activation and production verification outstanding.
+  - Owner Q1 approved three free designs (`stripes_v`, `stripes_h`, `checkerboard`) and three paid (`diagonal`, `mountain_ridge`, `circuit_board`), existing territory/border and team colors. Provenance supports all six, with attribution and license compliance required before release. See [[decisions/licensing-compliance]].
+  - 0009 was archived (agent-closed — not owner-verified) after local findings acceptance, with no new production proof. Q3 approved 0530; local implementation is Done (agent-closed — not owner-verified), including verified internal identity + exact requested item authorization, OD-2 privacy and shared identity policy. All six candidates disabled at 0530/0008 closure. No production proof. 0008 is also locally Done (agent-closed — not owner-verified); 0011 is locally Done (agent-closed — not owner-verified); 0529 Backlog is eligible for local work, and 0532 Backlog P9 gates public free and paid pattern activation. 0011 restores the picker in both templates, three free rules enabled locally and three paid candidates disabled; verified owner view, default/free fallback and saved preference retained. See [[tasks/multiplayer-pattern-ownership]].
+
+Sources: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-pattern-entitlements-findings.md` — §2.1–2.2, §3.2–3.4 and §4; `ai-agents/tasks/done/0009-self-host-upstream-openfront-api-dependency/brief.md` — `Owner acceptance of findings`; `ai-agents/tasks/done/0011-re-enable-territory-patterns/brief.md` — `Owner rulings — 2026-12-19 MSK`, `2026-12-19 MSK — local completion`.
 
 ## Gotchas / Known Issues
 
 - Anonymous identity is forgeable; `verifyClientToken()` accepts a bare UUID and `yandexPlayerId` is not signed on the join path.
 - `persistentID` may be fragile in the Yandex iframe because third-party cookie handling can affect `SameSite=Strict; Secure` cookies.
 - The server join schema is looser than the client username validator. T5/T6 profile writes should reuse the deterministic game-side sanitization boundary rather than invent a second name normalizer.
-- `FailOpenPrivilegeChecker` is acceptable only as a cosmetic rendering fallback. Profile crediting and payment endpoints must fail closed.
+- The 2026-08-09 conditional acceptance of `FailOpenPrivilegeChecker` expired on paid citizenship. 0008 locally Done (agent-closed — not owner-verified): per-worker 15 s grace, 5 s retries, 3 s timeout; default appearance until valid catalogue (including grace), last-good retention and explicit warning/recovery logs. Catalogue availability and verified ownership are separate conditions; ordinary join and confirmed ownership preserved. See [[tasks/privilege-refresher-fail-closed-migration]] and ADR-102 dated amendment for implementation and verification limits. No production validation or activation. Profile crediting and payment endpoints must fail closed.
+- **Name display investigation 0531 (2026-12-19 MSK, unranked Backlog):** `src/core/GameRunner.ts` uses `sanitize(p.username)` for self and `fixProfaneUsername(sanitize(p.username))` for others. `src/core/validations/profanity.ts` shares the English `obscenity` matcher with the moderator warning; `src/core/validations/username.ts` chooses an existing stand-in by hash. `usernameRules.ts` keeps profanity outside input/change validation. Investigate all in-match surfaces and reuse for a configurable stop list; the owner requires own-name entry, self-view, nickname change/save, stored name and ordinary join unaffected by the list. Replacement, list contents and matching semantics await owner decision. Existing independent moderation/validation still applies. Source: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Starting evidence` and `What to build`. See [[decisions/adr-115-approved-name-in-matches]] and [[decisions/sprint-backlog]].
 - Re-enabling flags is a product/legal decision, not an asset-copy fix.
 
 ## Related
+
+- [[tasks/multiplayer-pattern-ownership]] — local trusted pattern admission
 
 - [[systems/player-profile-store]] — Sprint 4 backend profile store that adds persistence
 - [[systems/clans]] — tag parsing and team assignment behavior
@@ -47,4 +51,7 @@ Source: `ai-agents/knowledge-base/pre-s4-player-infra-audit-2026-06-24.md`
 - [[decisions/adr-106-flags-suppressed]] — the cosmetics suppression decision covering flags
 - [[decisions/adr-102-privilege-refresher-fails-open]] — the privilege checker that consumes `flares`, and the ad-revenue coupling this page records
 - [[systems/architecture-overview]] — risk **R5**, which carries the same upstream-entitlement dependency and the same unverified-liveness caveat
-- [[decisions/sprint-backlog]] — task `0009`, the findings phase for moving the entitlement source in-house
+- [[decisions/sprint-backlog]] — original 0009 placement and flags backlog
+- [[decisions/sprint-11]]
+- [[decisions/adr-129-preserve-confirmed-entitlements-and-degrade-paid-goods-safely]] — ADR-129, standing policy for confirmed entitlements and safe paid-goods fallback.
+- [[tasks/territory-patterns]]
