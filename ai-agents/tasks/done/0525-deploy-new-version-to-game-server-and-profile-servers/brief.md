@@ -29,7 +29,7 @@ Track the game client/server and profile-server releases as one release-window t
 ## Notes
 Filing authority: 2026-12-04 MSK, live fkit-lead Hermes clarify, relayed to fkit-producer. Owner: “Approve — move all four checks to Sprint 10 to follow the Sprint 9 deploy.” This ruling is not producer precedent. Task owner coordinates and records; filing is not production authorization.
 - **Depends on:** [0509](../0509-add-the-players-stable-id-to-the-in-game-feedback-message-that-reaches-telegram/brief.md), [0515](../0515-disable-the-humans-vs-nations-mode/brief.md), [0522](../0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md)
-- **Blocks:** [0518](../0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/brief.md), [0519](../0519-verify-0515-live-no-humans-vs-nations-lobby-in-the-public-mix-private-lobbies-and-single-player-still-offer-it/brief.md), [0523](../../backlog/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md)
+- **Blocks:** [0518](../0518-verify-0509-live-the-telegram-feedback-message-shows-the-players-yandex-id-and-the-guest-marker/brief.md), [0519](../0519-verify-0515-live-no-humans-vs-nations-lobby-in-the-public-mix-private-lobbies-and-single-player-still-offer-it/brief.md), [0523](../../done/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md)
 
 ⚠️ Priority 49 is append rank, NOT a merit ranking — flagged for owner confirmation.
 

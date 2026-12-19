@@ -20,7 +20,7 @@ Sprint 10
 > Appended after rank 46; no existing rank changed, no pickup-order override.
 
 ## Status
-🔲 Backlog
+✅ Done (agent-closed — not owner-verified)
 
 ## Owner
 fkit-producer
@@ -28,8 +28,8 @@ fkit-producer
 ## Context
 
 Read the new [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md) server measurements after deployment.
-[0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) remains open until this verifier completes under its amended
-acceptance. Preserve its two owner-run PASS results; historical manual checks 3/4 remain NOT RUN.
+[0497](../../backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) remains blocked pending the transferred verification in [0527](../../backlog/0527-verify-0523-weekly-results/brief.md).
+Preserve its two owner-run PASS results. Historical manual checks 3/4 remain NOT RUN.
 Keep 0516's existing client/rewarded scope and window unchanged.
 
 Use existing `profile · overview` dashboard and Uptrace release filters. Observation requires
@@ -103,10 +103,16 @@ limits cannot silently erase evidence needed for the extension.
 
 ## Notes
 - **Depends on:** [0522](../../done/0522-measure-profile-privacy-and-committed-purchase-grants-on-the-profile-server/brief.md), [0525](../../done/0525-deploy-new-version-to-game-server-and-profile-servers/brief.md)
-- **Blocks:** [0497](../0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md)
+- **Blocks:** nothing. [0497](../../backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) now waits on 0527.
 - **2026-12-04 carryover:** 0523 and its dependent 0497 are now both in Sprint 10; the November Sprint 9 placement is historical. The profile release leg of 0525 must be live with confirmed metric arrival, release attribution and healthy collection. The game release does not gate this check. Preserve the seven-full-UTC-day observation window, with one further seven-day window for thin data and then explicit owner disposition.
 - 0516 is related, not a dependency; its client funnel work and window are not duplicated or changed.
 - Threshold/window/extension policy above are owner-approved replacement criteria of 2026-11-05, not unapproved proposals. They grant neither implementation nor deployment approval.
-- Any defect leads to a separate bounded fix decision. Technical Verify and independent review precede any closure recommendation; 0497 and this task remain open meanwhile.
+- Any defect leads to a separate bounded fix decision. Technical Verify and independent review remain required for the transferred check.
 - Nothing is committed or pushed without the owner's explicit ask.
+
+## 2026-12-19 МСК — решение владельца
+
+«Закрой 0523 со ссылкой на новую задачу и упоминанием того, что проверка перенесена туда». Проверка перенесена в задачу [0527](../../backlog/0527-verify-0523-weekly-results/brief.md) в Sprint 11.
+Закрытие 0523 не означает PASS. Ежедневные сводки за 19–25 декабря 2026 UTC и итоговая оценка
+остаются в 0527. Новая неделя и продление не согласованы. 0497 остаётся заблокированной.
 

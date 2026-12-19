@@ -14,7 +14,7 @@ Track the game client/server and profile-server releases in one window, with sep
 ## Outcome
 - Exact cutover times are unknown for both releases. The owner accepted the labeled substitutes for recording and closing 0525 only; the brief retains the agent-closed marker. See the source heading `Release evidence — 2026-12-05 (MSK, UTC+03:00)`.
 - **Sprint 10 handoff:** release smoke covered game availability. Separate checks on game `0.0.168` covered Telegram feedback display in [[tasks/feedback-message-player-yandex-id-live-check]] (`0518`) and sampled Humans Vs Nations behavior in [[tasks/humans-vs-nations-live-check]] (`0519`).
-- `0523` uses profile `0.0.167-profile.2`. Release health does not confirm metric arrival, release attribution, or healthy collection. Establish readiness before the seven full UTC days of observation. `0497` still waits on `0523`.
+- `0523` referenced profile `0.0.167-profile.2`. Release health does not confirm metric arrival, release attribution, or healthy collection. On 2026-12-19 MSK, `0523` transferred verification to `0527` without a PASS. `0497` remains blocked on `0527`.
 
 ## Related
 - [[decisions/sprint-9]]

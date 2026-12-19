@@ -5193,3 +5193,19 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 
 ## 2026-12-17 — ingest
 - Ingested: `ai-agents/knowledge-base/reports/2026-12-17-geoconflict-yandex-iap-potential.md` → updated [[wiki/decisions/product-strategy]] and [[wiki/tasks/purchase-rewarded-metrics-2026-11]] (backlink).
+
+## 2026-12-19 — ingest
+- Ingested: `ai-agents/tasks/done/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md` → updated [[wiki/tasks/profile-privacy-grant-metrics-verification]], [[wiki/tasks/profile-privacy-grant-telemetry]], [[wiki/tasks/deploy-new-version-to-game-server-and-profile-servers]].
+- Ingested: `ai-agents/tasks/backlog/0527-verify-0523-weekly-results/brief.md` → updated [[wiki/tasks/profile-privacy-grant-metrics-verification]], [[wiki/tasks/entitlements-privacy-live-check]].
+- Ingested: `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md` → updated [[wiki/tasks/entitlements-privacy-live-check]], [[wiki/tasks/durable-items-entitlements]].
+- Ingested: `ai-agents/sprints/sprint-10.md` → updated [[wiki/decisions/sprint-10]], [[wiki/tasks/entitlements-privacy-live-check]].
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-10]], [[wiki/tasks/profile-privacy-grant-metrics-verification]].
+
+## 2026-12-19 — ingest
+- Ingested: `ai-agents/tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md` → updated [[wiki/tasks/entitlements-privacy-live-check]].
+- Ingested: `ai-agents/tasks/backlog/0527-verify-0523-weekly-results/brief.md` → updated [[wiki/tasks/profile-privacy-grant-metrics-verification]].
+- Ingested: `ai-agents/sprints/sprint-10.md` → updated [[wiki/decisions/sprint-10]].
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/tasks/entitlements-privacy-live-check]], [[wiki/tasks/profile-privacy-grant-metrics-verification]], [[wiki/decisions/sprint-10]].
+
+## 2026-12-19 — ingest
+- Ingested: `ai-agents/sprints/done/sprint-10.md` → updated [[wiki/decisions/sprint-10]], [[wiki/tasks/entitlements-privacy-live-check]], [[wiki/tasks/profile-privacy-grant-metrics-verification]].

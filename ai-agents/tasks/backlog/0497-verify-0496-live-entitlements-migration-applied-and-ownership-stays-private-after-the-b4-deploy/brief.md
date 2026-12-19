@@ -7,7 +7,9 @@
 > of `0491` (all three boards, base-10). See `0492`'s brief for the full check.
 
 ## Sprint
-Sprint 10
+Sprint 11
+
+2026-12-19 MSK — Owner approved moving 0497 from Sprint 10 P1 to Sprint 11 P2 after 0527. Earlier sprint, rank and 0523 blocker references are historical.
 
 > 📌 **Filed on OWNER RULINGS of 2026-10-24**, given live via `AskUserQuestion` in the lead's Claude Code session,
 > relayed by `fkit-lead` (driving `/fkit-sprint-ship-loop` on Sprint 9) to a spawned `fkit-producer` with no owner
@@ -20,14 +22,14 @@ Sprint 10
 > If `0496`'s deploy misses Sprint 9, this task cannot close in Sprint 9; the roll-over is the producer's.
 
 ## Priority
-1
+2
 
 > ⚠️ Priority 26 is append rank, NOT a merit ranking — flagged for owner confirmation.
 > **On merit this belongs directly below `0496`**, because it checks that build's deploy and nothing else gates it.
 > Appended after the board's highest rank (25), never inserted (ADR-035); no row renumbered.
 
 ## Status
-🚧 Blocked — waiting on 0523 server-metrics verification after 0522 build/deploy
+🚧 Blocked — waiting on server-metrics verification in 0527 (Sprint 11)
 
 ## Owner
 fkit-producer
@@ -51,14 +53,14 @@ No code. Preserve the completed owner-run checks and record server-metrics evide
 
 1. The entitlements migration is applied on the profile box (the migration runner's record shows it, after `009`).
 2. A verified (confirmed-login) profile read carries `entitlements: []`.
-3. Verify observed unverified-profile privacy through [0523](../0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md):
+3. Verify observed unverified-profile privacy through [0527](../0527-verify-0523-weekly-results/brief.md):
    seven full UTC days with release attribution and collection health established, actual eligible
    successful unverified GET exposure, zero observed forbidden paid-field/entitlement disclosures,
    and unknown/failed/unwired classifications reported separately. Missing eligible exposure remains
    unproven; missing positive durable-item ownership exposure is an explicit unproven residual
    requiring owner disposition. Login output is classified separately. Any violation triggers
    immediate investigation.
-4. Verify natural citizenship grants through 0523: at least three fresh, acknowledged committed
+4. Verify natural citizenship grants through 0527: at least three fresh, acknowledged committed
    unpaid→paid-and-citizen citizenship transitions in the approved window. Replays, already-paid
    grants, client completion and uncertain COMMIT outcomes do not count. Three is an operational
    sample target, not a confidence guarantee. This replaces the Yandex test-listed purchase
@@ -67,12 +69,13 @@ No code. Preserve the completed owner-run checks and record server-metrics evide
    counts, collection gaps, verdicts, evidence source and remaining limits; no sensitive data.
    Technical Verify and independent review remain required. The window begins at the first UTC
    midnight after confirmed metric arrival, release attribution and healthy collection. Thin data
-   receives one additional seven-full-day window, then explicit owner disposition; no automatic
-   waiver. Aggregate evidence does not prove permanent privacy.
+   allows one additional seven-full-day window only with separate approval. No automatic waiver.
+   Aggregate evidence does not prove permanent privacy.
 
 ## Notes
 
-- **Depends on:** 0496, 0506, 0510 (and its profile-box and game deploys, held for 0506 and 0510), [0523](../0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md)
+- **2026-12-19 MSK** — [0523](../../done/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/brief.md) closed by transfer. 0497 still requires the actual verification in [0527](../0527-verify-0523-weekly-results/brief.md).
+- **Depends on:** 0496, 0506, 0510 (and its profile-box and game deploys, held for 0506 and 0510), [0527](../0527-verify-0523-weekly-results/brief.md)
 - 📌 **2026-10-26, later — `0510` added; the deploy hold carried over at the split.** OWNER RULING **"Approve
   (Recommended)"** (relayed; ⛔ not producer precedent) — option text: *"ADR-126 becomes accepted; producer splits 0506
   into profile-server and game build tasks, then planning starts."* `0506` is now S1 (profile box), and the held
