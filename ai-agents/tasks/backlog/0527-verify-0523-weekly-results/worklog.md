@@ -69,3 +69,46 @@ All 2,612 projections have lookup `empty`: 2,547 `queried`, 65 `created_empty` (
 | 2026-12-19 partial day, 00:00–08:42:30 | Profile SSH lifecycle/log counts; Uptrace CH stored deltas/coverage + PG bounded rule events; 0.0.167-profile.2 | 1045/1045 buckets in all 28 returned series; 0 observed gaps/duplicates/invalid deltas; remaining labels NR; retention/export completeness unproven | 39 unverified finished GETs; eligible paid 0, ownership/both NR; all 39 compliant, no observed forbidden disclosures; eligible exposure unproven | 0 stored attempts, 0 qualifying observed (complete measured 0, reconcile NR); 6 verified reconcile callers/6 held entries | #13–16 zero recorded events each; 0 visible lifecycle/export/startup-failure markers; no verified incident; firing/recovery unproven | Partial-day only. Server emission observed and reconciled; privacy/citizenship criteria not met; returned-series coverage complete, end-to-end collection health unproven |
 
 Limitations remain browser receipt, billing, payment UI, post-COMMIT loss and lasting privacy. The 15 December login abort uncertainty remains historical and outside this window. No daily or weekly PASS, final verdict, dependency release or task closure. Next complete-day aggregate for 19 December only after 20 December 00:00 UTC with ingestion lag; final assessment no earlier than 26 December 00:00 UTC. Technical Verify and independent review pending.
+
+## 2026-12-24 UTC — daily readings recovered for 19–23 December
+
+**Incident reported to Lead during reading.** Profile recorded one `profile metrics export is failing` warning on 19 December. The earlier partial reading had zero. The full-day count gives neither the failure time nor the number of lost sends. Under [§5.2](../../done/0523-verify-profile-privacy-and-new-citizenship-grants-through-deployed-server-metrics/monitoring-proposal.md#52-начало-и-непрерывность) the export failure interrupts continuity credit. No new window authorized. Two other days showed repeated stored rows as detailed below.
+
+Each date covers [00:00, next 00:00) UTC. The 19 December full day includes the partial reading above once. Reused the same strictly verified, read-only SSH method and query definitions above with only the daily bounds changed. Both SSH routes, ClickHouse and PostgreSQL exited 0 for each day. P/C/G below denotes Profile docker lifecycle and log marker counts, Uptrace ClickHouse project 1 stored deltas and coverage, and Uptrace PostgreSQL bounded rule events. Release was `0.0.167-profile.2` throughout. NR means NOT RETURNED. Counts describe observed data.
+
+| Date UTC | Source, query, release | Coverage and gaps | Eligible GETs and disclosures | Grant attempts and qualifying transitions | Rules and visible failures | Finding |
+|---|---|---|---|---|---|---|
+| 2026-12-19 | P/C/G · 0.0.167-profile.2 | 28 × 2880, gaps 0, repeats 0 | 1 paid of 143 unverified, all compliant, violations NR | 1 / 1 | #13–16 each 0 events, export warnings 1 | Export failure, continuity interrupted |
+| 2026-12-20 | P/C/G · 0.0.167-profile.2 | 28 × 2880, gaps 0, repeats 28 | 1 paid of 206 unverified, all compliant, violations NR | 0 / 0 | #13–16 each 0 events, export warnings 0 | Repeated rows, no repeated positive deltas |
+| 2026-12-21 | P/C/G · 0.0.167-profile.2 | 28 × 2880, gaps 0, repeats 0 | 4 paid of 337 unverified, all compliant, violations NR | 0 / 0 | #13–16 each 0 events, export warnings 0 | Eligible GETs observed, no grant |
+| 2026-12-22 | P/C/G · 0.0.167-profile.2 | 28 × 2880, gaps 0, repeats 0 | 0 paid of 243 unverified, all compliant, violations NR | 0 / 0 | #13–16 each 0 events, export warnings 0 | No observed eligible GET or grant |
+| 2026-12-23 | P/C/G · 0.0.167-profile.2 | 28 × 2880, gaps 0, repeats 28 | 2 paid of 236 unverified, all compliant, violations NR | 1 / 1 | #13–16 each 0 events, export warnings 0 | Repeated rows, no repeated positive deltas |
+
+### Daily evidence
+
+- Every day had one instance by cardinality and 28 distinct populated keys with release and instance labels present. Series counts were responses 9, projections 10, complete requests 1, grant attempts 1, reconcile callers 3, reconcile entries 2 and one per gauge. Each had 2,880 distinct 30-second buckets from 00:00:00 to 23:59:30, 80,640 series-buckets per day. No leading, internal, trailing or boundary gaps, off-grid times, invalid deltas or duplicate positive rows. DB pool waiting stayed 0 and login creation enabled 1, both finite throughout.
+- On 20 and 23 December each series had one bucket with multiple rows, 28 affected series-buckets per day. No bucket had more than one positive row. The summaries cannot establish a common timestamp, cause or absence of resets. Stored sums retained as observed.
+- Each day all four route/verification groups matched finished profile responses to projections across 11,520 group-buckets. Zero unequal or one-sided pairs and zero absolute delta difference. Below, each GET/login cell is matched total / paid eligibility. Remaining eligibility was none. Ownership, both, unknown eligibility and violating/unknown verdicts were NR. All projections were compliant with empty lookup. Unverified paid keys and entitlements were absent. Verified paid keys were present and entitlements empty. Origin was queried except for the listed created_empty logins. Other lookup/origin classes NR.
+- Other gives finish/other with unknown verification for GET / login. Abort gives outcome unknown for verified GET / unverified login / verified login. Other response combinations NR. These counts are outside the matched totals.
+
+| December UTC | GET unverified | GET verified | Login unverified | Login verified | created_empty login unverified / verified | Other | Abort |
+|---|---|---|---|---|---|---|---|
+| 19 | 143/1 | 5871/47 | 146/1 | 5853/45 | 0/328 | 0/2 |
+| 20 | 206/1 | 5705/55 | 209/1 | 5726/54 | 0/280 | 0/1 |
+| 21 | 337/4 | 6814/83 | 341/4 | 6869/87 | 0/270 | 2/1 |
+| 22 | 243/0 | 7086/75 | 246/0 | 7127/75 | 0/266 | 0/1 |
+| 23 | 236/2 | 7183/106 | 237/2 | 7209/107 | 1/242 | 0/3 |
+
+Only `complete / citizenship / fresh / unpaid / paid_citizen / committed` returned for grant attempts. No observed inconsistent committed flags. Reconcile grants, replays, already-paid, other or unknown products, uncertain classifications and failures NR. Complete requests returned only finish/granted. Reconcile callers and entries are separate counts, including caller state none. Their totals cannot distinguish empty batches.
+
+| December UTC | Complete finish/granted | Reconcile callers verified / unverified / none | Entries held / held_no_caller |
+|---|---:|---|---|
+| 19 | 0/0/3 | 1 | 36/1/0 |
+| 20 | 0/0/0 | 0 | 45/1/0 |
+| 21 | 0/1/1 | 0 | 35/1/0 |
+| 22 | 1/0/1 | 0 | 31/0/0 |
+| 23 | 0/0/5 | 1 | 63/1/1 |
+
+Each day #13–16 and other matching Profile rules returned zero bounded events and zero distinct alerts with events. Individual firing/recovery remains UNPROVEN. Channel state unavailable in these summaries. The current single container was running, started before each window, lifetime restarts 0, driver json-file. Each day had zero available lifecycle events, disabled, success and startup-failure markers. No matching export/ingest/loss metric names returned. Event and log retention unknown. Warnings are rate-limited and success is not routinely logged. Continuous stored buckets cannot rule out silent losses or establish every process boundary. Browser receipt, billing, payment UI, post-COMMIT loss and lasting privacy remain outside this evidence.
+
+24–25 December readings remain pending. Final assessment no earlier than 26 December 00:00 UTC (03:00 MSK).

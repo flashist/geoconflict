@@ -8,7 +8,6 @@
 // too (it used to be 400). Nothing about a public route reads `yandexPlayerId`.
 
 import { Writable } from "stream";
-import request from "supertest";
 import winston from "winston";
 import { logger } from "../../src/profile-server/Logger";
 import {
@@ -19,6 +18,7 @@ import {
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
 import { signSessionToken } from "../../src/profile-server/SessionToken";
+import { withSupertest } from "../util/withSupertest";
 
 const SECRET = "0271-session-routes-secret-0123456789ab";
 const OTHER_SECRET = "0271-session-routes-other-fedcba987654";
@@ -334,18 +334,20 @@ function send(
     route.method === "get" && legacyId !== undefined
       ? `${route.path}?yandexPlayerId=${encodeURIComponent(legacyId)}`
       : route.path;
-  let req = request(app)[route.method](path);
-  if (authorization !== undefined) {
-    req = req.set("Authorization", authorization);
-  }
-  if (route.method === "get") {
-    return req;
-  }
-  return req.send(
-    legacyId === undefined
-      ? (route.body ?? {})
-      : { ...route.body, yandexPlayerId: legacyId },
-  );
+  return withSupertest(app, async (agent) => {
+    let req = agent[route.method](path);
+    if (authorization !== undefined) {
+      req = req.set("Authorization", authorization);
+    }
+    if (route.method === "get") {
+      return req;
+    }
+    return req.send(
+      legacyId === undefined
+        ? (route.body ?? {})
+        : { ...route.body, yandexPlayerId: legacyId },
+    );
+  });
 }
 
 describe.each(ROUTES)("resolveCaller — $name", (route) => {
@@ -528,10 +530,12 @@ describe("payments intent for a token whose player no longer exists", () => {
         code: "23503",
       }),
     );
-    const res = await request(appWith(m))
-      .post("/v1/payments/yandex/intent")
-      .set("Authorization", `Bearer ${tokenFor()}`)
-      .send({ productId: "citizenship" });
+    const res = await withSupertest(appWith(m), async (agent) =>
+      agent
+        .post("/v1/payments/yandex/intent")
+        .set("Authorization", `Bearer ${tokenFor()}`)
+        .send({ productId: "citizenship" }),
+    );
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "not_found" });
   });
@@ -541,10 +545,12 @@ describe("payments intent for a token whose player no longer exists", () => {
     (m.payments.createIntent as jest.Mock).mockRejectedValue(
       new Error("db down"),
     );
-    const res = await request(appWith(m))
-      .post("/v1/payments/yandex/intent")
-      .set("Authorization", `Bearer ${tokenFor()}`)
-      .send({ productId: "citizenship" });
+    const res = await withSupertest(appWith(m), async (agent) =>
+      agent
+        .post("/v1/payments/yandex/intent")
+        .set("Authorization", `Bearer ${tokenFor()}`)
+        .send({ productId: "citizenship" }),
+    );
     expect(res.status).toBe(500);
   });
 });
@@ -562,11 +568,13 @@ describe("CORS preflight on every public route", () => {
     "OPTIONS %s → 204 with Authorization allowed and Max-Age",
     async (path, method) => {
       const m = mocks();
-      const res = await request(appWith(m))
-        .options(path)
-        .set("Origin", "https://geoconflict.ru")
-        .set("Access-Control-Request-Method", method)
-        .set("Access-Control-Request-Headers", "authorization");
+      const res = await withSupertest(appWith(m), async (agent) =>
+        agent
+          .options(path)
+          .set("Origin", "https://geoconflict.ru")
+          .set("Access-Control-Request-Method", method)
+          .set("Access-Control-Request-Headers", "authorization"),
+      );
       expect(res.status).toBe(204);
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-methods"]).toContain(method);
@@ -579,30 +587,30 @@ describe("CORS preflight on every public route", () => {
   );
 
   test("70 preflights on /v1/profile never reach the 60/min limiter", async () => {
-    // One listening server for the loop — see LoginRoutes.test.ts's limiter test.
-    const server = appWith(mocks()).listen(0);
-    try {
+    await withSupertest(appWith(mocks()), async (agent) => {
       const statuses: number[] = [];
       for (let i = 0; i < 70; i++) {
-        statuses.push((await request(server).options("/v1/profile")).status);
+        statuses.push((await agent.options("/v1/profile")).status);
       }
       expect(statuses.filter((status) => status !== 204)).toEqual([]);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    });
   });
 
   test("/internal/* gets no CORS header — preflight or request", async () => {
     const app = appWith(mocks());
-    const preflight = await request(app)
-      .options("/internal/v1/credit")
-      .set("Origin", "https://geoconflict.ru")
-      .set("Access-Control-Request-Method", "POST");
+    const preflight = await withSupertest(app, async (agent) =>
+      agent
+        .options("/internal/v1/credit")
+        .set("Origin", "https://geoconflict.ru")
+        .set("Access-Control-Request-Method", "POST"),
+    );
     expect(preflight.headers["access-control-allow-origin"]).toBeUndefined();
-    const malformed = await request(app)
-      .post("/internal/v1/credit")
-      .set("Content-Type", "application/json")
-      .send("{not json");
+    const malformed = await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("Content-Type", "application/json")
+        .send("{not json"),
+    );
     expect(malformed.status).toBe(400);
     expect(malformed.headers["access-control-allow-origin"]).toBeUndefined();
   });
@@ -649,9 +657,11 @@ describe("no token, platform id, player id or secret in any log line (brief chec
       // "test" (jest's NODE_ENV). The profile image sets no NODE_ENV, so reproduce that.
       app.set("env", "development");
 
-      const login = await request(app)
-        .post("/v1/login")
-        .send({ platform: "yandex_games", platformUserId: SYNTHETIC_ID });
+      const login = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ platform: "yandex_games", platformUserId: SYNTHETIC_ID }),
+      );
       expect(login.status).toBe(200);
       const token: string = login.body.session.token;
 
@@ -663,36 +673,48 @@ describe("no token, platform id, player id or secret in any log line (brief chec
       failingApp.set("env", "development");
       expect(
         (
-          await request(failingApp)
-            .post("/v1/login")
-            .send({ platform: "yandex_games", platformUserId: SYNTHETIC_ID })
+          await withSupertest(failingApp, async (agent) =>
+            agent
+              .post("/v1/login")
+              .send({ platform: "yandex_games", platformUserId: SYNTHETIC_ID }),
+          )
         ).status,
       ).toBe(500);
 
-      const malformed = await request(app)
-        .post("/v1/login")
-        .set("Content-Type", "application/json")
-        .send(`{"platform":"yandex_games","platformUserId": ${SYNTHETIC_ID}}`);
+      const malformed = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/login")
+          .set("Content-Type", "application/json")
+          .send(
+            `{"platform":"yandex_games","platformUserId": ${SYNTHETIC_ID}}`,
+          ),
+      );
       expect(malformed.status).toBe(400);
 
       expect(
         (
-          await request(app)
-            .get("/v1/profile")
-            .set("Authorization", `Bearer ${flipMiddleMacChar(token)}`)
+          await withSupertest(app, async (agent) =>
+            agent
+              .get("/v1/profile")
+              .set("Authorization", `Bearer ${flipMiddleMacChar(token)}`),
+          )
         ).status,
       ).toBe(401);
       expect(
         (
-          await request(app)
-            .get("/v1/profile")
-            .set("Authorization", `Bearer ${token}`)
+          await withSupertest(app, async (agent) =>
+            agent.get("/v1/profile").set("Authorization", `Bearer ${token}`),
+          )
         ).status,
       ).toBe(200);
-      await request(app).get(`/v1/profile?yandexPlayerId=${SYNTHETIC_ID}`);
-      await request(app)
-        .post("/v1/profile/name-change-request")
-        .send({ yandexPlayerId: SYNTHETIC_ID, requestedName: "NewName" });
+      await withSupertest(app, async (agent) =>
+        agent.get(`/v1/profile?yandexPlayerId=${SYNTHETIC_ID}`),
+      );
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .send({ yandexPlayerId: SYNTHETIC_ID, requestedName: "NewName" }),
+      );
 
       const captured = [
         ...chunks,

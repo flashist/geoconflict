@@ -142,6 +142,18 @@
   "inbox": {
     "empty": "No personal messages yet.",
     "templates": {
+      "territory_pattern_diagonal": {
+        "title": "Diagonal unlocked!",
+        "body": "You now own this territory pattern permanently and have paid citizenship. Select the pattern in the Skins menu."
+      },
+      "territory_pattern_mountain_ridge": {
+        "title": "Mountain Ridge unlocked!",
+        "body": "You now own this territory pattern permanently and have paid citizenship. Select the pattern in the Skins menu."
+      },
+      "territory_pattern_circuit_board": {
+        "title": "Circuit Board unlocked!",
+        "body": "You now own this territory pattern permanently and have paid citizenship. Select the pattern in the Skins menu."
+      },
       "citizenship_earned": {
         "title": "You've earned citizenship!",
         "body": "You've reached 100 XP and earned citizenship. You now have access to citizen benefits."
@@ -894,6 +906,18 @@
     "choose_spawn": "You are placed automatically — tap any land tile to choose your starting location."
   },
   "territory_patterns": {
+    "offer": {
+      "description": "Permanent pattern in your existing territory colors. Includes paid citizenship without interstitial ads.",
+      "owned": "Owned — select",
+      "confirming": "Purchase confirmed. Checking ownership…",
+      "unavailable": "Currently unavailable"
+    },
+    "restart": {
+      "diagonal": "Diagonal unlocked!",
+      "mountain_ridge": "Mountain Ridge unlocked!",
+      "circuit_board": "Circuit Board unlocked!",
+      "body": "Restart to finish applying your pattern and paid citizenship. If you tap Later, they will apply after your next match or the next time you open the game."
+    },
     "title": "Skins",
     "colors": "Colors",
     "purchase": "Purchase",

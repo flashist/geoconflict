@@ -69,7 +69,7 @@ export type ProfileFetchResult =
   | { kind: "unconfigured" }
   /** Guest, no Yandex id, or the login failed (D3 latch) — caller's failure path. */
   | { kind: "no_session" }
-  | { kind: "response"; response: Response }
+  | { kind: "response"; response: Response; accountId: string }
   | { kind: "network_error" };
 
 export interface ProfileFetchOptions {
@@ -79,7 +79,7 @@ export interface ProfileFetchOptions {
   timeoutMs: number;
 }
 
-interface Session {
+export interface Session {
   token: string;
   /** The account the token was minted for; a changed id discards it. */
   yandexId: string;
@@ -88,7 +88,7 @@ interface Session {
 let session: Session | null = null;
 /** [D3] Set by the first failed login; only a fresh page load clears it. */
 let loginFailed = false;
-let inflight: Promise<string | null> | null = null;
+let inflight: Promise<Session | null> | null = null;
 /**
  * The last successful login's outcome. Written and cleared together with
  * `session`, so it can never describe an account we no longer hold a token for —
@@ -122,7 +122,11 @@ export async function startProfileSession(): Promise<void> {
  * The session token for the current player, or null for a guest / an unconfigured
  * API / a failed login. Concurrent callers share ONE login.
  */
-export function ensureSession(): Promise<string | null> {
+export async function ensureSession(): Promise<string | null> {
+  return (await ensureSessionWithAccount())?.token ?? null;
+}
+
+export function ensureSessionWithAccount(): Promise<Session | null> {
   if (inflight !== null) {
     return inflight;
   }
@@ -135,7 +139,7 @@ export function ensureSession(): Promise<string | null> {
   return pending;
 }
 
-async function resolveSession(): Promise<string | null> {
+async function resolveSession(): Promise<Session | null> {
   if (!(await FlashistFacade.instance.isYandexAuthorized())) {
     return null;
   }
@@ -145,7 +149,7 @@ async function resolveSession(): Promise<string | null> {
   }
   if (session !== null) {
     if (session.yandexId === yandexId) {
-      return session.token;
+      return session;
     }
     // A different account than the one this token names — it is not ours to send.
     session = null;
@@ -180,7 +184,7 @@ type LoginAttempt =
   | { kind: "unavailable" }
   | { kind: "error" };
 
-async function login(base: string, yandexId: string): Promise<string | null> {
+async function login(base: string, yandexId: string): Promise<Session | null> {
   const signature = await takeSignature();
   const attempt = await postLogin(base, yandexId, signature);
   if (attempt.kind !== "ok") {
@@ -207,7 +211,7 @@ async function login(base: string, yandexId: string): Promise<string | null> {
       flashistConstants.analyticEvents.PROFILE_LOGIN_CREATED,
     );
   }
-  return session.token;
+  return session;
 }
 
 const FAILURE_EVENTS: Record<Exclude<LoginAttempt["kind"], "ok">, string> = {
@@ -303,29 +307,22 @@ async function postLogin(
  * one; N concurrent 401s on one token must read as 1 re-login, not N (0274's
  * monitoring reads this count).
  */
-async function relogin(staleToken: string): Promise<string | null> {
+async function relogin(staleToken: string): Promise<Session | null> {
   if (session === null) {
     // Another caller's 401 on this same token already discarded it and fired the
     // event; join whatever it started (or its D3 failure) silently.
-    return await ensureSession();
+    return await ensureSessionWithAccount();
   }
   if (session.token !== staleToken) {
-    // ⚠️ KNOWN LIMIT, owner-ruled 2026-09-16 (review round 2, ledger AR-9): the
-    // replaced token is handed back WITHOUT re-checking it was minted for the
-    // same Yandex account. Unreachable today — no in-page authorized-account
-    // switch exists (late-SDK recovery only fills an empty slot, `initPlayer` is
-    // one-shot, and the auth dialog is reachable only from the guest-only login
-    // button, and a guest holds no token so this function is never reached).
-    // RE-RAISE if a logout or switch-account surface appears, or if 0267
-    // re-binds identity mid-load.
-    return session.token;
+    // The request checks the returned account before retrying its 401.
+    return session;
   }
   session = null;
   outcome = null;
   flashist_logEventAnalytics(
     flashistConstants.analyticEvents.PROFILE_SESSION_RELOGIN,
   );
-  return await ensureSession();
+  return await ensureSessionWithAccount();
 }
 
 /**
@@ -342,34 +339,34 @@ export async function profileFetch(
   if (base === null) {
     return { kind: "unconfigured" };
   }
-  let token = await ensureSession();
-  if (token === null) {
+  let requestSession = await ensureSessionWithAccount();
+  if (requestSession === null) {
     return { kind: "no_session" };
   }
-  const first = await send(base, path, options, token);
+  const first = await send(base, path, options, requestSession);
   if (first.kind !== "response" || first.response.status !== 401) {
     return first;
   }
-  const refreshed = await relogin(token);
-  if (refreshed === null) {
+  const refreshed = await relogin(requestSession.token);
+  if (refreshed === null || refreshed.yandexId !== requestSession.yandexId) {
     // Nothing left to retry with — hand the 401 back so the caller degrades the
     // same way it would for any other rejection.
     return first;
   }
-  token = refreshed;
-  return await send(base, path, options, token);
+  requestSession = refreshed;
+  return await send(base, path, options, requestSession);
 }
 
 async function send(
   base: string,
   path: string,
   options: ProfileFetchOptions,
-  token: string,
+  requestSession: Session,
 ): Promise<ProfileFetchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs);
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${requestSession.token}`,
   };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -381,7 +378,7 @@ async function send(
       ...(options.body !== undefined ? { body: options.body } : {}),
       signal: controller.signal,
     });
-    return { kind: "response", response };
+    return { kind: "response", response, accountId: requestSession.yandexId };
   } catch {
     return { kind: "network_error" };
   } finally {

@@ -26,7 +26,6 @@ jest.mock("undici", () => ({
   ProxyAgent: jest.fn(),
 }));
 
-import request from "supertest";
 import { fetch } from "undici";
 import { DevServerConfig } from "../../src/core/configuration/DevConfig";
 import { generateID, simpleHash } from "../../src/core/Util";
@@ -50,6 +49,7 @@ import {
   WorkerSupervisor,
   type WorkerSupervisorDeps,
 } from "../../src/server/WorkerSupervisor";
+import { withSupertest } from "../util/withSupertest";
 
 // Importing Master.ts registers its routes but starts nothing: startMaster() is never
 // called here, so no worker is forked and the lobby-fetch interval that assigns
@@ -58,7 +58,9 @@ import {
 // ai-agents/knowledge-base/incidents/2026-08-22-prod-public-lobbies-empty-outage.md
 describe("GET /api/public_lobbies before any lobby fetch has run", () => {
   it("responds 200 with a non-empty body", async () => {
-    const response = await request(app).get("/api/public_lobbies");
+    const response = await withSupertest(app, async (agent) =>
+      agent.get("/api/public_lobbies"),
+    );
 
     expect(response.status).toBe(200);
     expect(response.text.length).toBeGreaterThan(0);
@@ -67,7 +69,9 @@ describe("GET /api/public_lobbies before any lobby fetch has run", () => {
   // Regression guard for incident defect #5. Before the fix this body was "", and the
   // client's response.json() (src/client/PublicLobby.ts:138) threw on it.
   it("responds with a body that JSON.parse accepts", async () => {
-    const response = await request(app).get("/api/public_lobbies");
+    const response = await withSupertest(app, async (agent) =>
+      agent.get("/api/public_lobbies"),
+    );
 
     expect(() => JSON.parse(response.text)).not.toThrow();
   });
@@ -78,7 +82,9 @@ describe("GET /api/public_lobbies before any lobby fetch has run", () => {
   // function, so changing the real top-level key would leave this green. Genuine parity
   // coverage needs fetchLobbies exported, which is out of 0055's scope — carried to 0056.
   it("responds with the same top-level shape as a real lobbies response", async () => {
-    const response = await request(app).get("/api/public_lobbies");
+    const response = await withSupertest(app, async (agent) =>
+      agent.get("/api/public_lobbies"),
+    );
     const body = JSON.parse(response.text);
 
     expect(Object.keys(body)).toEqual(["lobbies"]);
@@ -168,7 +174,9 @@ describe("lobbyPollTick in-flight guard", () => {
   // afterwards so a later tick's 5 s abort timer stays under test control.
   async function publishedLobbyIDs(): Promise<string[]> {
     jest.useRealTimers();
-    const response = await request(app).get("/api/public_lobbies");
+    const response = await withSupertest(app, async (agent) =>
+      agent.get("/api/public_lobbies"),
+    );
     jest.useFakeTimers();
     return JSON.parse(response.text).lobbies.map(
       (lobby: { gameID: string }) => lobby.gameID,
@@ -195,7 +203,9 @@ describe("lobbyPollTick in-flight guard", () => {
     const resetTick = jest.fn();
     await lobbyPollTick(resetTick);
     expect(resetTick).toHaveBeenCalledTimes(1);
-    const response = await request(app).get("/api/public_lobbies");
+    const response = await withSupertest(app, async (agent) =>
+      agent.get("/api/public_lobbies"),
+    );
     expect(response.text).toBe(JSON.stringify({ lobbies: [] }));
   });
 

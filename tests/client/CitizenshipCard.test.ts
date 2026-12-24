@@ -42,6 +42,7 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   FlashistFacade: {
     instance: {
       yaGamesAvailable: true,
+      currentYandexAccountId: jest.fn().mockReturnValue("test-account"),
       isYandexDegraded: jest.fn().mockReturnValue(false),
       logUiTapEvent: jest.fn(),
       openYandexAuthDialog: jest.fn().mockResolvedValue(false),
@@ -180,6 +181,7 @@ const CITIZENSHIP_PRODUCT = {
 };
 
 const NON_CITIZEN_PROFILE = {
+  accountId: "test-account",
   displayName: "Игрок_7734",
   xp: 25,
   isCitizen: false,
@@ -223,7 +225,12 @@ describe("CitizenshipCard", () => {
       createPurchaseCoordinator({
         profileSource: () =>
           document.querySelector<CitizenshipCard>("citizenship-card"),
-        runProductPurchase: () => runCitizenshipPurchase(),
+        currentAccountId: () =>
+          FlashistFacade.instance.currentYandexAccountId(),
+        runProductPurchase: async () =>
+          (await runCitizenshipPurchase()) === "granted"
+            ? { kind: "granted", accountId: "test-account" }
+            : "error",
         catalogPrice: (productId) =>
           FlashistFacade.instance.getCatalogProduct(productId)?.price ?? null,
         logUiTap: (tapElementId) =>
@@ -439,6 +446,7 @@ describe("CitizenshipCard", () => {
         requests.push(event as CustomEvent<CitizenshipLoginSucceededDetail>);
       });
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 0,
         isCitizen: false,
@@ -522,6 +530,7 @@ describe("CitizenshipCard", () => {
   describe("authorized, not yet a citizen", () => {
     it("renders name, XP value, and a partial bar without the citizen badge", async () => {
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 25,
         isCitizen: false,
@@ -543,6 +552,7 @@ describe("CitizenshipCard", () => {
 
     it("caps the bar at 100% while showing XP past the threshold", async () => {
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 150,
         isCitizen: false,
@@ -559,6 +569,7 @@ describe("CitizenshipCard", () => {
   describe("citizen state", () => {
     it("renders the citizen badge and a full bar", async () => {
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 124,
         isCitizen: true,
@@ -578,6 +589,7 @@ describe("CitizenshipCard", () => {
       // A real (authoritative) read: a fixture without `isAuthoritative` is a
       // failed read since task 0397 and would also log ReadFailed.
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 0,
         isCitizen: false,
@@ -659,6 +671,7 @@ describe("CitizenshipCard", () => {
     it("is hidden for a citizen even when the product exists (Part D)", async () => {
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 1240,
         isCitizen: true,
@@ -676,6 +689,7 @@ describe("CitizenshipCard", () => {
       // never see a working buy button (session-long second-charge path).
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 0,
         isCitizen: false,
@@ -706,6 +720,7 @@ describe("CitizenshipCard", () => {
       const card = await appendCard({ visible: true });
       runPurchase.mockResolvedValue("granted");
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 25,
         isCitizen: true,
@@ -815,6 +830,7 @@ describe("CitizenshipCard", () => {
       expect(buyButton(card)).not.toBeNull();
 
       loadProfile.mockResolvedValue({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 25,
         isCitizen: true,
@@ -1462,7 +1478,7 @@ describe("CitizenshipCard", () => {
     it("publishes true for a verified paid owner view", async () => {
       loadProfile.mockResolvedValue(PAID_PROFILE);
       await appendCard({ visible: true });
-      expect(isCurrentPlayerPaidCitizen()).toBe(true);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
     });
 
     it.each([
@@ -1478,10 +1494,10 @@ describe("CitizenshipCard", () => {
       ],
     ])("publishes false for %s", async (_label, view) => {
       // Seeded true so the test proves the card overwrote it.
-      publishPaidCitizenship(true);
+      publishPaidCitizenship(true, "test-account");
       loadProfile.mockResolvedValue(view);
       await appendCard({ visible: true });
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
 
     it("publishes nothing when CITIZENSHIP_CARD_ENABLED is off", async () => {
@@ -1489,7 +1505,7 @@ describe("CitizenshipCard", () => {
       loadProfile.mockResolvedValue(PAID_PROFILE);
       await appendCard({ visible: true });
       expect(loadProfile).not.toHaveBeenCalled();
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
 
     it("publishes nothing when citizenship_ui is off", async () => {
@@ -1497,20 +1513,20 @@ describe("CitizenshipCard", () => {
       loadProfile.mockResolvedValue(PAID_PROFILE);
       await appendCard({ visible: true });
       expect(loadProfile).not.toHaveBeenCalled();
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
 
     it("a later failed re-read flips true back to false", async () => {
       loadProfile.mockResolvedValue(PAID_PROFILE);
       const card = await appendCard({ visible: true });
-      expect(isCurrentPlayerPaidCitizen()).toBe(true);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
 
       loadProfile.mockResolvedValue(FAILED_READ_PROFILE);
       reconcile();
       await settle(card);
 
       expect(loadProfile).toHaveBeenCalledTimes(2);
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
 
     it("a superseded (stale) read does not overwrite a newer one", async () => {
@@ -1525,20 +1541,20 @@ describe("CitizenshipCard", () => {
       const card = await appendCard({ visible: true });
       reconcile();
       await settle(card);
-      expect(isCurrentPlayerPaidCitizen()).toBe(true);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
 
       // The slow first read lands with the older, unpaid answer.
       resolveFirst(NON_CITIZEN_PROFILE);
       await settle(card);
 
-      expect(isCurrentPlayerPaidCitizen()).toBe(true);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
     });
 
     it("publishes true from the re-read after a purchase", async () => {
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
       loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
       const card = await appendCard({ visible: true });
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
       runPurchase.mockResolvedValue("granted");
       loadProfile.mockResolvedValue(PAID_PROFILE);
 
@@ -1546,7 +1562,7 @@ describe("CitizenshipCard", () => {
       await settle(card);
 
       expect(runPurchase).toHaveBeenCalledTimes(1);
-      expect(isCurrentPlayerPaidCitizen()).toBe(true);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
     });
 
     it("does not publish true on a confirmed grant whose re-read is unverified", async () => {
@@ -1566,7 +1582,7 @@ describe("CitizenshipCard", () => {
       await settle(card);
 
       expect(getCitizenshipStatus()).toBe("citizen");
-      expect(isCurrentPlayerPaidCitizen()).toBe(false);
+      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
   });
 
@@ -1575,6 +1591,7 @@ describe("CitizenshipCard", () => {
     const APPROVED_PROFILE = {
       ...NON_CITIZEN_PROFILE,
       isCitizen: true,
+      accountId: "test-account",
       displayName: "Commander",
       approvedName: "Commander",
     };
@@ -1804,6 +1821,7 @@ describe("CitizenshipCard", () => {
         const IDLE_CITIZEN = { ...CITIZEN_PROFILE, nameChange: null };
         loadProfile.mockResolvedValue({
           ...IDLE_CITIZEN,
+          accountId: "test-account",
           displayName: "Before",
         });
         const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
@@ -1850,6 +1868,7 @@ describe("CitizenshipCard", () => {
         // The flag was cleared, so a second submit goes through.
         loadProfile.mockResolvedValue({
           ...IDLE_CITIZEN,
+          accountId: "test-account",
           displayName: "Fresh",
         });
         await submitName("OtherName");
@@ -1933,6 +1952,7 @@ describe("CitizenshipCard", () => {
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
       const firstRead = deferredRead();
       loadProfile.mockReturnValueOnce(firstRead.promise).mockResolvedValueOnce({
+        accountId: "test-account",
         displayName: "Игрок_7734",
         xp: 0,
         isCitizen: false,
@@ -2585,7 +2605,7 @@ describe("CitizenshipCard", () => {
         await settle(card);
 
         expect(card.textContent).toContain("citizenship_status.unverified");
-        expect(isCurrentPlayerPaidCitizen()).toBe(false);
+        expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
       });
     });
 
@@ -2595,7 +2615,7 @@ describe("CitizenshipCard", () => {
         const card = await appendCard({ visible: true });
 
         expect(card.textContent).toContain("citizenship_status.verified_paid");
-        expect(isCurrentPlayerPaidCitizen()).toBe(true);
+        expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
         expect(restartButton(card)).toBeNull();
         expect(statusEvents()).toEqual([]);
       });
@@ -2878,6 +2898,7 @@ describe("CitizenshipCard", () => {
 
   describe("name change", () => {
     const CITIZEN_PROFILE = {
+      accountId: "test-account",
       displayName: "Игрок_7734",
       xp: 1000,
       isCitizen: true,
@@ -3353,6 +3374,7 @@ describe("CitizenshipCard", () => {
       it("returns to the plain CTA once a change was approved", async () => {
         loadProfile.mockResolvedValue({
           ...CITIZEN_PROFILE,
+          accountId: "test-account",
           displayName: "NewName",
           nameChange: {
             status: "approved" as const,
@@ -3832,6 +3854,57 @@ describe("CitizenshipCard", () => {
       expect(card.getCitizenshipOffer()).toEqual({ kind: "citizen" });
     });
 
+    it("does not reuse ownership from a different account", async () => {
+      const account = FlashistFacade.instance
+        .currentYandexAccountId as jest.Mock;
+      loadProfile.mockResolvedValue({
+        ...NON_CITIZEN_PROFILE,
+        isCitizen: true,
+        isVerifiedRead: true,
+        entitlements: ["territory_pattern_diagonal"],
+      });
+      const card = await appendCard({ visible: true });
+      await settle(card);
+      expect(card.snapshot().profile?.entitlements).toEqual([
+        "territory_pattern_diagonal",
+      ]);
+      try {
+        account.mockReturnValue("different-account");
+        expect(card.snapshot().profile?.entitlements).toBeNull();
+        expect(card.snapshot().profile?.isVerifiedRead).toBe(false);
+      } finally {
+        account.mockReturnValue("test-account");
+      }
+    });
+
+    it("does not publish paid or ownership evidence from A's session when B initiated the read", async () => {
+      const account = FlashistFacade.instance
+        .currentYandexAccountId as jest.Mock;
+      account.mockReturnValue("B");
+      loadProfile.mockResolvedValue({
+        ...NON_CITIZEN_PROFILE,
+        isCitizen: true,
+        isVerifiedRead: true,
+        isPaidCitizen: true,
+        entitlements: ["territory_pattern_diagonal"],
+      });
+      try {
+        const card = await appendCard({ visible: true });
+        await settle(card);
+        expect(card.snapshot().profile?.isAuthoritative).toBe(false);
+        expect(card.snapshot().profile?.entitlements).toBeNull();
+        expect(isCurrentPlayerPaidCitizen("B")).toBe(false);
+        card.markGranted("territory_pattern_diagonal", "test-account");
+        expect(card.snapshot().paidGrantConfirmed).toBe(false);
+        expect(card.snapshot().grantedThisPage.size).toBe(0);
+        account.mockReturnValue(null);
+        expect(card.snapshot().profile).toBeNull();
+        expect(card.snapshot().grantedThisPage.size).toBe(0);
+      } finally {
+        account.mockReturnValue("test-account");
+      }
+    });
+
     it("snapshot() ownership list is null when the view does not know it (unverified)", async () => {
       loadProfile.mockResolvedValue({
         ...NON_CITIZEN_PROFILE,
@@ -3868,7 +3941,7 @@ describe("CitizenshipCard", () => {
       expect(card.getCitizenshipOffer().kind).toBe("buy");
       const readsBefore = loadProfile.mock.calls.length;
 
-      card.markGranted("citizenship");
+      card.markGranted("citizenship", "test-account");
       await settle(card);
 
       expect(card.getCitizenshipOffer()).toEqual({ kind: "citizen" });

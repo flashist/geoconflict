@@ -41,7 +41,6 @@ jest.mock("../../src/profile-server/LoginVerification", () => {
 });
 
 import { createHmac } from "crypto";
-import request from "supertest";
 import { LoginResponseSchema } from "../../src/core/profile/LoginContract";
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
 import { classifyLoginSignature } from "../../src/profile-server/LoginVerification";
@@ -53,6 +52,7 @@ import {
   type ProfileMetrics,
   type StaleSignatureAgeBracket,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 
 const SESSION_SECRET = "0325-login-session-secret-0123456789abcdef";
 const SIGNATURE_SECRET = "0325-synthetic-yandex-player-signature-key";
@@ -268,15 +268,16 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     async (_label, extra, expectedOutcome) => {
       const { metrics, verifications, staleAges } = recordingMetrics();
       const repo = mockRepo();
-      const res = await request(appWith(repo, metrics))
-        .post("/v1/login")
-        .send({ ...BASE, ...extra() });
+      const res = await withSupertest(appWith(repo, metrics), async (agent) =>
+        agent.post("/v1/login").send({ ...BASE, ...extra() }),
+      );
 
       expect(res.status).toBe(200);
       expect(res.headers["cache-control"]).toBe("no-store");
-      const baseline = await request(appWith(mockRepo(), noopProfileMetrics))
-        .post("/v1/login")
-        .send(BASE);
+      const baseline = await withSupertest(
+        appWith(mockRepo(), noopProfileMetrics),
+        async (agent) => agent.post("/v1/login").send(BASE),
+      );
       const baselineShape = stableShape(baseline.body) as Record<
         string,
         unknown
@@ -328,9 +329,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     "no secret configured (%s) → 200, `no_secret` and a vfy:false token",
     async (_label, secret) => {
       const { metrics, verifications } = recordingMetrics();
-      const res = await request(appWith(mockRepo(), metrics, secret))
-        .post("/v1/login")
-        .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+      const res = await withSupertest(
+        appWith(mockRepo(), metrics, secret),
+        async (agent) =>
+          agent
+            .post("/v1/login")
+            .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+      );
       expect(res.status).toBe(200);
       expect(verifications).toEqual(["no_secret"]);
       expect(mintedClaims(res.body).vfy).toBe(false);
@@ -342,9 +347,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
       throw new Error("synthetic classifier failure");
     });
     const { metrics, verifications } = recordingMetrics();
-    const res = await request(appWith(mockRepo(), metrics))
-      .post("/v1/login")
-      .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+    const res = await withSupertest(
+      appWith(mockRepo(), metrics),
+      async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+    );
     expect(res.status).toBe(200);
     expect(classifyLoginSignature).toHaveBeenCalledTimes(1);
     expect(verifications).toEqual(["bad_signature"]);
@@ -363,15 +372,17 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     "a stale signature %s → its bracket recorded once",
     async (_label, offsetSec, bracket) => {
       const { metrics, verifications, staleAges } = recordingMetrics();
-      const res = await request(appWith(mockRepo(), metrics))
-        .post("/v1/login")
-        .send({
-          ...BASE,
-          signature: signFor(
-            PLATFORM_USER_ID,
-            Math.floor(Date.now() / 1000) + offsetSec,
-          ),
-        });
+      const res = await withSupertest(
+        appWith(mockRepo(), metrics),
+        async (agent) =>
+          agent.post("/v1/login").send({
+            ...BASE,
+            signature: signFor(
+              PLATFORM_USER_ID,
+              Math.floor(Date.now() / 1000) + offsetSec,
+            ),
+          }),
+      );
       expect(res.status).toBe(200);
       expect(verifications).toEqual(["stale"]);
       expect(staleAges).toEqual([bracket]);
@@ -390,21 +401,22 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
       },
     };
     const repo = mockRepo();
-    const res = await request(appWith(repo, metrics))
-      .post("/v1/login")
-      .send({
+    const res = await withSupertest(appWith(repo, metrics), async (agent) =>
+      agent.post("/v1/login").send({
         ...BASE,
         signature: signFor(
           PLATFORM_USER_ID,
           Math.floor(Date.now() / 1000) - THREE_DAYS_SEC,
         ),
-      });
+      }),
+    );
 
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
-    const baseline = await request(appWith(mockRepo(), noopProfileMetrics))
-      .post("/v1/login")
-      .send(BASE);
+    const baseline = await withSupertest(
+      appWith(mockRepo(), noopProfileMetrics),
+      async (agent) => agent.post("/v1/login").send(BASE),
+    );
     expect(stableShape(res.body)).toEqual(stableShape(baseline.body));
     const verified = verifySessionToken(
       SESSION_SECRET,
@@ -424,9 +436,10 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
   test('an empty-string signature is a 400 (the client omits the key, never sends "")', async () => {
     const { metrics, verifications } = recordingMetrics();
-    const res = await request(appWith(mockRepo(), metrics))
-      .post("/v1/login")
-      .send({ ...BASE, signature: "" });
+    const res = await withSupertest(
+      appWith(mockRepo(), metrics),
+      async (agent) => agent.post("/v1/login").send({ ...BASE, signature: "" }),
+    );
     expect(res.status).toBe(400);
     // Nothing parsed, so nothing is classified or counted.
     expect(verifications).toEqual([]);
@@ -434,7 +447,7 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
   test("the check is counted before the resolve: a paused-creation 503 still records one outcome", async () => {
     const { metrics, verifications } = recordingMetrics();
-    const res = await request(
+    const res = await withSupertest(
       createApp(
         mockRepo(),
         undefined,
@@ -447,9 +460,11 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
           loginCreateEnabled: false,
         },
       ),
-    )
-      .post("/v1/login")
-      .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+      async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+    );
     expect(res.status).toBe(503);
     expect(verifications).toEqual(["ok"]);
   });
@@ -464,13 +479,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     ]) {
       const { metrics, verifications } = recordingMetrics();
       const repo = twoPlayerRepo();
-      const res = await request(appWith(repo, metrics))
-        .post("/v1/login")
-        .send({
+      const res = await withSupertest(appWith(repo, metrics), async (agent) =>
+        agent.post("/v1/login").send({
           platform: "yandex_games",
           platformUserId: OTHER_PLATFORM_USER_ID,
           signature: signFor(PLATFORM_USER_ID, issuedAtSec),
-        });
+        }),
+      );
 
       expect(res.status).toBe(200);
       expect(verifications).toEqual(["id_mismatch"]);
@@ -527,13 +542,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
   test("forgery (0250 S3b): A's valid signature with paid B asserted → B's login profile AND B's later GET /v1/profile are the S1 view", async () => {
     const app = appWith(paidVictimRepo(), noopProfileMetrics);
-    const login = await request(app)
-      .post("/v1/login")
-      .send({
+    const login = await withSupertest(app, async (agent) =>
+      agent.post("/v1/login").send({
         platform: "yandex_games",
         platformUserId: OTHER_PLATFORM_USER_ID,
         signature: signFor(PLATFORM_USER_ID),
-      });
+      }),
+    );
     expect(login.status).toBe(200);
     expect(mintedClaims(login.body).vfy).toBe(false);
     const s1View = {
@@ -547,12 +562,14 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     };
     expect(login.body.profile).toEqual(s1View);
 
-    const read = await request(app)
-      .get("/v1/profile")
-      .set(
-        "Authorization",
-        `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
-      );
+    const read = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set(
+          "Authorization",
+          `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
+        ),
+    );
     expect(read.status).toBe(200);
     expect(read.body).toEqual(s1View);
     for (const body of [login.body.profile, read.body]) {
@@ -564,18 +581,22 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
   test("a verified login (0250 S3b) → A's own owner view, in the login and in GET /v1/profile under that token — never B's", async () => {
     const app = appWith(paidVictimRepo(), noopProfileMetrics);
-    const login = await request(app)
-      .post("/v1/login")
-      .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+    const login = await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+    );
     expect(login.status).toBe(200);
     expect(mintedClaims(login.body).vfy).toBe(true);
     expect(login.body.profile).toEqual(fullProfile());
-    const read = await request(app)
-      .get("/v1/profile")
-      .set(
-        "Authorization",
-        `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
-      );
+    const read = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set(
+          "Authorization",
+          `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
+        ),
+    );
     expect(read.status).toBe(200);
     expect(read.body).toEqual(fullProfile());
     expect(JSON.stringify([login.body.profile, read.body])).not.toContain(
@@ -585,9 +606,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
   test("a valid matching signature with distinct players → vfy:true for the asserted player", async () => {
     const repo = twoPlayerRepo();
-    const res = await request(appWith(repo, noopProfileMetrics))
-      .post("/v1/login")
-      .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+    const res = await withSupertest(
+      appWith(repo, noopProfileMetrics),
+      async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+    );
     expect(res.status).toBe(200);
     const claims = mintedClaims(res.body);
     expect(claims.vfy).toBe(true);
@@ -630,9 +655,11 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     ],
   ])("%s → 200 and vfy:false", async (_label, signature, outcome) => {
     const { metrics, verifications } = recordingMetrics();
-    const res = await request(appWith(mockRepo(), metrics))
-      .post("/v1/login")
-      .send({ ...BASE, signature: signature() });
+    const res = await withSupertest(
+      appWith(mockRepo(), metrics),
+      async (agent) =>
+        agent.post("/v1/login").send({ ...BASE, signature: signature() }),
+    );
     expect(res.status).toBe(200);
     expect(verifications).toEqual([outcome]);
     expect(mintedClaims(res.body).vfy).toBe(false);
@@ -663,18 +690,20 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
         getProfile: jest.fn().mockResolvedValue(fullProfile()),
       });
       const app = appWith(repo, noopProfileMetrics, secret);
-      const login = await request(app)
-        .post("/v1/login")
-        .send({ ...BASE, ...extra() });
+      const login = await withSupertest(app, async (agent) =>
+        agent.post("/v1/login").send({ ...BASE, ...extra() }),
+      );
       expect(login.status).toBe(200);
       expect(mintedClaims(login.body).vfy).toBe(false);
 
-      const profile = await request(app)
-        .get("/v1/profile")
-        .set(
-          "Authorization",
-          `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
-        );
+      const profile = await withSupertest(app, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set(
+            "Authorization",
+            `Bearer ${LoginResponseSchema.parse(login.body).session.token}`,
+          ),
+      );
       expect(profile.status).toBe(200);
       expect(repo.getProfile).toHaveBeenCalledWith(PLAYER_ID);
     },
@@ -703,9 +732,11 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
           profile: fullProfile(),
         }),
       });
-      const res = await request(pausedApp(repo))
-        .post("/v1/login")
-        .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+      const res = await withSupertest(pausedApp(repo), async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+      );
       expect(res.status).toBe(200);
       const claims = mintedClaims(res.body);
       expect(claims.vfy).toBe(true);
@@ -719,9 +750,11 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
 
     test("a new id → 503 `creation_paused`, no token, nothing written", async () => {
       const repo = mockRepo(); // resolveExistingPlayer → null
-      const res = await request(pausedApp(repo))
-        .post("/v1/login")
-        .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) });
+      const res = await withSupertest(pausedApp(repo), async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
+      );
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ error: "creation_paused" });
       expect(res.body.session).toBeUndefined();
@@ -763,13 +796,17 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
       });
       const ok = mockRepo();
       repos.push(failing, ok);
-      const failed = await request(appWith(failing, metrics))
-        .post("/v1/login")
-        .send({ ...BASE, signature: sent });
+      const failed = await withSupertest(
+        appWith(failing, metrics),
+        async (agent) =>
+          agent.post("/v1/login").send({ ...BASE, signature: sent }),
+      );
       expect(failed.status).toBe(500);
-      const succeeded = await request(appWith(ok, metrics))
-        .post("/v1/login")
-        .send({ ...BASE, signature: sent });
+      const succeeded = await withSupertest(
+        appWith(ok, metrics),
+        async (agent) =>
+          agent.post("/v1/login").send({ ...BASE, signature: sent }),
+      );
       expect(succeeded.status).toBe(200);
       bodies.push(failed.body, succeeded.body);
     }

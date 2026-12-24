@@ -360,6 +360,29 @@ describe("profileFetch — Bearer and the 401 refresh", () => {
     expect(profileCall.url).toBe(`${BASE}/v1/profile`);
   });
 
+  it("returns the account of the token actually used, even after the SDK account changes", async () => {
+    let answer!: (value: RouteAnswer) => void;
+    const fetchMock = routedFetch({
+      "/v1/login": () => ({ status: 200, body: loginBody() }),
+      "/v1/profile": () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const pending = profileFetch("/v1/profile", { timeoutMs: 5000 });
+    for (let i = 0; i < 30 && !answer; i++) await Promise.resolve();
+    expect(answer).toBeDefined();
+    getYandexUniqueId.mockResolvedValue("yandex-0273-b");
+    answer({ status: 200, body: { ok: true } });
+    await expect(pending).resolves.toMatchObject({
+      kind: "response",
+      accountId: YANDEX_ID,
+    });
+    expect(headerOf(fetchMock.calls.at(-1)!, "Authorization")).toBe(
+      `Bearer ${TOKEN}`,
+    );
+  });
+
   it("reports network_error on a transport failure of the request itself", async () => {
     let loggedIn = false;
     global.fetch = jest.fn(async (url: string) => {

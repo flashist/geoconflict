@@ -50,7 +50,7 @@ jest.mock("undici", () => ({
 }));
 
 import type { Express } from "express";
-import request from "supertest";
+import { withSupertest } from "../util/withSupertest";
 
 const TOKEN = "test-feedback-token";
 const CHAT_ID = "-100777";
@@ -148,7 +148,9 @@ beforeEach(() => {
 describe("POST /api/feedback — behaviour as it stands (characterization)", () => {
   it("posts to the bot's sendMessage endpoint with the chat id and HTML mode", async () => {
     const app = telegramOnly();
-    await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     const calls = telegramCalls();
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe(
@@ -162,7 +164,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
 
   it("routes the send through the configured proxy", async () => {
     const app = telegramOnly();
-    await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     // api.telegram.org is blocked from Russian IPs — the proxy is load-bearing.
     expect(proxyAgentCtor).toHaveBeenCalledWith(PROXY);
     expect(telegramCalls()[0][1].dispatcher).toBeDefined();
@@ -186,7 +190,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
     async (_label, arrange) => {
       arrange();
       const app = telegramOnly();
-      const res = await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+      const res = await withSupertest(app, async (agent) =>
+        agent.post("/api/feedback").send(FEEDBACK_BODY),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
     },
@@ -194,9 +200,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
 
   it("rejects a malformed body with 400 and sends nothing", async () => {
     const app = telegramOnly();
-    const res = await request(app)
-      .post("/api/feedback")
-      .send({ category: "Nope" });
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({ category: "Nope" }),
+    );
     expect(res.status).toBe(400);
     expect(telegramCalls()).toHaveLength(0);
   });
@@ -207,7 +213,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
   it("logs 'responded with <status>' for a refusal, NOT 'delivery failed'", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     const app = telegramOnly();
-    await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(allMessages()).toContain("[feedback] telegram responded with 403");
     expect(allMessages()).not.toContain("[feedback] telegram delivery failed");
   });
@@ -215,7 +223,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
   it("logs 'delivery failed' when nothing answered, NOT 'responded with'", async () => {
     fetchMock.mockRejectedValue(new Error("ECONNRESET"));
     const app = telegramOnly();
-    await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(messages("error").join("\n")).toContain(
       "[feedback] telegram delivery failed",
     );
@@ -231,7 +241,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
       FEEDBACK_TELEGRAM_CHAT_ID: CHAT_ID,
       TELEGRAM_PROXY_URL: PROXY,
     });
-    await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(
       fetchMock.mock.calls.filter((call) => String(call[0]) === WEBHOOK),
     ).toHaveLength(1);
@@ -250,7 +262,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
       FEEDBACK_TELEGRAM_CHAT_ID: CHAT_ID,
       TELEGRAM_PROXY_URL: PROXY,
     });
-    const res = await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(telegramCalls()).toHaveLength(1);
     expect(res.body).toEqual({ ok: true });
     expect(allMessages()).toContain("[feedback] webhook delivery failed");
@@ -265,7 +279,9 @@ describe("POST /api/feedback — behaviour as it stands (characterization)", () 
       FEEDBACK_TELEGRAM_CHAT_ID: undefined,
       TELEGRAM_PROXY_URL: undefined,
     });
-    const res = await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(messages("info").join("\n")).toContain("[feedback]");
     expect(messages("info").join("\n")).toContain("it broke");
@@ -289,18 +305,18 @@ describe("POST /api/subscribe — behaviour as it stands (characterization)", ()
   ])("answers 500 when %s", async (_label, arrange) => {
     arrange();
     const app = telegramOnly();
-    const res = await request(app)
-      .post("/api/subscribe")
-      .send({ email: "a@example.invalid" });
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "a@example.invalid" }),
+    );
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "Delivery failed" });
   });
 
   it("answers {ok:true} on a successful send, with the email in the message", async () => {
     const app = telegramOnly();
-    const res = await request(app)
-      .post("/api/subscribe")
-      .send({ email: "a@example.invalid" });
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "a@example.invalid" }),
+    );
     expect(res.body).toEqual({ ok: true });
     const body = JSON.parse(telegramCalls()[0][1].body);
     expect(body.chat_id).toBe(CHAT_ID);
@@ -311,9 +327,9 @@ describe("POST /api/subscribe — behaviour as it stands (characterization)", ()
   it("logs 'responded with <status>' for a refusal, NOT 'delivery failed'", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     const app = telegramOnly();
-    await request(app)
-      .post("/api/subscribe")
-      .send({ email: "a@example.invalid" });
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "a@example.invalid" }),
+    );
     expect(messages("error").join("\n")).toContain(
       "[subscribe] telegram responded with 403",
     );
@@ -323,9 +339,9 @@ describe("POST /api/subscribe — behaviour as it stands (characterization)", ()
   it("logs 'delivery failed' when nothing answered, NOT 'responded with'", async () => {
     fetchMock.mockRejectedValue(new Error("ECONNRESET"));
     const app = telegramOnly();
-    await request(app)
-      .post("/api/subscribe")
-      .send({ email: "a@example.invalid" });
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "a@example.invalid" }),
+    );
     expect(messages("error").join("\n")).toContain(
       "[subscribe] telegram delivery failed",
     );
@@ -334,9 +350,9 @@ describe("POST /api/subscribe — behaviour as it stands (characterization)", ()
 
   it("rejects a malformed email with 400 and sends nothing", async () => {
     const app = telegramOnly();
-    const res = await request(app)
-      .post("/api/subscribe")
-      .send({ email: "nope" });
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "nope" }),
+    );
     expect(res.status).toBe(400);
     expect(telegramCalls()).toHaveLength(0);
   });
@@ -347,9 +363,9 @@ describe("POST /api/subscribe — behaviour as it stands (characterization)", ()
       FEEDBACK_TELEGRAM_CHAT_ID: undefined,
       TELEGRAM_PROXY_URL: undefined,
     });
-    const res = await request(app)
-      .post("/api/subscribe")
-      .send({ email: "a@example.invalid" });
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/subscribe").send({ email: "a@example.invalid" }),
+    );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(messages("info").join("\n")).toContain(
       "[subscribe] a@example.invalid",
@@ -409,7 +425,7 @@ describe("error detail is bounded, never a formatted error (defence in depth)", 
       ),
     );
     const app = telegramOnly();
-    await request(app).post(path).send(body);
+    await withSupertest(app, async (agent) => agent.post(path).send(body));
     expect(allMessages()).not.toContain(TOKEN);
   });
 });
@@ -420,14 +436,14 @@ describe("error detail is bounded, never a formatted error (defence in depth)", 
 describe("POST /api/feedback — every free field is HTML-escaped (task 0307)", () => {
   it("escapes <b> and <a href> in platform and yandexStatus", async () => {
     const app = telegramOnly();
-    await request(app)
-      .post("/api/feedback")
-      .send({
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         platform: "<b>x</b>",
         yandexStatus: '<a href="http://x">y</a>',
         username: "<i>n</i>",
-      });
+      }),
+    );
     const text = JSON.parse(telegramCalls()[0][1].body).text as string;
     expect(text).toContain("<b>Platform:</b> &lt;b&gt;x&lt;/b&gt;");
     expect(text).toContain(
@@ -481,12 +497,12 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
 
   it("shows a logged-in player's id on a labelled line in both legs", async () => {
     const app = bothLegs();
-    const res = await request(app)
-      .post("/api/feedback")
-      .send({
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         playerReference: { kind: "yandex", yandexId: YANDEX_ID },
-      });
+      }),
+    );
     expect(res.status).toBe(200);
     expect(telegramText()).toContain(
       `<b>Player:</b> Yandex id <code>${YANDEX_ID}</code> (client-reported, unverified)`,
@@ -498,12 +514,12 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
 
   it("HTML-escapes <, & and > in the id", async () => {
     const app = bothLegs();
-    await request(app)
-      .post("/api/feedback")
-      .send({
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         playerReference: { kind: "yandex", yandexId: "a<b>&c" },
-      });
+      }),
+    );
     expect(telegramText()).toContain("<code>a&lt;b&gt;&amp;c</code>");
     expect(telegramText()).not.toContain("a<b>&c");
     expect(webhookPlayerField()).toContain("a&lt;b&gt;&amp;c");
@@ -514,16 +530,20 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
     ["unavailable", "none — logged in, but the id could not be read"],
   ])("shows the %s marker in both legs", async (kind, marker) => {
     const app = bothLegs();
-    await request(app)
-      .post("/api/feedback")
-      .send({ ...FEEDBACK_BODY, playerReference: { kind } });
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/api/feedback")
+        .send({ ...FEEDBACK_BODY, playerReference: { kind } }),
+    );
     expect(telegramText()).toContain(`<b>Player:</b> ${marker}`);
     expect(webhookPlayerField()).toBe(marker);
   });
 
   it("accepts an old-format post with no reference and says so", async () => {
     const app = bothLegs();
-    const res = await request(app).post("/api/feedback").send(FEEDBACK_BODY);
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send(FEEDBACK_BODY),
+    );
     expect(res.status).toBe(200);
     expect(telegramText()).toContain(
       "<b>Player:</b> none — not sent (older game client)",
@@ -538,12 +558,12 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
     ["an empty string", ""],
   ])("rejects an id with %s with 400 and sends nothing", async (_l, id) => {
     const app = bothLegs();
-    const res = await request(app)
-      .post("/api/feedback")
-      .send({
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         playerReference: { kind: "yandex", yandexId: id },
-      });
+      }),
+    );
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -553,25 +573,27 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
     ["128 characters", "b".repeat(128)],
   ])("accepts an id of %s", async (_l, id) => {
     const app = telegramOnly();
-    const res = await request(app)
-      .post("/api/feedback")
-      .send({
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         playerReference: { kind: "yandex", yandexId: id },
-      });
+      }),
+    );
     expect(res.status).toBe(200);
     expect(telegramText()).toContain(`<code>${id}</code>`);
   });
 
   it("never echoes the session token, in either leg or any log line", async () => {
     const send = (app: Express) =>
-      request(app)
-        .post("/api/feedback")
-        .set("Authorization", `Bearer ${SESSION_TOKEN}`)
-        .send({
-          ...FEEDBACK_BODY,
-          playerReference: { kind: "yandex", yandexId: YANDEX_ID },
-        });
+      withSupertest(app, async (agent) =>
+        agent
+          .post("/api/feedback")
+          .set("Authorization", `Bearer ${SESSION_TOKEN}`)
+          .send({
+            ...FEEDBACK_BODY,
+            playerReference: { kind: "yandex", yandexId: YANDEX_ID },
+          }),
+      );
     await send(bothLegs());
     expect(telegramText()).not.toContain(SESSION_TOKEN);
     expect(webhookBody()).not.toContain(SESSION_TOKEN);
@@ -593,12 +615,12 @@ describe("POST /api/feedback — player reference (task 0509)", () => {
       FEEDBACK_TELEGRAM_CHAT_ID: undefined,
       TELEGRAM_PROXY_URL: undefined,
     });
-    await request(app)
-      .post("/api/feedback")
-      .send({
+    await withSupertest(app, async (agent) =>
+      agent.post("/api/feedback").send({
         ...FEEDBACK_BODY,
         playerReference: { kind: "yandex", yandexId: YANDEX_ID },
-      });
+      }),
+    );
     const info = messages("info").join("\n");
     expect(info).toContain('"playerReference":"yandex"');
     expect(info).not.toContain(YANDEX_ID);

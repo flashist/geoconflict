@@ -19,16 +19,11 @@
 
 import { createHmac } from "crypto";
 import { Pool } from "pg";
-import request from "supertest";
 import { InboxListResponseSchema } from "../../src/core/profile/InboxContract";
 import { LoginResponseSchema } from "../../src/core/profile/LoginContract";
 import { PublicPlayerProfileSchema } from "../../src/core/profile/PlayerProfile";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
-import {
-  durableItemGrant,
-  PaymentsRepository,
-  PRODUCT_GRANTS,
-} from "../../src/profile-server/PaymentsRepository";
+import { PaymentsRepository } from "../../src/profile-server/PaymentsRepository";
 import { PlayerProfileRepository } from "../../src/profile-server/PlayerProfileRepository";
 import { toPublicProfile } from "../../src/profile-server/PublicProjection";
 import { createApp } from "../../src/profile-server/Routes";
@@ -38,6 +33,7 @@ import {
   TEST_SESSION_SECRET,
   bearerFor,
 } from "../profile-server/support/sessionToken";
+import { withSupertest } from "../util/withSupertest";
 import {
   createYandexPlayer,
   realProfileRepo,
@@ -271,22 +267,28 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
   // ── Route calls ───────────────────────────────────────────────────────────
 
   const readProfile = (s: Seeded) =>
-    request(app).get("/v1/profile").set("Authorization", bearerFor(s.playerId));
+    withSupertest(app, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", bearerFor(s.playerId)),
+    );
   const readMessages = (s: Seeded) =>
-    request(app)
-      .get("/v1/messages")
-      .set("Authorization", bearerFor(s.playerId));
+    withSupertest(app, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", bearerFor(s.playerId)),
+    );
   const login = (s: Seeded) =>
-    request(app)
-      .post("/v1/login")
-      .send({ platform: "yandex_games", platformUserId: s.platformUserId });
+    withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ platform: "yandex_games", platformUserId: s.platformUserId }),
+    );
   // A 2-day claim is below the minimum: the check is recorded with 0 XP, so the
   // stored xp (and so the player's class) does not move.
   const claimTenure = (s: Seeded, daysPlayed = 2) =>
-    request(app)
-      .post("/v1/profile/tenure-grant")
-      .set("Authorization", bearerFor(s.playerId))
-      .send({ evidence: { daysPlayed, gameRecordDays: 0 } });
+    withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/profile/tenure-grant")
+        .set("Authorization", bearerFor(s.playerId))
+        .send({ evidence: { daysPlayed, gameRecordDays: 0 } }),
+    );
 
   async function storedRow(playerId: string) {
     const res = await pool.query(
@@ -481,10 +483,12 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     const both = await seedEarnedThenPaid("r2-both", 100);
     const earned = await seedEarned("r2-earned", 100);
     const patch = (s: Seeded, body: object) =>
-      request(app)
-        .patch("/v1/messages/read")
-        .set("Authorization", bearerFor(s.playerId))
-        .send(body);
+      withSupertest(app, async (agent) =>
+        agent
+          .patch("/v1/messages/read")
+          .set("Authorization", bearerFor(s.playerId))
+          .send(body),
+      );
     const storedIds = async (playerId: string) =>
       (
         await pool.query(
@@ -530,6 +534,63 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     expect(listBoth.body.messages).toHaveLength(1);
     expect(listBoth.body.messages[0].readAt).not.toBeNull();
     expect(listEarned.body.messages[0].readAt).not.toBeNull();
+  });
+
+  test("0529: an unread item receipt beyond the inbox cap cannot be confirmed by id", async () => {
+    const buyer = await seedEarned("capped-inbox-buyer", 100);
+    const productId = "territory_pattern_diagonal";
+    const intentId = await payments.createIntent(buyer.playerId, productId);
+    await payments.grantPaidPurchase({
+      purchaseToken: "tok-capped-inbox",
+      productId,
+      playerId: buyer.playerId,
+      intentId,
+      rawPayload: '{"test":true}',
+    });
+    await waitForStoredKeys(buyer.playerId, 3);
+    const receipt = await pool.query(
+      "SELECT id FROM player_messages WHERE player_id = $1 AND template_key = $2",
+      [buyer.playerId, productId],
+    );
+    const hiddenId = Number(receipt.rows[0].id);
+    // A full page of later public messages pushes the private receipt out.
+    const filler = await pool.query(
+      `INSERT INTO player_messages (player_id, title, body, sent_at)
+       SELECT $1, 'Public message', 'Body', now()
+       FROM generate_series(1, 500)
+       RETURNING id`,
+      [buyer.playerId],
+    );
+    const visibleId = Number(filler.rows[0].id);
+    const listed = await readMessages(buyer);
+    expect(listed.body.messages).toHaveLength(500);
+    expect(
+      listed.body.messages.map((entry: { id: number }) => entry.id),
+    ).not.toContain(hiddenId);
+    const patch = (ids: number[], verified = false) =>
+      withSupertest(app, async (agent) =>
+        agent
+          .patch("/v1/messages/read")
+          .set("Authorization", bearerFor(buyer.playerId, { verified }))
+          .send({ ids }),
+      );
+    const guessed = await patch([hiddenId]);
+    const missing = await patch([
+      Math.max(...filler.rows.map((row) => Number(row.id))) + 1,
+    ]);
+    expect(guessed.status).toBe(200);
+    expect(guessed.body).toEqual(missing.body);
+    expect(guessed.body).toEqual({ updated: 0 });
+    expect((await patch([hiddenId, visibleId])).body).toEqual({ updated: 1 });
+    const readAt = async () =>
+      (
+        await pool.query("SELECT read_at FROM player_messages WHERE id = $1", [
+          hiddenId,
+        ])
+      ).rows[0].read_at;
+    expect(await readAt()).toBeNull();
+    expect((await patch([hiddenId], true)).body).toEqual({ updated: 1 });
+    expect(await readAt()).not.toBeNull();
   });
 
   // ── Step 3: enumeration across classes, unverified tokens ─────────────────
@@ -646,13 +707,13 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
   async function verifiedLogin(
     s: Seeded,
   ): Promise<{ token: string; body: Record<string, unknown> }> {
-    const res = await request(signingApp)
-      .post("/v1/login")
-      .send({
+    const res = await withSupertest(signingApp, async (agent) =>
+      agent.post("/v1/login").send({
         platform: "yandex_games",
         platformUserId: s.platformUserId,
         signature: signFor(s.platformUserId),
-      });
+      }),
+    );
     expect(res.status).toBe(200);
     const token = LoginResponseSchema.parse(res.body).session.token;
     const claims = verifySessionToken(TEST_SESSION_SECRET, token);
@@ -684,9 +745,9 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     expect(loginBody.profile).toEqual({ ...storedProfile, entitlements: [] });
 
     // GET /v1/profile.
-    const profile = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", asToken(token));
+    const profile = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", asToken(token)),
+    );
     expect(profile.status).toBe(200);
     expect(profile.body).toEqual({ ...storedProfile, entitlements: [] });
     expect(profile.body.is_paid_citizen).toBe(true);
@@ -701,19 +762,21 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     );
 
     // GET /v1/messages: the original key.
-    const messages = await request(signingApp)
-      .get("/v1/messages")
-      .set("Authorization", asToken(token));
+    const messages = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", asToken(token)),
+    );
     expect(messages.status).toBe(200);
     expect(
       messages.body.messages.map((m: { templateKey: string }) => m.templateKey),
     ).toEqual(["citizenship_paid"]);
 
     // POST /v1/profile/tenure-grant: the true total (30 + 10).
-    const tenure = await request(signingApp)
-      .post("/v1/profile/tenure-grant")
-      .set("Authorization", asToken(token))
-      .send({ evidence: { daysPlayed: 10, gameRecordDays: 0 } });
+    const tenure = await withSupertest(signingApp, async (agent) =>
+      agent
+        .post("/v1/profile/tenure-grant")
+        .set("Authorization", asToken(token))
+        .send({ evidence: { daysPlayed: 10, gameRecordDays: 0 } }),
+    );
     expect(tenure.status).toBe(200);
     expect(tenure.body).toEqual({ status: "granted", xpAwarded: 10, xp: 40 });
     expect(Number((await paidFacts(paid.playerId)).xp)).toBe(40);
@@ -727,9 +790,9 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
 
     const readOwn = async (s: Seeded) => {
       const { token } = await verifiedLogin(s);
-      const profile = await request(signingApp)
-        .get("/v1/profile")
-        .set("Authorization", asToken(token));
+      const profile = await withSupertest(signingApp, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", asToken(token)),
+      );
       expect(profile.status).toBe(200);
       return { token, body: profile.body };
     };
@@ -758,19 +821,21 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
       Date.parse(etp.body.citizenship_earned_at),
     );
     // Both citizenship messages visible, with their true keys...
-    const etpMessages = await request(signingApp)
-      .get("/v1/messages")
-      .set("Authorization", asToken(etp.token));
+    const etpMessages = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", asToken(etp.token)),
+    );
     expect(
       etpMessages.body.messages
         .map((m: { templateKey: string }) => m.templateKey)
         .sort(),
     ).toEqual(["citizenship_earned", "citizenship_paid"]);
     // ...and mark-all counts both (nothing is hidden from the owner).
-    const markAll = await request(signingApp)
-      .patch("/v1/messages/read")
-      .set("Authorization", asToken(etp.token))
-      .send({});
+    const markAll = await withSupertest(signingApp, async (agent) =>
+      agent
+        .patch("/v1/messages/read")
+        .set("Authorization", asToken(etp.token))
+        .send({}),
+    );
     expect(markAll.status).toBe(200);
     expect(markAll.body).toEqual({ updated: 2 });
 
@@ -795,9 +860,9 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     const s1View = toPublicProfile(storedProfile!);
 
     // A plain vfy:false token for the victim.
-    const unverified = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(victim.playerId));
+    const unverified = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", bearerFor(victim.playerId)),
+    );
     expect(unverified.status).toBe(200);
     expect(unverified.body).toEqual(s1View);
     expect(unverified.body).not.toHaveProperty("is_paid_citizen");
@@ -805,31 +870,33 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
     expect(unverified.body.xp).toBe(100);
 
     // Forgery: the attacker's GENUINE signature, the victim's id asserted.
-    const forged = await request(signingApp)
-      .post("/v1/login")
-      .send({
+    const forged = await withSupertest(signingApp, async (agent) =>
+      agent.post("/v1/login").send({
         platform: "yandex_games",
         platformUserId: victim.platformUserId,
         signature: signFor(attacker.platformUserId),
-      });
+      }),
+    );
     expect(forged.status).toBe(200);
     const forgedToken = LoginResponseSchema.parse(forged.body).session.token;
     const claims = verifySessionToken(TEST_SESSION_SECRET, forgedToken);
     expect(claims.status === "ok" && claims.claims.vfy).toBe(false);
     expect(forged.body.profile).toEqual(s1View);
 
-    const forgedRead = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", asToken(forgedToken));
+    const forgedRead = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", asToken(forgedToken)),
+    );
     expect(forgedRead.body).toEqual(s1View);
-    const forgedMessages = await request(signingApp)
-      .get("/v1/messages")
-      .set("Authorization", asToken(forgedToken));
+    const forgedMessages = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", asToken(forgedToken)),
+    );
     expect(leakL4(forgedMessages.body)).toBe(false);
-    const forgedTenure = await request(signingApp)
-      .post("/v1/profile/tenure-grant")
-      .set("Authorization", asToken(forgedToken))
-      .send({ evidence: { daysPlayed: 2, gameRecordDays: 0 } });
+    const forgedTenure = await withSupertest(signingApp, async (agent) =>
+      agent
+        .post("/v1/profile/tenure-grant")
+        .set("Authorization", asToken(forgedToken))
+        .send({ evidence: { daysPlayed: 2, gameRecordDays: 0 } }),
+    );
     expect(forgedTenure.body.xp).toBe(100);
 
     // Nothing the reads did touched the stored paid facts.
@@ -843,67 +910,91 @@ RUN("paid-state equalization over real Postgres (task 0250 S1)", () => {
 
   // ── Task 0496: owned durable items, owner view only (spec OD-2) ────────────
 
-  test("0496: verified reads carry the owned list, and an item buyer reads like an earned citizen unverified", async () => {
-    const TEST_ITEM = "test_durable_item";
-    const itemPayments = new PaymentsRepository(pool, inbox, {
-      ...PRODUCT_GRANTS,
-      [TEST_ITEM]: durableItemGrant(null),
-    });
-    const buyer = await seedEarned("0496-buyer", 100);
-    const earnedRef = await seedEarned("0496-earned", 100);
+  test.each([
+    "territory_pattern_diagonal",
+    "territory_pattern_mountain_ridge",
+    "territory_pattern_circuit_board",
+  ] as const)(
+    "0529: %s is present only in the verified owner view and inbox",
+    async (TEST_ITEM) => {
+      const itemPayments = new PaymentsRepository(pool, inbox);
+      const buyer = await seedEarned("0496-buyer", 100);
+      const earnedRef = await seedEarned("0496-earned", 100);
 
-    const before = await verifiedLogin(buyer);
-    expect(
-      (before.body.profile as Record<string, unknown>).entitlements,
-    ).toEqual([]);
-    const beforeRead = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", asToken(before.token));
-    expect(beforeRead.body.entitlements).toEqual([]);
+      const before = await verifiedLogin(buyer);
+      expect(
+        (before.body.profile as Record<string, unknown>).entitlements,
+      ).toEqual([]);
+      const beforeRead = await withSupertest(signingApp, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", asToken(before.token)),
+      );
+      expect(beforeRead.body.entitlements).toEqual([]);
 
-    const intentId = await itemPayments.createIntent(buyer.playerId, TEST_ITEM);
-    await expect(
-      itemPayments.grantPaidPurchase({
-        purchaseToken: "tok-0496-item",
-        productId: TEST_ITEM,
-        playerId: buyer.playerId,
-        intentId,
-        rawPayload: '{"test":true}',
-      }),
-    ).resolves.toEqual({ status: "granted", becamePaidCitizen: true });
-    await waitForStoredKeys(buyer.playerId, 2);
+      const intentId = await itemPayments.createIntent(
+        buyer.playerId,
+        TEST_ITEM,
+      );
+      await expect(
+        itemPayments.grantPaidPurchase({
+          purchaseToken: "tok-0496-item",
+          productId: TEST_ITEM,
+          playerId: buyer.playerId,
+          intentId,
+          rawPayload: '{"test":true}',
+        }),
+      ).resolves.toEqual({ status: "granted", becamePaidCitizen: true });
+      expect(await waitForStoredKeys(buyer.playerId, 3)).toEqual([
+        "citizenship_earned",
+        "citizenship_paid",
+        TEST_ITEM,
+      ]);
 
-    const after = await verifiedLogin(buyer);
-    expect(
-      (after.body.profile as Record<string, unknown>).entitlements,
-    ).toEqual([TEST_ITEM]);
-    const afterRead = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", asToken(after.token));
-    expect(afterRead.body.entitlements).toEqual([TEST_ITEM]);
-    expect(afterRead.body.is_paid_citizen).toBe(true);
-    expect(PublicPlayerProfileSchema.safeParse(afterRead.body).success).toBe(
-      true,
-    );
+      const after = await verifiedLogin(buyer);
+      expect(
+        (after.body.profile as Record<string, unknown>).entitlements,
+      ).toEqual([TEST_ITEM]);
+      const afterRead = await withSupertest(signingApp, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", asToken(after.token)),
+      );
+      expect(afterRead.body.entitlements).toEqual([TEST_ITEM]);
+      expect(afterRead.body.is_paid_citizen).toBe(true);
+      expect(PublicPlayerProfileSchema.safeParse(afterRead.body).success).toBe(
+        true,
+      );
 
-    // Unverified: no key, and the same shape and values as an earned citizen.
-    const buyerS1 = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(buyer.playerId));
-    const earnedS1 = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(earnedRef.playerId));
-    expect(buyerS1.status).toBe(200);
-    expect(buyerS1.body).not.toHaveProperty("entitlements");
-    expect(keySet(buyerS1.body)).toEqual(keySet(earnedS1.body));
-    const { created_at: _bc, updated_at: _bu, ...buyerRest } = buyerS1.body;
-    const { created_at: _ec, updated_at: _eu, ...earnedRest } = earnedS1.body;
-    void [_bc, _bu, _ec, _eu];
-    expect(buyerRest).toEqual(earnedRest);
-    const buyerMessages = await request(signingApp)
-      .get("/v1/messages")
-      .set("Authorization", bearerFor(buyer.playerId));
-    expect(leakL4(buyerMessages.body)).toBe(false);
-    expect(buyerMessages.body.messages).toHaveLength(1);
-  });
+      // Unverified: no key, and the same shape and values as an earned citizen.
+      const buyerS1 = await withSupertest(signingApp, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set("Authorization", bearerFor(buyer.playerId)),
+      );
+      const earnedS1 = await withSupertest(signingApp, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set("Authorization", bearerFor(earnedRef.playerId)),
+      );
+      expect(buyerS1.status).toBe(200);
+      expect(buyerS1.body).not.toHaveProperty("entitlements");
+      expect(keySet(buyerS1.body)).toEqual(keySet(earnedS1.body));
+      const { created_at: _bc, updated_at: _bu, ...buyerRest } = buyerS1.body;
+      const { created_at: _ec, updated_at: _eu, ...earnedRest } = earnedS1.body;
+      void [_bc, _bu, _ec, _eu];
+      expect(buyerRest).toEqual(earnedRest);
+      const buyerMessages = await withSupertest(signingApp, async (agent) =>
+        agent
+          .get("/v1/messages")
+          .set("Authorization", bearerFor(buyer.playerId)),
+      );
+      expect(leakL4(buyerMessages.body)).toBe(false);
+      expect(buyerMessages.body.messages).toHaveLength(1);
+      const ownerMessages = await withSupertest(signingApp, async (agent) =>
+        agent.get("/v1/messages").set("Authorization", asToken(after.token)),
+      );
+      expect(
+        ownerMessages.body.messages.map(
+          (entry: { templateKey: string }) => entry.templateKey,
+        ),
+      ).toContain(TEST_ITEM);
+    },
+  );
 });

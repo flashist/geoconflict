@@ -1,6 +1,5 @@
 import { Writable } from "stream";
 import type { Pool } from "pg";
-import request from "supertest";
 import winston from "winston";
 import type { PatternAccessPolicy } from "../../src/core/PatternAccess";
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
@@ -16,6 +15,7 @@ import {
   noopProfileMetrics,
   type ProfileMetrics,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const TOKEN = "test-internal-token";
@@ -84,7 +84,9 @@ describe("profile API routes", () => {
   });
 
   test("GET /health is 200 and, with no build info given, reports unknown", async () => {
-    const res = await request(createApp(mockRepo())).get("/health");
+    const res = await withSupertest(createApp(mockRepo()), async (agent) =>
+      agent.get("/health"),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       status: "ok",
@@ -107,7 +109,7 @@ describe("profile API routes", () => {
       undefined,
       { buildInfo },
     );
-    const res = await request(app).get("/health");
+    const res = await withSupertest(app, async (agent) => agent.get("/health"));
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok", ...buildInfo });
   });
@@ -119,14 +121,16 @@ describe("profile API routes", () => {
     const app = createApp(repo, undefined, undefined, undefined, undefined, {
       buildInfo: { version: "0.0.155-profile.3", commit: "abc1234" },
     });
-    const res = await request(app).get("/health");
+    const res = await withSupertest(app, async (agent) => agent.get("/health"));
     expect(res.status).toBe(200);
     expect(res.body.version).toBe("0.0.155-profile.3");
     expect(repo.ping).not.toHaveBeenCalled();
   });
 
   test("GET /ready is 200 when the DB answers", async () => {
-    const res = await request(createApp(mockRepo())).get("/ready");
+    const res = await withSupertest(createApp(mockRepo()), async (agent) =>
+      agent.get("/ready"),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ready" });
   });
@@ -135,7 +139,9 @@ describe("profile API routes", () => {
     const repo = mockRepo({
       ping: jest.fn().mockRejectedValue(new Error("down")),
     });
-    const res = await request(createApp(repo)).get("/ready");
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent.get("/ready"),
+    );
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ status: "not_ready" });
   });
@@ -144,9 +150,9 @@ describe("profile API routes", () => {
     const repo = mockRepo({
       getProfile: jest.fn().mockResolvedValue(fullProfile()),
     });
-    const res = await request(appWithSession(repo))
-      .get("/v1/profile")
-      .set("Authorization", CALLER);
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile").set("Authorization", CALLER),
+    );
     expect(res.status).toBe(200);
     // Task 0250 S1, owner ruling Q-A: every citizen reads exactly 100 (true 1200).
     expect(res.body.xp).toBe(100);
@@ -232,13 +238,12 @@ describe("profile API routes", () => {
       },
     };
     const read = async (profile: PlayerProfile) =>
-      request(
+      withSupertest(
         appWithSession(
           mockRepo({ getProfile: jest.fn().mockResolvedValue(profile) }),
         ),
-      )
-        .get("/v1/profile")
-        .set("Authorization", CALLER);
+        async (agent) => agent.get("/v1/profile").set("Authorization", CALLER),
+      );
     const leakL1 = (p: {
       is_citizen: boolean;
       citizenship_earned_at: unknown;
@@ -322,9 +327,9 @@ describe("profile API routes", () => {
       verified: boolean,
       path = "/v1/profile",
     ) =>
-      request(appWithSession(repo))
-        .get(path)
-        .set("Authorization", bearerFor(playerId, { verified }));
+      withSupertest(appWithSession(repo), async (agent) =>
+        agent.get(path).set("Authorization", bearerFor(playerId, { verified })),
+      );
 
     test("verified for A → A's facts verbatim, and no value of B's anywhere", async () => {
       const repo = twoPlayers();
@@ -382,9 +387,9 @@ describe("profile API routes", () => {
       const [version, payload, mac] = token.split(".");
       const flipped = mac[20] === "A" ? "B" : "A";
       const tampered = `${version}.${payload}.${mac.slice(0, 20)}${flipped}${mac.slice(21)}`;
-      const res = await request(appWithSession(repo))
-        .get("/v1/profile")
-        .set("Authorization", `${scheme} ${tampered}`);
+      const res = await withSupertest(appWithSession(repo), async (agent) =>
+        agent.get("/v1/profile").set("Authorization", `${scheme} ${tampered}`),
+      );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
       expect(repo.getProfile).not.toHaveBeenCalled();
@@ -445,8 +450,8 @@ describe("profile API routes", () => {
     const repo = mockRepo({
       getProfile: jest.fn().mockResolvedValue(fullProfile()),
     });
-    const res = await request(appWithSession(repo)).get(
-      "/v1/profile?yandexPlayerId=yandex-1",
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile?yandexPlayerId=yandex-1"),
     );
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "session_invalid" });
@@ -459,8 +464,8 @@ describe("profile API routes", () => {
   // request without a token.
   test("GET /v1/profile is 401 (not 400) for an empty legacy yandexPlayerId", async () => {
     const repo = mockRepo();
-    const res = await request(appWithSession(repo)).get(
-      "/v1/profile?yandexPlayerId=",
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile?yandexPlayerId="),
     );
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "session_invalid" });
@@ -470,9 +475,9 @@ describe("profile API routes", () => {
   // without rotating the session key) is 404, never a silently created profile.
   test("GET /v1/profile is 404 when the token is valid but the profile is gone", async () => {
     const repo = mockRepo();
-    const res = await request(appWithSession(repo))
-      .get("/v1/profile")
-      .set("Authorization", CALLER);
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile").set("Authorization", CALLER),
+    );
     expect(res.status).toBe(404);
     expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
   });
@@ -480,7 +485,9 @@ describe("profile API routes", () => {
   // Task 0271, owner ruling D4: no token at all is "not logged in".
   test("GET /v1/profile is 401 session_invalid without a token", async () => {
     const repo = mockRepo();
-    const res = await request(appWithSession(repo)).get("/v1/profile");
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile"),
+    );
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "session_invalid" });
     expect(repo.findPlayerByIdentity).not.toHaveBeenCalled();
@@ -490,9 +497,9 @@ describe("profile API routes", () => {
     const repo = mockRepo({
       getProfile: jest.fn().mockRejectedValue(new Error("db down")),
     });
-    const res = await request(appWithSession(repo))
-      .get("/v1/profile")
-      .set("Authorization", CALLER);
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent.get("/v1/profile").set("Authorization", CALLER),
+    );
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "internal_error" });
   });
@@ -501,20 +508,24 @@ describe("profile API routes", () => {
     const repo = mockRepo({
       getProfile: jest.fn().mockResolvedValue(fullProfile()),
     });
-    const res = await request(appWithSession(repo))
-      .get("/v1/profile")
-      .set("Authorization", CALLER)
-      .set("Origin", "https://geoconflict.ru");
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", CALLER)
+        .set("Origin", "https://geoconflict.ru"),
+    );
     expect(res.status).toBe(200);
     expect(res.headers["access-control-allow-origin"]).toBe("*");
   });
 
   test("internal routes do NOT get a CORS header", async () => {
-    const res = await request(createApp(mockRepo()))
-      .post("/internal/v1/players/resolve")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .set("Origin", "https://geoconflict.ru")
-      .send({ platform: "yandex_games", platformUserId: "yandex-1" });
+    const res = await withSupertest(createApp(mockRepo()), async (agent) =>
+      agent
+        .post("/internal/v1/players/resolve")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .set("Origin", "https://geoconflict.ru")
+        .send({ platform: "yandex_games", platformUserId: "yandex-1" }),
+    );
     expect(res.status).toBe(200);
     expect(res.headers["access-control-allow-origin"]).toBeUndefined();
   });
@@ -522,11 +533,11 @@ describe("profile API routes", () => {
   // ── POST /internal/v1/players/resolve (task 0272, S3) ─────────────────────
   describe("POST /internal/v1/players/resolve", () => {
     function resolve(body: unknown, token: string | null = TOKEN) {
-      const req = request(createApp(currentRepo)).post(
-        "/internal/v1/players/resolve",
-      );
-      if (token !== null) req.set("authorization", `Bearer ${token}`);
-      return req.send(body as object);
+      return withSupertest(createApp(currentRepo), async (agent) => {
+        const req = agent.post("/internal/v1/players/resolve");
+        if (token !== null) req.set("authorization", `Bearer ${token}`);
+        return req.send(body as object);
+      });
     }
     let currentRepo: ProfileRepo;
     beforeEach(() => {
@@ -695,14 +706,16 @@ describe("profile API routes", () => {
       app: ReturnType<typeof vouchApp>,
       sessionToken?: unknown,
     ) {
-      return request(app)
-        .post("/internal/v1/players/resolve")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          platform: "yandex_games",
-          platformUserId: "yandex-1",
-          ...(sessionToken !== undefined ? { sessionToken } : {}),
-        });
+      return withSupertest(app, async (agent) =>
+        agent
+          .post("/internal/v1/players/resolve")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            platform: "yandex_games",
+            platformUserId: "yandex-1",
+            ...(sessionToken !== undefined ? { sessionToken } : {}),
+          }),
+      );
     }
 
     /** The bare token (no "Bearer " prefix) the game server forwards. */
@@ -901,37 +914,42 @@ describe("profile API routes", () => {
       repo: ProfileRepo,
       requestedPattern: unknown,
       sessionToken: unknown,
+      timeout?: { deadline: number },
     ) {
-      return request(
+      return withSupertest(
         createApp(repo, undefined, undefined, undefined, TEST_SESSION_CONFIG, {
           patternAccessPolicy: policy,
         }),
-      )
-        .post("/internal/v1/players/resolve")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          platform: "yandex_games",
-          platformUserId: "yandex-1",
-          requestedPattern,
-          sessionToken,
-        });
+        async (agent) => {
+          const req = agent
+            .post("/internal/v1/players/resolve")
+            .set("authorization", `Bearer ${TOKEN}`)
+            .send({
+              platform: "yandex_games",
+              platformUserId: "yandex-1",
+              requestedPattern,
+              sessionToken,
+            });
+          return timeout ? req.timeout(timeout) : req;
+        },
+      );
     }
 
     test("even a verified owner session cannot probe the internal route without service authentication", async () => {
       const owns = jest.fn().mockResolvedValue(true);
       const repo = mockRepo({ hasMappedEntitlement: owns });
-      const res = await request(
+      const res = await withSupertest(
         createApp(repo, undefined, undefined, undefined, TEST_SESSION_CONFIG, {
           patternAccessPolicy: policy,
         }),
-      )
-        .post("/internal/v1/players/resolve")
-        .send({
-          platform: "yandex_games",
-          platformUserId: "yandex-1",
-          requestedPattern: selection,
-          sessionToken: token(),
-        });
+        async (agent) =>
+          agent.post("/internal/v1/players/resolve").send({
+            platform: "yandex_games",
+            platformUserId: "yandex-1",
+            requestedPattern: selection,
+            sessionToken: token(),
+          }),
+      );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "unauthorized" });
       expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
@@ -1031,25 +1049,32 @@ describe("profile API routes", () => {
       expect(owns).not.toHaveBeenCalled();
     });
 
-    test("the production policy leaves the paid candidates disabled", async () => {
+    test("an explicitly disabled paid pattern never probes ownership", async () => {
       const owns = jest.fn().mockResolvedValue(true);
-      const res = await request(
+      const res = await withSupertest(
         createApp(
           mockRepo({ hasMappedEntitlement: owns }),
           undefined,
           undefined,
           undefined,
           TEST_SESSION_CONFIG,
+          {
+            patternAccessPolicy: {
+              diagonal: { ...policy.diagonal!, enabled: false },
+            },
+          },
         ),
-      )
-        .post("/internal/v1/players/resolve")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          platform: "yandex_games",
-          platformUserId: "yandex-1",
-          requestedPattern: selection,
-          sessionToken: token(),
-        });
+        async (agent) =>
+          agent
+            .post("/internal/v1/players/resolve")
+            .set("authorization", `Bearer ${TOKEN}`)
+            .send({
+              platform: "yandex_games",
+              platformUserId: "yandex-1",
+              requestedPattern: selection,
+              sessionToken: token(),
+            }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).not.toHaveProperty("patternDecision");
       expect(owns).not.toHaveBeenCalled();
@@ -1106,7 +1131,8 @@ describe("profile API routes", () => {
           mockRepo({ hasMappedEntitlement: owns }),
           selection,
           token(),
-        ).timeout({ deadline: 2000 });
+          { deadline: 2000 },
+        );
         expect(owns).toHaveBeenCalledTimes(1);
         expect(res.status).toBe(200);
         expect(res.body).toEqual({
@@ -1148,7 +1174,7 @@ describe("profile API routes", () => {
       try {
         const responses = await Promise.all(
           Array.from({ length: 10 }, () =>
-            resolve(repo, selection, token()).timeout({ deadline: 2000 }),
+            resolve(repo, selection, token(), { deadline: 2000 }),
           ),
         );
         for (const response of responses) {
@@ -1236,10 +1262,12 @@ describe("profile API routes", () => {
   // S3 removed the upsert route: a caller still on it must see it is gone.
   test("POST /internal/v1/profile/upsert is gone (404)", async () => {
     const repo = mockRepo();
-    const res = await request(createApp(repo))
-      .post("/internal/v1/profile/upsert")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ yandexPlayerId: "yandex-1", persistentId: "pid-1" });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/profile/upsert")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ yandexPlayerId: "yandex-1", persistentId: "pid-1" }),
+    );
     expect(res.status).toBe(404);
     expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
   });
@@ -1248,30 +1276,34 @@ describe("profile API routes", () => {
   const OTHER_PLAYER_ID = "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e2f";
 
   test("POST /internal/v1/credit is 401 without a token", async () => {
-    const res = await request(createApp(mockRepo()))
-      .post("/internal/v1/credit")
-      .send({
+    const res = await withSupertest(createApp(mockRepo()), async (agent) =>
+      agent.post("/internal/v1/credit").send({
         credits: [{ gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 }],
-      });
+      }),
+    );
     expect(res.status).toBe(401);
   });
 
   test("POST /internal/v1/credit is 400 on a malformed body", async () => {
-    const res = await request(createApp(mockRepo()))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ credits: [] });
+    const res = await withSupertest(createApp(mockRepo()), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ credits: [] }),
+    );
     expect(res.status).toBe(400);
   });
 
   test("POST /internal/v1/credit is 400 on the legacy yandexPlayerId-keyed body", async () => {
     const repo = mockRepo();
-    const res = await request(createApp(repo))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        credits: [{ gameId: "g1", yandexPlayerId: "y1", xpAwarded: 10 }],
-      });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          credits: [{ gameId: "g1", yandexPlayerId: "y1", xpAwarded: 10 }],
+        }),
+    );
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "bad_request" });
     expect(repo.creditMatchXp).not.toHaveBeenCalled();
@@ -1289,15 +1321,17 @@ describe("profile API routes", () => {
         citizenshipNewlyGranted: false,
       });
     const repo = mockRepo({ creditMatchXp });
-    const res = await request(createApp(repo))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        credits: [
-          { gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 },
-          { gameId: "g1", playerId: OTHER_PLAYER_ID, xpAwarded: 10 },
-        ],
-      });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          credits: [
+            { gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 },
+            { gameId: "g1", playerId: OTHER_PLAYER_ID, xpAwarded: 10 },
+          ],
+        }),
+    );
     expect(res.status).toBe(200);
     // Status-only wire contract: citizenshipNewlyGranted never leaks into the
     // response — it has no consumer on the game server.
@@ -1318,12 +1352,14 @@ describe("profile API routes", () => {
         citizenshipNewlyGranted: false,
       }),
     });
-    const res = await request(createApp(repo))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        credits: [{ gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 }],
-      });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          credits: [{ gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 }],
+        }),
+    );
     expect(res.status).toBe(200);
     expect(res.body.results).toEqual([
       { gameId: "g1", playerId: PLAYER_ID, status: "no_profile" },
@@ -1340,15 +1376,17 @@ describe("profile API routes", () => {
       })
       .mockRejectedValueOnce(new Error("boom"));
     const repo = mockRepo({ creditMatchXp });
-    const res = await request(createApp(repo))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        credits: [
-          { gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 },
-          { gameId: "g2", playerId: OTHER_PLAYER_ID, xpAwarded: 10 },
-        ],
-      });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          credits: [
+            { gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 },
+            { gameId: "g2", playerId: OTHER_PLAYER_ID, xpAwarded: 10 },
+          ],
+        }),
+    );
     expect(res.status).toBe(200);
     expect(res.body.results[0].status).toBe("credited");
     expect(res.body.results[1].status).toBe("error");
@@ -1362,20 +1400,22 @@ describe("profile API routes", () => {
       citizenshipNewlyGranted: false,
     });
     const repo = mockRepo({ creditMatchXp });
-    const res = await request(createApp(repo))
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        credits: [
-          {
-            gameId: "g1",
-            playerId: PLAYER_ID,
-            xpAwarded: 10,
-            is_citizen: true,
-            citizenship_earned_at: "2020-01-01T00:00:00.000Z",
-          },
-        ],
-      });
+    const res = await withSupertest(createApp(repo), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          credits: [
+            {
+              gameId: "g1",
+              playerId: PLAYER_ID,
+              xpAwarded: 10,
+              is_citizen: true,
+              citizenship_earned_at: "2020-01-01T00:00:00.000Z",
+            },
+          ],
+        }),
+    );
     expect(res.status).toBe(200);
     // Positional contract args only — forged fields never reach the repository.
     expect(creditMatchXp).toHaveBeenCalledWith("g1", PLAYER_ID, 10);
@@ -1395,19 +1435,25 @@ describe("profile API routes", () => {
     });
     const app = appWithSession(repo);
     const publicResponses = [
-      await request(app).get("/v1/profile").set("Authorization", CALLER),
+      await withSupertest(app, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", CALLER),
+      ),
     ];
     const internalResponses = [
-      await request(app)
-        .post("/internal/v1/players/resolve")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ platform: "yandex_games", platformUserId: "yandex-1" }),
-      await request(app)
-        .post("/internal/v1/credit")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          credits: [{ gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 }],
-        }),
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/internal/v1/players/resolve")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ platform: "yandex_games", platformUserId: "yandex-1" }),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/internal/v1/credit")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            credits: [{ gameId: "g1", playerId: PLAYER_ID, xpAwarded: 10 }],
+          }),
+      ),
     ];
     for (const res of [...publicResponses, ...internalResponses]) {
       expect(res.status).toBe(200);
@@ -1450,9 +1496,11 @@ describe("GET /v1/profile — owned durable items (task 0496)", () => {
       undefined,
       TEST_SESSION_CONFIG,
     );
-    return request(app)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(PLAYER_ID, { verified }));
+    return withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", bearerFor(PLAYER_ID, { verified })),
+    );
   }
 
   test("a verified read carries the owned list", async () => {
@@ -1486,9 +1534,11 @@ describe("GET /v1/profile — owned durable items (task 0496)", () => {
     const repo = mockRepo({
       getProfile: jest.fn().mockResolvedValue(fullProfile()),
     });
-    const res = await request(appWithSession(repo))
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(PLAYER_ID, { verified: true }));
+    const res = await withSupertest(appWithSession(repo), async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", bearerFor(PLAYER_ID, { verified: true })),
+    );
     expect(res.status).toBe(200);
     expect(res.body).not.toHaveProperty("entitlements");
   });

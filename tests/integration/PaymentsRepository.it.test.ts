@@ -126,7 +126,9 @@ RUN("PaymentsRepository (integration)", () => {
     expect(
       await payments.getProcessedPurchase(grant.purchaseToken),
     ).not.toBeNull();
-    expect((await payments.findIntent(intent))?.usedAt).toEqual(expect.any(String));
+    expect((await payments.findIntent(intent))?.usedAt).toEqual(
+      expect.any(String),
+    );
     expect((await profiles.getProfile(P))?.is_paid_citizen).toBe(true);
     await new PaymentsRepository(pool, undefined, undefined, {
       grantAttempt,
@@ -415,6 +417,10 @@ RUN("product-grant registry (task 0492, integration)", () => {
       });
       const profile = await profiles.getProfile(P);
       expect(profile?.is_paid_citizen).toBe(true);
+      expect(profile?.is_citizen).toBe(true);
+      await expect(payments.listEntitlements(P)).resolves.toEqual(
+        productId === "citizenship" ? [] : [productId],
+      );
       await expect(payments.getProcessedPurchase("tok-r1")).resolves.toEqual({
         purchaseToken: "tok-r1",
         playerId: P,
@@ -428,6 +434,9 @@ RUN("product-grant registry (task 0492, integration)", () => {
         status: "granted",
         becamePaidCitizen: false,
       });
+      await expect(payments.listEntitlements(P)).resolves.toEqual(
+        productId === "citizenship" ? [] : [productId],
+      );
     });
 
     test("a replayed token: already_processed", async () => {
@@ -443,6 +452,9 @@ RUN("product-grant registry (task 0492, integration)", () => {
       await expect(payments.grantPaidPurchase(input)).resolves.toEqual({
         status: "already_processed",
       });
+      await expect(payments.listEntitlements(P)).resolves.toEqual(
+        productId === "citizenship" ? [] : [productId],
+      );
     });
 
     // The 0425 tester role sets the flags with no purchase behind them.
@@ -490,8 +502,7 @@ RUN("product-grant registry (task 0492, integration)", () => {
   });
 });
 
-// Task 0496 (B4): the durable-item base over real Postgres. No item is sellable
-// yet, so a test-only id reaches the repository through its registry seam.
+// Task 0496 (B4): exercise the generic grant seam independently of real products.
 RUN("PaymentsRepository — durable items (task 0496, integration)", () => {
   const TEST_ITEM = "test_durable_item";
   let pool: Pool;

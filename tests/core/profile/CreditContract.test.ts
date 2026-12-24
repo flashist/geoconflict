@@ -252,11 +252,30 @@ describe("pattern resolve contract (0530)", () => {
         getPatternAccess({ patternName, patternColorPaletteName: "global" }),
       ).toBeUndefined();
     }
-    for (const patternName of ["diagonal", "mountain_ridge", "circuit_board"]) {
-      expect(getPatternAccess({ patternName })).toBeUndefined();
-      expect(canSelectPattern({ patternName }, ["test_durable_item"])).toBe(
-        false,
-      );
+    for (const [patternName, productId] of [
+      ["diagonal", "territory_pattern_diagonal"],
+      ["mountain_ridge", "territory_pattern_mountain_ridge"],
+      ["circuit_board", "territory_pattern_circuit_board"],
+    ]) {
+      expect(PATTERN_ACCESS_POLICY[patternName]).toEqual({
+        kind: "paid",
+        enabled: true,
+        productId,
+      });
+      const disabledPolicy: PatternAccessPolicy = {
+        [patternName]: { kind: "paid", enabled: false, productId },
+      };
+      expect(getPatternAccess({ patternName })).toEqual({
+        kind: "paid",
+        productId,
+      });
+      expect(canSelectPattern({ patternName }, [productId])).toBe(true);
+      expect(canSelectPattern({ patternName }, [])).toBe(false);
+      expect(canSelectPattern({ patternName }, ["citizenship"])).toBe(false);
+      expect(
+        canSelectPattern({ patternName }, [productId], disabledPolicy),
+      ).toBe(false);
+      expect(getPatternAccess({ patternName }, disabledPolicy)).toBeUndefined();
     }
     const policy: PatternAccessPolicy = {
       stripes_v: { kind: "free", enabled: true },

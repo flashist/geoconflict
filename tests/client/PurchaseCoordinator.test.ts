@@ -34,6 +34,8 @@ import {
 } from "../../src/client/PurchaseCoordinator";
 import type { PurchaseProfileSnapshot } from "../../src/client/PurchaseOffer";
 
+const GRANTED = { kind: "granted", accountId: "test-account" } as const;
+
 const SECOND_PRODUCT = "second_product" as unknown as PaymentProductId;
 
 const BUYABLE: PurchaseProfileSnapshot = {
@@ -118,7 +120,7 @@ function setup(
     async (
       _productId: PaymentProductId,
       _options?: ProductPurchaseOptions,
-    ): Promise<ProductPurchaseResult> => "granted",
+    ): Promise<ProductPurchaseResult> => GRANTED,
   );
   const logUiTap = jest.fn();
   const openAuthDialog = jest.fn(async () => true);
@@ -132,10 +134,15 @@ function setup(
   const requestLoginRestart = jest.fn();
   const logEvent = jest.fn();
   const price = options.price === undefined ? "99 ₽" : options.price;
+  const catalogPrice = jest.fn(() => price);
+  const currentAccountId = jest
+    .fn<string | null, []>()
+    .mockReturnValue("test-account");
   const coordinator = createPurchaseCoordinator({
+    currentAccountId,
     profileSource: () => (options.noSource ? null : source),
     runProductPurchase,
-    catalogPrice: () => price,
+    catalogPrice,
     logUiTap,
     openAuthDialog,
     refreshPaymentsAfterLogin,
@@ -154,6 +161,7 @@ function setup(
   });
   return {
     coordinator,
+    currentAccountId,
     source,
     runProductPurchase,
     logUiTap,
@@ -162,6 +170,7 @@ function setup(
     ensureSession,
     reconcileNow,
     requestLoginRestart,
+    catalogPrice,
     logEvent,
     order,
     setSnapshot: (next: PurchaseProfileSnapshot) => {
@@ -391,6 +400,126 @@ describe("createPurchaseCoordinator (logged-in path)", () => {
   });
 });
 
+describe("0529 durable-item reconciliation before payment", () => {
+  const productId = "territory_pattern_diagonal";
+  it("blocks a stale CTA and a flag change during reconciliation", async () => {
+    const t = setup({ price: null });
+    await expect(
+      t.coordinator.requestPurchase({ productId, tapElementId: "pattern" }),
+    ).resolves.toBe("error");
+    expect(t.reconcileNow).not.toHaveBeenCalled();
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+    t.catalogPrice.mockReturnValue("499 YAN");
+    t.reconcileNow.mockImplementationOnce(async () => {
+      t.catalogPrice.mockReturnValue(null);
+      return "none";
+    });
+    await expect(
+      t.coordinator.requestPurchase({ productId, tapElementId: "pattern" }),
+    ).resolves.toBe("error");
+    expect(t.reconcileNow).toHaveBeenCalledTimes(1);
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+  it.each(["failed", "timeout", "pending_ungranted"] as const)(
+    "blocks %s reconciliation",
+    async (result) => {
+      const t = setup();
+      t.reconcileNow.mockResolvedValue(result);
+      expect(
+        await t.coordinator.requestPurchase({
+          productId,
+          tapElementId: "pattern",
+        }),
+      ).toBe("earlier_purchase_pending");
+      expect(t.runProductPurchase).not.toHaveBeenCalled();
+    },
+  );
+  it("blocks a verified buyer until reconciliation can classify the held receipt", async () => {
+    const verified: PurchaseProfileSnapshot = {
+      ...BUYABLE,
+      profile: { ...BUYABLE.profile!, isVerifiedRead: true, entitlements: [] },
+    };
+    const t = setup({
+      snapshot: verified,
+      snapshotAfterReread: {
+        ...verified,
+        heldElsewhere: new Set([productId]),
+      },
+    });
+    t.reconcileNow
+      .mockResolvedValueOnce("failed")
+      .mockResolvedValueOnce("held_elsewhere");
+
+    await expect(
+      t.coordinator.requestPurchase({ productId, tapElementId: "pattern" }),
+    ).resolves.toBe("earlier_purchase_pending");
+    expect(t.source.reread).not.toHaveBeenCalled();
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+
+    await expect(
+      t.coordinator.requestPurchase({ productId, tapElementId: "pattern" }),
+    ).resolves.toBe("held_elsewhere");
+    expect(t.source.reread).toHaveBeenCalledTimes(1);
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+  it("shows profile recovery after a failed preflight read without charging", async () => {
+    const t = setup({
+      snapshotAfterReread: {
+        ...BUYABLE,
+        profile: { ...BUYABLE.profile!, isAuthoritative: false },
+      },
+    });
+    await expect(
+      t.coordinator.requestPurchase({ productId, tapElementId: "pattern" }),
+    ).resolves.toBe("profile_unavailable");
+    expect(t.coordinator.currentState(productId)).toBe("profile_unavailable");
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+
+  it("does not project A's late grant or IAP state onto B", async () => {
+    const t = setup();
+    const paid = deferred<ProductPurchaseResult>();
+    t.runProductPurchase.mockReturnValueOnce(paid.promise);
+    const result = t.coordinator.requestPurchase({
+      productId,
+      tapElementId: "pattern",
+    });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(t.runProductPurchase).toHaveBeenCalledTimes(1);
+    t.currentAccountId.mockReturnValue("B");
+    paid.resolve(GRANTED);
+    await expect(result).resolves.toBe("granted");
+    expect(t.source.markGranted).toHaveBeenCalledWith(
+      productId,
+      "test-account",
+    );
+    expect(t.coordinator.currentState(productId)).toBe("idle");
+    expect(t.source.reread).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not pay again when the fresh read confirms ownership", async () => {
+    const t = setup({
+      snapshotAfterReread: {
+        ...BUYABLE,
+        profile: {
+          ...BUYABLE.profile!,
+          isCitizen: true,
+          isVerifiedRead: true,
+          entitlements: [productId],
+        },
+      },
+    });
+    t.reconcileNow.mockResolvedValue("processed");
+    expect(
+      await t.coordinator.requestPurchase({
+        productId,
+        tapElementId: "pattern",
+      }),
+    ).toBe("already_owned");
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+});
+
 describe("guest path (task 0495)", () => {
   let states: PurchaseFlowState[];
   const onState = (event: Event) => {
@@ -434,6 +563,42 @@ describe("guest path (task 0495)", () => {
     productId: PaymentProductId = "citizenship",
   ) => t.coordinator.requestPurchase({ productId, tapElementId: "TapId" });
 
+  it("does not log in from a stale pattern offer with no price", async () => {
+    const t = guestSetup({ price: null });
+    await expect(request(t, "territory_pattern_diagonal")).resolves.toBe(
+      "error",
+    );
+    expect(t.openAuthDialog).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a guest after login but blocks payment when the gate closes", async () => {
+    const t = guestSetup();
+    t.openAuthDialog.mockImplementationOnce(async () => {
+      t.catalogPrice.mockReturnValue(null);
+      return true;
+    });
+    await expect(request(t, "territory_pattern_diagonal")).resolves.toBe(
+      "error",
+    );
+    expect(t.reconcileNow).toHaveBeenCalledTimes(1);
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a resumed guest flow without paying when the gate closes", async () => {
+    const t = guestSetup();
+    t.reconcileNow.mockResolvedValueOnce("failed");
+    await expect(request(t, "territory_pattern_diagonal")).resolves.toBe(
+      "needs_tap",
+    );
+    t.catalogPrice.mockReturnValue(null);
+    await expect(request(t, "territory_pattern_diagonal")).resolves.toBe(
+      "error",
+    );
+    expect(t.openAuthDialog).toHaveBeenCalledTimes(1);
+    expect(t.reconcileNow).toHaveBeenCalledTimes(2);
+    expect(t.runProductPurchase).not.toHaveBeenCalled();
+  });
+
   /** Resolves only after `ms` of fake time. */
   function after<T>(ms: number, value: T): Promise<T> {
     return new Promise((resolve) => setTimeout(() => resolve(value), ms));
@@ -453,7 +618,10 @@ describe("guest path (task 0495)", () => {
     expect(t.openAuthDialog).toHaveBeenCalledTimes(1);
     expect(t.source.reread.mock.calls[0]).toEqual([{ showChecking: true }]);
     expect(t.runProductPurchase).toHaveBeenCalledTimes(1);
-    expect(t.source.markGranted).toHaveBeenCalledWith("citizenship");
+    expect(t.source.markGranted).toHaveBeenCalledWith(
+      "citizenship",
+      "test-account",
+    );
     expect(t.logEvent.mock.calls).toEqual([
       ["LoginRequested"],
       ["LoginSucceeded"],
@@ -567,7 +735,7 @@ describe("guest path (task 0495)", () => {
         await after(16_000, null); // a slow /intent
         const mayOpen = options?.mayOpenPaymentWindow?.() ?? true;
         guardAnswers.push(mayOpen);
-        return mayOpen ? "granted" : "not_opened";
+        return mayOpen ? GRANTED : "not_opened";
       });
 
       const flow = request(t);
@@ -589,7 +757,7 @@ describe("guest path (task 0495)", () => {
       const guardAnswers: boolean[] = [];
       t.runProductPurchase.mockImplementationOnce(async (_id, options) => {
         guardAnswers.push(options?.mayOpenPaymentWindow?.() ?? true);
-        return "granted";
+        return GRANTED;
       });
 
       await expect(request(t)).resolves.toBe("granted");
@@ -846,7 +1014,7 @@ describe("guest path (task 0495)", () => {
         })
         .mockImplementationOnce(async (_id, options) => {
           guardAnswers.push(options?.mayOpenPaymentWindow?.() ?? true);
-          return "granted";
+          return GRANTED;
         });
       const first = request(t);
       await advance(14_000);
@@ -1036,7 +1204,7 @@ describe("guest path (task 0495)", () => {
         await after(1_000, null);
         const mayOpen = options?.mayOpenPaymentWindow?.() ?? true;
         guardAnswers.push(mayOpen);
-        return mayOpen ? "granted" : "not_opened";
+        return mayOpen ? GRANTED : "not_opened";
       });
       const flow = request(t);
       await settle();
@@ -1058,7 +1226,7 @@ describe("guest path (task 0495)", () => {
       await settle();
 
       t.coordinator.surfaceClosed("citizenship");
-      paid.resolve("granted");
+      paid.resolve(GRANTED);
 
       await expect(flow).resolves.toBe("granted");
       t.coordinator.surfaceClosed("citizenship");

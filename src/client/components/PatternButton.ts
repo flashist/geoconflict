@@ -17,6 +17,9 @@ export class PatternButton extends LitElement {
   @property({ type: Function })
   onSelect?: (pattern: PlayerPattern | null) => void;
 
+  @property({ type: Boolean })
+  locked = false;
+
   createRenderRoot() {
     return this;
   }
@@ -34,6 +37,7 @@ export class PatternButton extends LitElement {
   }
 
   private handleClick() {
+    if (this.locked) return;
     if (this.pattern === null) {
       this.onSelect?.(null);
       return;
@@ -54,6 +58,7 @@ export class PatternButton extends LitElement {
         <button
           class="bg-white/90 border-2 border-black/10 rounded-lg cursor-pointer transition-all duration-200 w-full
                  hover:bg-white hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
+          ?disabled=${this.locked}
           @click=${this.handleClick}
         >
           <div class="text-sm font-bold text-gray-800 mb-1 text-center">

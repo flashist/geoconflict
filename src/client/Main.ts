@@ -72,7 +72,10 @@ import { logMatchEndAnalytics } from "./MatchStartAnalytics";
 import { NewsModal } from "./NewsModal";
 import { PrivateLobbyAccess } from "./PrivateLobbyAccess";
 import { reconcilePurchasesNow } from "./PaymentsReconciliation";
-import { getProductClientConfig } from "./ProductClientConfig";
+import {
+  getProductCatalogPrice,
+  getProductClientConfig,
+} from "./ProductClientConfig";
 import { runProductPurchase } from "./ProductPurchase";
 import {
   AUTO_CONTINUE_DEADLINE_MS,
@@ -222,9 +225,9 @@ class Client {
   private readonly purchaseCoordinator: PurchaseCoordinator =
     createPurchaseCoordinator({
       profileSource: getPurchaseProfileSource,
+      currentAccountId: () => FlashistFacade.instance.currentYandexAccountId(),
       runProductPurchase,
-      catalogPrice: (productId) =>
-        FlashistFacade.instance.getCatalogProduct(productId)?.price ?? null,
+      catalogPrice: getProductCatalogPrice,
       logUiTap: (tapElementId) =>
         FlashistFacade.instance.logUiTapEvent(tapElementId),
       openAuthDialog: () => FlashistFacade.instance.openYandexAuthDialog(),

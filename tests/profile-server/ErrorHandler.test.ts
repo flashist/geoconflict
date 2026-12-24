@@ -10,7 +10,6 @@ import express, {
   type Response,
 } from "express";
 import { Writable } from "stream";
-import request from "supertest";
 import winston from "winston";
 import { logger } from "../../src/profile-server/Logger";
 import {
@@ -18,6 +17,7 @@ import {
   profileErrorHandler,
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
+import { withSupertest } from "../util/withSupertest";
 
 const SECRET = "0271-error-handler-secret-0123456789abc";
 
@@ -99,10 +99,12 @@ describe("profileErrorHandler — over HTTP (body-parser client errors keep thei
       let body: unknown;
       let acao: string | undefined;
       const logs = await captureLogs(async () => {
-        const res = await request(app())
-          .post("/v1/login")
-          .set(headers)
-          .send('{"platform":"yandex_games","platformUserId":"zz0271"}');
+        const res = await withSupertest(app(), async (agent) =>
+          agent
+            .post("/v1/login")
+            .set(headers)
+            .send('{"platform":"yandex_games","platformUserId":"zz0271"}'),
+        );
         status = res.status;
         body = res.body;
         acao = res.headers["access-control-allow-origin"];
@@ -117,10 +119,12 @@ describe("profileErrorHandler — over HTTP (body-parser client errors keep thei
   );
 
   test("an unsupported charset on /internal/* → 415 with no CORS header", async () => {
-    const res = await request(app())
-      .post("/internal/v1/credit")
-      .set("Content-Type", "application/json; charset=latin1")
-      .send("{}");
+    const res = await withSupertest(app(), async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("Content-Type", "application/json; charset=latin1")
+        .send("{}"),
+    );
     expect(res.status).toBe(415);
     expect(res.headers["access-control-allow-origin"]).toBeUndefined();
   });
@@ -282,16 +286,16 @@ describe("profileErrorHandler — headers already sent, through real Express (re
     try {
       let completed = false;
       const logs = await captureLogs(async () => {
-        await request(app)
-          .get("/partial")
-          .then(
+        await withSupertest(app, async (agent) =>
+          agent.get("/partial").then(
             () => {
               completed = true;
             },
             () => {
               completed = false;
             },
-          );
+          ),
+        );
       });
       // The client never sees a cleanly finished response.
       expect(completed).toBe(false);

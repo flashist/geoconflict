@@ -959,3 +959,23 @@ The live enum is in `src/client/flashist/FlashistFacade.ts` (`flashistConstants.
 5. **Values/buckets** use the same casing as established: `Above30`, `mobile`, `android` (follow existing patterns within the category)
 6. **Enum keys** use `SCREAMING_SNAKE_CASE` — this is the internal TypeScript identifier and is independent of the event string
 7. **Never write event strings inline** — always use the enum key. This means a rename only requires changing one line.
+
+### Territory pattern purchases (0529)
+
+Product suffixes are `TerritoryPatternDiagonal`, `TerritoryPatternMountainRidge`, and `TerritoryPatternCircuitBoard`. The existing citizenship event names and semantics are preserved. Pattern offers and actual paid activation are disabled in the release configuration pending the separate release gate.
+
+| Event (append the product suffix) | Meaning |
+|---|---|
+| `Purchase:Offer:Shown:<P>` | Available price and purchase action rendered, once per product per picker opening |
+| `UI:Tap:<P>` | Purchase action accepted by the shared coordinator |
+| `Purchase:Login:Requested/Succeeded/Cancelled/ProfileFailed:<P>` | Shared guest login and continuation funnel |
+| `Purchase:Continue:Ready/NeedsTap:<P>` | Shared continuation; Ready value is elapsed milliseconds |
+| `Purchase:Blocked:AlreadyOwned/EarlierPurchasePending/CannotVerify/OtherProfile:<P>`, `Purchase:HeldOnOtherProfile:<P>` | Purchase blocked or held by another profile |
+| `Purchase:Started/Abandoned/Completed:<P>` | Payment frame attempt, incomplete flow, server-confirmed grant respectively |
+| `Purchase:Payment:Returned:<P>` | SDK returned a signed payload; server confirmation still pending |
+| `Purchase:Grant:Recovered:<P>` | Fresh grant reported by reconciliation; once per product per reconcile response |
+| `Purchase:RestartPrompt:Shown/Restart/Later:<P>` | Shared post-grant restart offer |
+| `Pattern:Selected:<P>` | Player chose a currently verified owned design |
+| `Pattern:Applied:<P>` | Actual local player's allowed pattern in a newly spawned match, with territory patterns displayed (excludes replay and reconnect) |
+
+Events contain registered product suffixes and no account, receipt, purchase payload or ownership-list data.

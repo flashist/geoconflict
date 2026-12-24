@@ -18,7 +18,7 @@ import {
 } from "./flashist/FlashistFacade";
 import { reconcilePurchases, type ReconcileResult } from "./PaymentsApiClient";
 import { getProductClientConfig } from "./ProductClientConfig";
-import { ensureSession } from "./ProfileSession";
+import { ensureSessionWithAccount, type Session } from "./ProfileSession";
 import { PURCHASE_OFFER_CHANGED_EVENT } from "./PurchaseOffer";
 
 /**
@@ -34,20 +34,38 @@ let hasScheduled = false;
 // Products this verified login paid for on another profile (ADR-126). Only
 // grows within a page: the server's answer cannot change without a merge.
 const heldElsewhereProducts = new Set<PaymentProductId>();
+let heldElsewhereAccount: string | null = null;
 
 /** Test seam — reset the once-per-session latch and the held-elsewhere store. */
 export function resetPaymentsReconciliationForTests(): void {
   hasScheduled = false;
   heldElsewhereProducts.clear();
+  heldElsewhereAccount = null;
 }
 
 /** What the reconcile said is held by another profile, this page load. */
 export function getHeldElsewhereProducts(): ReadonlySet<PaymentProductId> {
-  return heldElsewhereProducts;
+  return heldElsewhereAccount ===
+    FlashistFacade.instance.currentYandexAccountId()
+    ? heldElsewhereProducts
+    : new Set();
 }
 
-function recordHeldElsewhere(productIds: readonly PaymentProductId[]): void {
+function recordHeldElsewhere(
+  productIds: readonly PaymentProductId[],
+  accountId: string | null,
+): void {
+  if (
+    accountId === null ||
+    accountId !== FlashistFacade.instance.currentYandexAccountId()
+  )
+    return;
   let isChanged = false;
+  if (heldElsewhereAccount !== accountId) {
+    isChanged = heldElsewhereProducts.size > 0;
+    heldElsewhereProducts.clear();
+    heldElsewhereAccount = accountId;
+  }
   for (const productId of productIds) {
     if (heldElsewhereProducts.has(productId)) {
       continue;
@@ -67,6 +85,13 @@ type ReconcileOk = Extract<ReconcileResult, { kind: "ok" }>;
 
 // A box older than 0506 cannot say what was fresh: fall back to the old rule,
 // which re-fires on every load until that box is upgraded.
+function logRecoveredPatterns(reconciled: ReconcileOk): void {
+  for (const id of new Set(reconciled.grantedProductIds ?? [])) {
+    const analytics = getProductClientConfig(id).patternAnalytics;
+    if (analytics) flashist_logEventAnalytics(analytics.recovered);
+  }
+}
+
 function hasFreshGrant(reconciled: ReconcileOk): boolean {
   return reconciled.grantedTokens === null
     ? reconciled.processedTokens.length > 0
@@ -74,9 +99,9 @@ function hasFreshGrant(reconciled: ReconcileOk): boolean {
 }
 
 /** Never throws, never retries a failed login (login rule D3). */
-async function sessionTokenOrNull(): Promise<string | null> {
+async function sessionOrNull(): Promise<Session | null> {
   try {
-    return await ensureSession();
+    return await ensureSessionWithAccount();
   } catch {
     return null;
   }
@@ -114,25 +139,39 @@ async function runPaymentsReconciliation(): Promise<void> {
   if (facade.getPaymentsCatalogStatus() !== "ready") {
     return;
   }
+  const context = facade.paymentsContext();
+  if (context === null) return;
   const signed = await facade.getSignedPurchases();
   if (signed === null) {
     return; // No purchases pending (or payments unavailable) — nothing to do.
   }
   // Only so the server can answer `heldElsewhere`; a guest resolves null at once.
-  const sessionToken = await sessionTokenOrNull();
-  const reconciled = await reconcilePurchases(signed.signature, sessionToken);
+  const session = await sessionOrNull();
+  const caller =
+    session?.yandexId === context.accountId &&
+    facade.isPaymentsContextCurrent(context)
+      ? session
+      : null;
+  const reconciled = await reconcilePurchases(
+    signed.signature,
+    caller?.token ?? null,
+  );
   if (reconciled.kind !== "ok") {
     return;
   }
-  recordHeldElsewhere(reconciled.heldElsewhere);
+  const isCurrent = facade.isPaymentsContextCurrent(context);
+  if (isCurrent && caller !== null)
+    recordHeldElsewhere(reconciled.heldElsewhere, caller.yandexId);
   // The grants are committed the moment /reconcile responds — signal profile
   // consumers BEFORE consuming (review R3): a hung consumePurchase below must
   // not block the card's refresh and leave a live buy CTA on a player the
   // server just granted.
   if (hasFreshGrant(reconciled)) {
-    window.dispatchEvent(new CustomEvent(PURCHASES_RECONCILED_EVENT));
+    logRecoveredPatterns(reconciled);
+    if (isCurrent)
+      window.dispatchEvent(new CustomEvent(PURCHASES_RECONCILED_EVENT));
   }
-  await consumeAll(facade, reconciled.consumeTokens);
+  await consumeAll(facade, context, reconciled.consumeTokens);
 }
 
 /**
@@ -183,26 +222,44 @@ async function runReconcileNow(): Promise<ReconcileNowResult> {
   if (!(await facade.isCitizenshipSurfacesEnabled())) {
     return "failed";
   }
+  const context = facade.paymentsContext();
+  if (context === null) return "failed";
   const signed = await facade.getSignedPurchasesResult();
   if (signed.kind !== "signed") {
-    return signed.kind;
+    return facade.isPaymentsContextCurrent(context) ? signed.kind : "failed";
   }
   // The guest flow already resolved the session, so this starts no login.
-  const sessionToken = await sessionTokenOrNull();
-  const reconciled = await reconcilePurchases(signed.signature, sessionToken);
+  const session = await sessionOrNull();
+  const caller =
+    session?.yandexId === context.accountId &&
+    facade.isPaymentsContextCurrent(context)
+      ? session
+      : null;
+  const reconciled = await reconcilePurchases(
+    signed.signature,
+    caller?.token ?? null,
+  );
   if (reconciled.kind !== "ok") {
     return "failed";
   }
-  recordHeldElsewhere(reconciled.heldElsewhere);
+  const isCurrent = facade.isPaymentsContextCurrent(context);
+  if (isCurrent && caller !== null)
+    recordHeldElsewhere(reconciled.heldElsewhere, caller.yandexId);
   const isFreshGrant = hasFreshGrant(reconciled);
   if (isFreshGrant) {
+    logRecoveredPatterns(reconciled);
     // Signal before consuming, as the boot pass does (review R3 there).
-    window.dispatchEvent(new CustomEvent(PURCHASES_RECONCILED_EVENT));
+    if (isCurrent)
+      window.dispatchEvent(new CustomEvent(PURCHASES_RECONCILED_EVENT));
   }
-  void consumeAll(facade, reconciled.consumeTokens);
+  void consumeAll(facade, context, reconciled.consumeTokens);
+  if (!isCurrent || (session !== null && caller === null)) return "failed";
   if (reconciled.failedCount > 0) {
     return "pending_ungranted";
   }
+  // Recovery needs only the signature, but without a caller a receipt held
+  // by another profile cannot be ruled out before a new payment.
+  if (caller === null) return "failed";
   if (reconciled.heldElsewhere.length > 0) {
     return "held_elsewhere";
   }
@@ -211,9 +268,11 @@ async function runReconcileNow(): Promise<ReconcileNowResult> {
 
 async function consumeAll(
   facade: FlashistFacade,
+  context: NonNullable<ReturnType<FlashistFacade["paymentsContext"]>>,
   tokens: readonly string[],
 ): Promise<void> {
   for (const token of tokens) {
+    if (!facade.isPaymentsContextCurrent(context)) return;
     try {
       await facade.consumePurchase(token);
     } catch {

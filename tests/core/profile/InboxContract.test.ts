@@ -28,7 +28,7 @@ function templateMessage(overrides: Record<string, unknown> = {}) {
 
 describe("InboxContract", () => {
   describe("template keys", () => {
-    test("registers exactly the V1 keys plus name_change_cleared (task 0314) and citizenship_granted (task 0250)", () => {
+    test("registers the supported citizenship, name-change and pattern keys", () => {
       expect([...INBOX_TEMPLATE_KEYS]).toEqual([
         "citizenship_earned",
         "citizenship_paid",
@@ -36,6 +36,9 @@ describe("InboxContract", () => {
         "name_change_rejected",
         "name_change_cleared",
         "citizenship_granted",
+        "territory_pattern_diagonal",
+        "territory_pattern_mountain_ridge",
+        "territory_pattern_circuit_board",
       ]);
       for (const key of INBOX_TEMPLATE_KEYS) {
         expect(InboxTemplateKeySchema.safeParse(key).success).toBe(true);

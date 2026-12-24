@@ -6,11 +6,12 @@
 // (CLAUDE.md).
 
 import { Pool } from "pg";
-import request from "supertest";
+import type { Agent } from "supertest";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
 import { PlayerProfileRepository } from "../../src/profile-server/PlayerProfileRepository";
 import { createApp } from "../../src/profile-server/Routes";
 import { verifySessionToken } from "../../src/profile-server/SessionToken";
+import { withSupertest } from "../util/withSupertest";
 import { realProfileRepo, truncateProfileTables } from "./support/db";
 
 const RUN = process.env.RUN_DB_TESTS ? describe : describe.skip;
@@ -47,9 +48,11 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
   async function login(
     platformUserId: string,
   ): Promise<{ token: string; playerId: string }> {
-    const res = await request(app)
-      .post("/v1/login")
-      .send({ platform: "yandex_games", platformUserId });
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ platform: "yandex_games", platformUserId }),
+    );
     expect(res.status).toBe(200);
     const token: string = res.body.session.token;
     const verified = verifySessionToken(SECRET, token);
@@ -59,8 +62,8 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
     return { token, playerId: verified.claims.pid };
   }
 
-  const grant = (token: string, gameId: string) =>
-    request(app)
+  const grant = (agent: Agent, token: string, gameId: string) =>
+    agent
       .post("/v1/profile/rewarded-match-xp")
       .set("Authorization", `Bearer ${token}`)
       .send({ gameId });
@@ -88,7 +91,9 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
 
   test("no base credit → not_credited, nothing written", async () => {
     const { token, playerId } = await login("zz0491-none");
-    const res = await grant(token, "game-never-credited");
+    const res = await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-never-credited"),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "not_credited", xpAwarded: 0, xp: 0 });
     expect(await xpOf(playerId)).toBe(0);
@@ -100,7 +105,9 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
     await profiles.creditMatchXp("game-1", playerId, 3);
     expect(await xpOf(playerId)).toBe(3);
 
-    const res = await grant(token, "game-1");
+    const res = await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-1"),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "granted", xpAwarded: 3, xp: 6 });
     expect(await xpOf(playerId)).toBe(6);
@@ -112,9 +119,13 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
   test("a second call for the same match is a duplicate and adds nothing", async () => {
     const { token, playerId } = await login("zz0491-dup");
     await profiles.creditMatchXp("game-1", playerId, 1);
-    await grant(token, "game-1").expect(200);
+    await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-1").expect(200),
+    );
 
-    const second = await grant(token, "game-1");
+    const second = await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-1"),
+    );
     expect(second.status).toBe(200);
     expect(second.body).toEqual({ status: "duplicate", xpAwarded: 1, xp: 2 });
     expect(await xpOf(playerId)).toBe(2);
@@ -126,7 +137,9 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
     const other = await login("zz0491-other");
     await profiles.creditMatchXp("game-owned", owner.playerId, 1);
 
-    const res = await grant(other.token, "game-owned");
+    const res = await withSupertest(app, async (agent) =>
+      grant(agent, other.token, "game-owned"),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "not_credited", xpAwarded: 0, xp: 0 });
     expect(await xpOf(other.playerId)).toBe(0);
@@ -142,7 +155,9 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
     await profiles.creditMatchXp("game-last", playerId, 2);
     expect(await xpOf(playerId)).toBe(99);
 
-    const res = await grant(token, "game-last");
+    const res = await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-last"),
+    );
     // Every citizen reads exactly 100 to an unverified caller (task 0250 S1);
     // the store holds the true 101.
     expect(res.body).toEqual({ status: "granted", xpAwarded: 2, xp: 100 });
@@ -157,7 +172,9 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
 
     // A later grant for an already-citizen must not send a second message.
     await profiles.creditMatchXp("game-after", playerId, 1);
-    await grant(token, "game-after").expect(200);
+    await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-after").expect(200),
+    );
     expect(await xpOf(playerId)).toBe(103);
 
     const countMessages = async () => {
@@ -184,8 +201,8 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
       const { token, playerId } = await login(`zz0491-race-${i}`);
       await profiles.creditMatchXp("game-race", playerId, 1);
       const [a, b] = await Promise.all([
-        grant(token, "game-race"),
-        grant(token, "game-race"),
+        withSupertest(app, async (agent) => grant(agent, token, "game-race")),
+        withSupertest(app, async (agent) => grant(agent, token, "game-race")),
       ]);
       expect([a.status, b.status]).toEqual([200, 200]);
       expect([a.body.status, b.body.status].sort()).toEqual([
@@ -200,14 +217,18 @@ RUN("rewarded-ad match XP grant over real Postgres (integration)", () => {
   test("player erasure cascades to the rewarded ledger", async () => {
     const { token, playerId } = await login("zz0491-erased");
     await profiles.creditMatchXp("game-1", playerId, 1);
-    await grant(token, "game-1").expect(200);
+    await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-1").expect(200),
+    );
     expect(await rewardedRows(playerId)).toHaveLength(1);
 
     await pool.query("DELETE FROM players WHERE id = $1", [playerId]);
     expect(await rewardedRows()).toEqual([]);
 
     // The token outlives its player: 404, nothing written.
-    const res = await grant(token, "game-1");
+    const res = await withSupertest(app, async (agent) =>
+      grant(agent, token, "game-1"),
+    );
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "not_found" });
     expect(await rewardedRows()).toEqual([]);

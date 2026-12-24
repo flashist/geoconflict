@@ -19,12 +19,16 @@ import { TerritoryPatternsModal } from "../../src/client/TerritoryPatternsModal"
 import {
   fetchCosmetics,
   loadSelectedPattern,
+  paidPatternProduct,
   verifiedPatternProducts,
 } from "../../src/client/Cosmetics";
 import type { PurchaseProfileSnapshot } from "../../src/client/PurchaseOffer";
 import { UserSettings } from "../../src/core/game/UserSettings";
 import type { Cosmetics } from "../../src/core/CosmeticSchemas";
 import { PATTERN_ACCESS_POLICY } from "../../src/core/PatternAccess";
+import { FlashistFacade } from "../../src/client/flashist/FlashistFacade";
+import { setPurchaseCoordinator } from "../../src/client/PurchaseCoordinator";
+import { PRODUCT_DEFINITIONS } from "../../src/core/profile/PaymentsContract";
 
 const catalog: Cosmetics = {
   patterns: Object.fromEntries(
@@ -122,14 +126,11 @@ describe("pattern preferences", () => {
   );
 
   test.each([
-    "pattern:diagonal",
-    "pattern:mountain_ridge",
-    "pattern:circuit_board",
     "pattern:stripes_v:fake_palette",
     "stripes_v:",
     "stripes_v:extra:field",
     "pattern:constructor",
-  ])("rejects disabled or malformed preference %s", (ref) => {
+  ])("rejects malformed preference %s", (ref) => {
     settings.setSelectedPatternName(ref);
     expect(settings.getSelectedPatternSelection()).toBeUndefined();
     expect(
@@ -137,12 +138,30 @@ describe("pattern preferences", () => {
     ).toBeNull();
   });
 
-  test("a future paid mapping uses only the exact verified owner product", () => {
-    jest.replaceProperty(PATTERN_ACCESS_POLICY, "diagonal", {
-      kind: "paid",
-      enabled: true,
-      productId: "test-product",
-    });
+  test.each(["diagonal", "mountain_ridge", "circuit_board"])(
+    "rejects explicitly disabled preference %s even for an owner",
+    (patternName) => {
+      const rule = PATTERN_ACCESS_POLICY[patternName]!;
+      jest.replaceProperty(PATTERN_ACCESS_POLICY, patternName, {
+        ...rule,
+        enabled: false,
+      });
+      settings.setSelectedPatternName(`pattern:${patternName}`);
+      expect(settings.getSelectedPatternSelection()).toBeUndefined();
+      expect(
+        settings.getSelectedPatternName(catalog, [
+          `territory_pattern_${patternName}`,
+        ]),
+      ).toBeNull();
+    },
+  );
+
+  test("a withdrawn paid pattern uses only the exact verified owner product", () => {
+    jest.replaceProperty(
+      PRODUCT_DEFINITIONS.territory_pattern_diagonal,
+      "saleEnabled",
+      false,
+    );
     settings.setSelectedPatternName("pattern:diagonal");
     expect(settings.getSelectedPatternSelection()).toEqual({
       patternName: "diagonal",
@@ -151,7 +170,10 @@ describe("pattern preferences", () => {
     expect(
       settings.getSelectedPatternName(catalog, ["other-product"]),
     ).toBeNull();
-    expect(settings.getSelectedPatternName(catalog, ["test-product"])).toEqual({
+    expect(paidPatternProduct("diagonal")).toBe("territory_pattern_diagonal");
+    expect(
+      settings.getSelectedPatternName(catalog, ["territory_pattern_diagonal"]),
+    ).toEqual({
       name: "diagonal",
       patternData: catalog.patterns.diagonal.pattern,
     });
@@ -202,7 +224,9 @@ describe("pattern preferences", () => {
         patternData: catalog.patterns.stripes_v.pattern,
       });
       expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(localStorage.getItem("territoryPattern")).toBe("pattern:stripes_v");
+      expect(localStorage.getItem("territoryPattern")).toBe(
+        "pattern:stripes_v",
+      );
     } finally {
       rejectRefresh(new Error("offline"));
       await expect(refresh).resolves.toEqual(catalog);
@@ -250,6 +274,91 @@ describe("verified owner snapshot", () => {
 });
 
 describe("territory pattern picker", () => {
+  test("the flag hides the offer and stale CTA, while a verified owner can still select", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => catalog });
+    const facade = FlashistFacade.instance;
+    jest.replaceProperty(facade, "yaGamesAvailable", true);
+    jest.spyOn(facade, "isYandexDegraded").mockReturnValue(false);
+    jest
+      .spyOn(facade, "isCitizenshipSurfacesEnabledSync")
+      .mockReturnValue(true);
+    const flag = jest
+      .spyOn(facade, "isTerritoryPatternsPurchaseUiEnabledSync")
+      .mockReturnValue(true);
+    jest.spyOn(facade, "getCatalogProduct").mockReturnValue({
+      id: "territory_pattern_diagonal",
+      title: "Diagonal",
+      description: "",
+      imageURI: "",
+      price: "499 YAN",
+      priceValue: "499",
+      priceCurrencyCode: "YAN",
+      getPriceCurrencyImage: () => "",
+    });
+    const requestPurchase = jest.fn().mockResolvedValue("error");
+    setPurchaseCoordinator({
+      requestPurchase,
+      currentState: () => "idle",
+      surfaceClosed: jest.fn(),
+    });
+    let profile: PurchaseProfileSnapshot["profile"] = null;
+    const card = Object.assign(document.createElement("citizenship-card"), {
+      snapshot: (): PurchaseProfileSnapshot => ({
+        isRevealed: true,
+        isChecking: false,
+        profile,
+        paidGrantConfirmed: false,
+        grantedThisPage: new Set(),
+        heldElsewhere: new Set(),
+        canLogIn: true,
+      }),
+    });
+    const modal = new TerritoryPatternsModal();
+    document.body.append(card, modal);
+    try {
+      await modal.open();
+      await modal.updateComplete;
+      const cta = modal.querySelector<HTMLButtonElement>(
+        "[data-pattern-offer=territory_pattern_diagonal]",
+      )!;
+      expect(cta.textContent).toContain("499 YAN");
+      flag.mockReturnValue(false);
+      cta.click();
+      expect(requestPurchase).not.toHaveBeenCalled();
+      modal.requestUpdate();
+      await modal.updateComplete;
+      expect(modal.querySelectorAll("pattern-button")).toHaveLength(4);
+      expect(modal.querySelector("[data-pattern-offer]")).toBeNull();
+      profile = {
+        isCitizen: true,
+        isAuthoritative: true,
+        isVerifiedRead: true,
+        isPaidCitizen: true,
+        xp: 0,
+        entitlements: ["territory_pattern_diagonal"],
+      };
+      modal.requestUpdate();
+      await modal.updateComplete;
+      const owned = Array.from(
+        modal.querySelectorAll<PatternButton>("pattern-button"),
+      ).find((button) => button.pattern?.name === "diagonal")!;
+      await owned.updateComplete;
+      expect(owned.locked).toBe(false);
+      expect(modal.querySelector("[data-pattern-offer]")).toBeNull();
+      owned.querySelector("button")!.click();
+      expect(localStorage.getItem("territoryPattern")).toBe("pattern:diagonal");
+    } finally {
+      modal.remove();
+      card.remove();
+      setPurchaseCoordinator(null);
+      global.fetch = originalFetch;
+      localStorage.clear();
+      jest.restoreAllMocks();
+    }
+  });
   test("guest sees only default and free designs, clicks to preview and reset", async () => {
     const originalFetch = global.fetch;
     global.fetch = jest

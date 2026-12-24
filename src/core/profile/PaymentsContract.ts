@@ -18,8 +18,13 @@ import { z } from "zod";
  * See ai-agents/tasks/backlog/0019-yandex-payments-impl/brief.md.
  */
 
-/** Product ids sellable through Yandex payments. Extend here (one place) only. */
-export const PAYMENT_PRODUCT_IDS = ["citizenship"] as const;
+/** Registered product ids; sale availability is independent of durable grants. */
+export const PAYMENT_PRODUCT_IDS = [
+  "citizenship",
+  "territory_pattern_diagonal",
+  "territory_pattern_mountain_ridge",
+  "territory_pattern_circuit_board",
+] as const;
 export const PaymentProductIdSchema = z.enum(PAYMENT_PRODUCT_IDS);
 export type PaymentProductId = z.infer<typeof PaymentProductIdSchema>;
 
@@ -45,9 +50,15 @@ export function isPermanentProductKind(kind: ProductKind): boolean {
 /** Keyed by the id union, so a product added above without a definition fails to compile. */
 export const PRODUCT_DEFINITIONS: Record<
   PaymentProductId,
-  { kind: ProductKind }
+  { kind: ProductKind; saleEnabled: boolean }
 > = {
-  citizenship: { kind: "citizenship" },
+  citizenship: { kind: "citizenship", saleEnabled: true },
+  territory_pattern_diagonal: { kind: "durable_item", saleEnabled: true },
+  territory_pattern_mountain_ridge: {
+    kind: "durable_item",
+    saleEnabled: true,
+  },
+  territory_pattern_circuit_board: { kind: "durable_item", saleEnabled: true },
 };
 
 /**
@@ -106,16 +117,17 @@ export type PurchaseCompleteResponse = z.infer<
  */
 export const PurchaseReconcileRequestSchema = z.object({
   signature: z.string().min(1).max(65_536),
+  supportsTerritoryPatterns: z.boolean().optional(),
 });
 export type PurchaseReconcileRequest = z.infer<
   typeof PurchaseReconcileRequestSchema
 >;
 
 /**
- * `processedTokens` keeps its pre-0506 meaning for clients that predate it: every
- * token granted now or already in the ledger, which those clients consume. A client
- * built for 0506 (ADR-126) reads the three optional lists instead; each is absent
- * from a box older than 0506.
+ * Older clients may consume every token in `processedTokens`, so new pattern
+ * receipts are excluded unless the caller declares pattern support. Clients
+ * built since 0506 (ADR-126) consume only `consumeTokens`. The additional lists
+ * are optional for compatibility with older servers.
  */
 export const PurchaseReconcileResponseSchema = z.object({
   processedTokens: z.array(z.string().min(1)),
@@ -124,6 +136,8 @@ export const PurchaseReconcileResponseSchema = z.object({
   failedCount: z.number().int().nonnegative().optional(),
   /** Fresh grants in THIS call only — the one "something was granted" signal. */
   grantedTokens: z.array(z.string().min(1)).optional(),
+  /** Distinct registered products freshly granted in this reconciliation. */
+  grantedProductIds: z.array(PaymentProductIdSchema).optional(),
   /** The only tokens a new client may consume. */
   consumeTokens: z.array(z.string().min(1)).optional(),
   /**

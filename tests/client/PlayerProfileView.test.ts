@@ -88,6 +88,7 @@ function stubFetch(status: number, body: unknown): jest.Mock {
 }
 
 const ZERO_STATE = {
+  accountId: "yandex-123",
   displayName: YANDEX_NAME,
   xp: 0,
   isCitizen: false,
@@ -142,6 +143,7 @@ describe("loadPlayerProfileView", () => {
     );
 
     await expect(loadPlayerProfileView()).resolves.toEqual({
+      accountId: "yandex-123",
       displayName: "Генерал",
       xp: 1200,
       isCitizen: true,
@@ -167,6 +169,7 @@ describe("loadPlayerProfileView", () => {
     stubFetch(200, publicProfile({ display_name: null, xp: 40 }));
 
     await expect(loadPlayerProfileView()).resolves.toEqual({
+      accountId: "yandex-123",
       displayName: YANDEX_NAME,
       xp: 40,
       isCitizen: false,
@@ -292,7 +295,10 @@ describe("loadPlayerProfileView", () => {
     getYandexUniqueId.mockResolvedValue(null);
     const fetchMock = stubFetch(200, publicProfile());
 
-    await expect(loadPlayerProfileView()).resolves.toEqual(ZERO_STATE);
+    await expect(loadPlayerProfileView()).resolves.toEqual({
+      ...ZERO_STATE,
+      accountId: null,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -311,6 +317,7 @@ describe("loadPlayerProfileView", () => {
     stubFetch(404, { error: "not_found" });
 
     await expect(loadPlayerProfileView()).resolves.toEqual({
+      accountId: "yandex-123",
       displayName: "",
       xp: 0,
       isCitizen: false,
@@ -337,6 +344,7 @@ describe("loadPlayerProfileView", () => {
         }),
       );
       await expect(loadPlayerProfileView()).resolves.toEqual({
+        accountId: "yandex-123",
         displayName: "Commander",
         // The owner view's TRUE xp, not the equalized 100.
         xp: 30,
@@ -562,6 +570,7 @@ describe("Citizenship:Earned:XP transition detection", () => {
       );
 
       await expect(loadPlayerProfileView()).resolves.toEqual({
+        accountId: "yandex-123",
         displayName: "Commander",
         xp: 1000,
         isCitizen: true,
@@ -685,6 +694,7 @@ describe("Citizenship:Earned:XP transition detection", () => {
         throw new Error("storage disabled");
       });
       await expect(loadWith(earned({ xp: 1000 }))).resolves.toEqual({
+        accountId: "yandex-123",
         displayName: "Commander",
         xp: 1000,
         isCitizen: true,

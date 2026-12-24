@@ -1,5 +1,10 @@
 import { Cosmetics, CosmeticsSchema } from "../core/CosmeticSchemas";
 import { UserSettings } from "../core/game/UserSettings";
+import { getPatternAccess } from "../core/PatternAccess";
+import {
+  PaymentProductIdSchema,
+  type PaymentProductId,
+} from "../core/profile/PaymentsContract";
 import type { PurchaseProfileSource } from "./PurchaseCoordinator";
 import type { PurchaseProfileSnapshot } from "./PurchaseOffer";
 
@@ -92,6 +97,15 @@ export function verifiedPatternProducts(
     return [];
   }
   return profile.entitlements ?? [];
+}
+
+export function paidPatternProduct(
+  patternName: string,
+): PaymentProductId | null {
+  const access = getPatternAccess({ patternName });
+  if (access?.kind !== "paid") return null;
+  const product = PaymentProductIdSchema.safeParse(access.productId);
+  return product.success ? product.data : null;
 }
 
 export async function loadSelectedPattern(settings: UserSettings) {

@@ -131,7 +131,26 @@ export class CitizenshipCard
   extends LitElement
   implements PurchaseProfileSource
 {
-  @state() private profile: PlayerProfileView | null = null;
+  @state() private appliedProfile: PlayerProfileView | null = null;
+
+  private get profile(): PlayerProfileView | null {
+    const accountId = FlashistFacade.instance.currentYandexAccountId();
+    const profile = this.appliedProfile;
+    if (profile === null || profile.accountId === accountId) return profile;
+    if (accountId === null) return null;
+    return {
+      accountId,
+      displayName: "",
+      xp: 0,
+      isCitizen: false,
+      isAuthoritative: false,
+      nameChange: null,
+      approvedName: null,
+      isPaidCitizen: false,
+      isVerifiedRead: false,
+      entitlements: null,
+    };
+  }
 
   // Gated by the "citizenship_ui" Yandex experiment flag: the card renders
   // nothing (and fires no analytics) until the flag is confirmed enabled.
@@ -146,8 +165,19 @@ export class CitizenshipCard
   // Set the moment the SERVER confirms a paid grant. Forces the citizen
   // presentation even when the follow-up profile re-fetch fails — a stale buy
   // button after a committed grant invites a second real charge.
-  @state() private paidGrantConfirmed = false;
-  private readonly grantedThisPage = new Set<PaymentProductId>();
+  private readonly grantsByAccount = new Map<string, Set<PaymentProductId>>();
+
+  private get grantedThisPage(): ReadonlySet<PaymentProductId> {
+    const accountId = FlashistFacade.instance.currentYandexAccountId();
+    return (
+      (accountId === null ? undefined : this.grantsByAccount.get(accountId)) ??
+      new Set()
+    );
+  }
+
+  private get paidGrantConfirmed(): boolean {
+    return this.grantedThisPage.size > 0;
+  }
 
   // Name change (task 0067). `nameEditing` is the only local UI state; the
   // pending / rejected states are read from the server profile, never latched
@@ -350,15 +380,21 @@ export class CitizenshipCard
       return; // superseded: settle normally, apply nothing
     }
     this.newestAppliedProfileRead = readNumber;
-    this.profile = profile;
+    this.appliedProfile = profile;
+    const currentProfile = this.profile;
     this.publishCitizenshipStatus();
     // Task 0248: the interstitial-ad gate reads this. Every applied read
     // republishes it — a failed read publishes false, so ads come back (fail
     // open). Verified paid reads only; `paidGrantConfirmed` is deliberately not
     // used here (ADR-116 Decision 4): the post-purchase re-read carries it.
-    publishPaidCitizenship(derivePaidCitizenship(profile));
+    publishPaidCitizenship(
+      derivePaidCitizenship(currentProfile),
+      currentProfile?.accountId ?? null,
+    );
     // Task 0397: the session status line reads this (display-only).
-    publishProfileVerificationStatus(deriveProfileVerificationStatus(profile));
+    publishProfileVerificationStatus(
+      deriveProfileVerificationStatus(currentProfile),
+    );
     reportCitizenshipNoticeShown(this.currentNotice());
     this.publishApprovedName();
     this.requestUpdate();
@@ -371,9 +407,14 @@ export class CitizenshipCard
    */
   private currentNotice(): CitizenshipNotice {
     return deriveCitizenshipNotice({
-      verificationStatus: getProfileVerificationStatus(),
+      verificationStatus:
+        this.appliedProfile !== this.profile
+          ? deriveProfileVerificationStatus(this.profile)
+          : getProfileVerificationStatus(),
       isCitizen: this.isCitizenNow(),
-      isPaidCitizen: isCurrentPlayerPaidCitizen(),
+      isPaidCitizen: isCurrentPlayerPaidCitizen(
+        FlashistFacade.instance.currentYandexAccountId(),
+      ),
       restartedAfterReadFailure: wasRestartedAfterProfileReadFailure(
         this.sessionStorageOrNull(),
       ),
@@ -562,9 +603,14 @@ export class CitizenshipCard
   }
 
   /** PurchaseProfileSource: a server-confirmed grant, before its re-read lands. */
-  public markGranted(productId: PaymentProductId): void {
-    this.paidGrantConfirmed = true;
-    this.grantedThisPage.add(productId);
+  public markGranted(productId: PaymentProductId, accountId: string): void {
+    let grants = this.grantsByAccount.get(accountId);
+    if (grants === undefined) {
+      grants = new Set();
+      this.grantsByAccount.set(accountId, grants);
+    }
+    grants.add(productId);
+    if (accountId !== FlashistFacade.instance.currentYandexAccountId()) return;
     this.publishCitizenshipStatus();
     this.requestUpdate();
   }
@@ -581,8 +627,10 @@ export class CitizenshipCard
       paidGrantConfirmed: this.paidGrantConfirmed,
       // Task 0409: the same two published values as the 0397 status line and
       // the 0248 ad gate — never a second source.
-      isVerifiedRead: getProfileVerificationStatus() === "verified",
-      isPaidCitizen: isCurrentPlayerPaidCitizen(),
+      isVerifiedRead: this.profile?.isVerifiedRead === true,
+      isPaidCitizen: isCurrentPlayerPaidCitizen(
+        FlashistFacade.instance.currentYandexAccountId(),
+      ),
       canLogIn: facade.yaGamesAvailable && !facade.isYandexDegraded(),
       productPrice: product === null ? null : product.price,
       heldElsewhere: getHeldElsewhereProducts(),

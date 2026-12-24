@@ -9,6 +9,11 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   flashist_logEventAnalytics: jest.fn(),
   FlashistFacade: {
     instance: {
+      currentYandexAccountId: jest.fn().mockReturnValue("test-account"),
+      paymentsContext: jest
+        .fn()
+        .mockReturnValue({ accountId: "test-account", generation: 1 }),
+      isPaymentsContextCurrent: jest.fn().mockReturnValue(true),
       purchaseCatalogItem: jest.fn(),
       consumePurchase: jest.fn(),
     },
@@ -38,6 +43,7 @@ jest.mock("../../src/client/ProductClientConfig", () => {
     getProductClientConfig: jest.fn((productId: string) =>
       configFor(productId === "citizenship" ? "Citizenship" : "TestItem"),
     ),
+    getProductCatalogPrice: jest.fn(),
   };
 });
 
@@ -59,6 +65,7 @@ import {
   resetPlatformDialogPresenceForTests,
 } from "../../src/client/PlatformDialogPresence";
 import { runProductPurchase } from "../../src/client/ProductPurchase";
+import { getProductCatalogPrice } from "../../src/client/ProductClientConfig";
 
 const TEST_ITEM = "test_item" as unknown as PaymentProductId;
 
@@ -85,7 +92,11 @@ describe("runProductPurchase", () => {
     resetPlatformDialogPresenceForTests();
     signals = [];
     window.addEventListener(CITIZENSHIP_GRANTED_MID_SESSION_EVENT, onSignal);
-    createIntent.mockResolvedValue({ kind: "ok", intentId: "intent-1" });
+    createIntent.mockResolvedValue({
+      kind: "ok",
+      intentId: "intent-1",
+      accountId: "test-account",
+    });
     purchaseCatalogItem.mockResolvedValue({ signature: "sig.payload" });
     complete.mockResolvedValue({
       success: true,
@@ -93,14 +104,99 @@ describe("runProductPurchase", () => {
       consume: true,
     });
     consumePurchase.mockResolvedValue(undefined);
+    (getProductCatalogPrice as jest.Mock).mockReturnValue("499 YAN");
   });
 
   afterEach(() => {
     window.removeEventListener(CITIZENSHIP_GRANTED_MID_SESSION_EVENT, onSignal);
   });
 
+  it.each([
+    "territory_pattern_diagonal",
+    "territory_pattern_mountain_ridge",
+    "territory_pattern_circuit_board",
+  ] as const)(
+    "blocks a new %s purchase before intent and before payment",
+    async (id) => {
+      const price = getProductCatalogPrice as jest.Mock;
+      price.mockReturnValue(null);
+      await expect(runProductPurchase(id)).resolves.toBe("not_opened");
+      expect(createIntent).not.toHaveBeenCalled();
+      price.mockReturnValueOnce("499 YAN");
+      await expect(runProductPurchase(id)).resolves.toBe("not_opened");
+      expect(createIntent).toHaveBeenCalledWith(id);
+      expect(purchaseCatalogItem).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
+      expect(loggedEvents()).toEqual([]);
+    },
+  );
+
+  it("completes a signed pattern receipt even when the gate closes during payment", async () => {
+    purchaseCatalogItem.mockImplementationOnce(async () => {
+      (getProductCatalogPrice as jest.Mock).mockReturnValue(null);
+      return { signature: "sig.payload" };
+    });
+    await expect(
+      runProductPurchase("territory_pattern_diagonal"),
+    ).resolves.toEqual({
+      kind: "granted",
+      accountId: "test-account",
+    });
+    expect(purchaseCatalogItem).toHaveBeenCalledWith(
+      "territory_pattern_diagonal",
+      "intent-1",
+    );
+    expect(complete).toHaveBeenCalledWith("sig.payload");
+  });
+
+  it("does not use the pattern gate for an ordinary citizenship purchase", async () => {
+    (getProductCatalogPrice as jest.Mock).mockReturnValue(null);
+    await expect(runProductPurchase("citizenship")).resolves.toEqual({
+      kind: "granted",
+      accountId: "test-account",
+    });
+    expect(getProductCatalogPrice).not.toHaveBeenCalled();
+  });
+
+  it("refuses to pay when the intent belongs to a different session account", async () => {
+    createIntent.mockResolvedValue({
+      kind: "ok",
+      intentId: "intent-A",
+      accountId: "A",
+    });
+    await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("not_opened");
+    expect(purchaseCatalogItem).not.toHaveBeenCalled();
+    expect(loggedEvents()).toEqual([]);
+  });
+
+  it("completes a paid receipt after a known switch but scopes completion to the intent", async () => {
+    const facade = FlashistFacade.instance;
+    const current = facade.currentYandexAccountId as jest.Mock;
+    const contextCurrent = facade.isPaymentsContextCurrent as jest.Mock;
+    complete.mockImplementationOnce(async () => {
+      current.mockReturnValue("B");
+      contextCurrent.mockReturnValue(false);
+      return { success: true, purchaseToken: "token", consume: true };
+    });
+    try {
+      await expect(runProductPurchase(TEST_ITEM)).resolves.toEqual({
+        kind: "granted",
+        accountId: "test-account",
+      });
+      expect(complete).toHaveBeenCalledWith("sig.payload");
+      expect(signals).toEqual([]);
+      expect(consumePurchase).not.toHaveBeenCalled();
+    } finally {
+      current.mockReturnValue("test-account");
+      contextCurrent.mockReturnValue(true);
+    }
+  });
+
   it("uses the product's id and its configured analytics", async () => {
-    await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("granted");
+    await expect(runProductPurchase(TEST_ITEM)).resolves.toEqual({
+      kind: "granted",
+      accountId: "test-account",
+    });
 
     expect(createIntent).toHaveBeenCalledWith(TEST_ITEM);
     expect(purchaseCatalogItem).toHaveBeenCalledWith(TEST_ITEM, "intent-1");
@@ -123,7 +219,10 @@ describe("runProductPurchase", () => {
         ...(fromBox === undefined ? {} : { becamePaidCitizen: fromBox }),
       });
 
-      await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("granted");
+      await expect(runProductPurchase(TEST_ITEM)).resolves.toEqual({
+        kind: "granted",
+        accountId: "test-account",
+      });
 
       expect(signals).toEqual([
         {
@@ -149,7 +248,10 @@ describe("runProductPurchase", () => {
   );
 
   it("409 already_owned: already_owned, no frame, no Started, no restart offer", async () => {
-    createIntent.mockResolvedValue({ kind: "already_owned" });
+    createIntent.mockResolvedValue({
+      kind: "already_owned",
+      accountId: "test-account",
+    });
 
     await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("already_owned");
 
@@ -196,7 +298,7 @@ describe("runProductPurchase", () => {
   it("mayOpenPaymentWindow true → the purchase as before", async () => {
     await expect(
       runProductPurchase(TEST_ITEM, { mayOpenPaymentWindow: () => true }),
-    ).resolves.toBe("granted");
+    ).resolves.toEqual({ kind: "granted", accountId: "test-account" });
 
     expect(purchaseCatalogItem).toHaveBeenCalledTimes(1);
     expect(loggedEvents()).toEqual([
@@ -229,7 +331,10 @@ describe("runProductPurchase", () => {
   it("consume is not awaited: a hung consume still returns granted and fires the offer", async () => {
     consumePurchase.mockImplementation(() => new Promise(() => {}));
 
-    await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("granted");
+    await expect(runProductPurchase(TEST_ITEM)).resolves.toEqual({
+      kind: "granted",
+      accountId: "test-account",
+    });
 
     expect(consumePurchase).toHaveBeenCalledWith("tok-1");
     expect(signals).toHaveLength(1);
@@ -249,7 +354,10 @@ describe("runProductPurchase", () => {
         ...(consume === undefined ? {} : { consume }),
       });
 
-      await expect(runProductPurchase(TEST_ITEM)).resolves.toBe("granted");
+      await expect(runProductPurchase(TEST_ITEM)).resolves.toEqual({
+        kind: "granted",
+        accountId: "test-account",
+      });
 
       expect(consumePurchase).not.toHaveBeenCalled();
       expect(loggedEvents()).toEqual([
@@ -271,7 +379,7 @@ describe("runProductPurchase", () => {
     const seen: boolean[] = [];
     createIntent.mockImplementation(async () => {
       seen.push(isPlatformDialogOpen());
-      return { kind: "ok", intentId: "intent-1" };
+      return { kind: "ok", intentId: "intent-1", accountId: "test-account" };
     });
     complete.mockImplementation(async () => {
       seen.push(isPlatformDialogOpen());

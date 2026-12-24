@@ -83,6 +83,9 @@ export function deriveOfferForKind(
   if (!snapshot.isRevealed || snapshot.isChecking) {
     return { kind: "checking" };
   }
+  if (kind === "durable_item" && snapshot.grantedThisPage.has(productId)) {
+    return { kind: "owned" };
+  }
   const profile = snapshot.profile;
   if (profile === null) {
     return { kind: "guest", canLogIn: snapshot.canLogIn, price: catalogPrice };
@@ -90,7 +93,7 @@ export function deriveOfferForKind(
   const offer =
     kind === "citizenship"
       ? deriveCitizenshipKindOffer(profile, snapshot, catalogPrice)
-      : deriveDurableItemOffer(productId, profile, snapshot, catalogPrice);
+      : deriveDurableItemOffer(productId, profile, catalogPrice);
   // Only a would-be Buy: owned, unknown and failed reads keep their answer.
   return offer.kind === "buy" && snapshot.heldElsewhere.has(productId)
     ? { kind: "held_elsewhere" }
@@ -131,16 +134,12 @@ function deriveCitizenshipKindOffer(
 function deriveDurableItemOffer(
   productId: PaymentProductId,
   profile: SnapshotProfile,
-  snapshot: PurchaseProfileSnapshot,
   catalogPrice: string | null,
 ): PurchaseOffer {
-  if (snapshot.grantedThisPage.has(productId)) {
-    return { kind: "owned" };
-  }
   if (!profile.isAuthoritative) {
     return { kind: "read_failed" };
   }
-  if (profile.entitlements !== null) {
+  if (profile.isVerifiedRead && profile.entitlements !== null) {
     return profile.entitlements.includes(productId)
       ? { kind: "owned" }
       : buyOrNoProduct(profile, catalogPrice);

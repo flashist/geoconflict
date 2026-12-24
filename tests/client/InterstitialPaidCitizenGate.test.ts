@@ -31,6 +31,7 @@ function makeFacade(
 ): FlashistFacade {
   return Object.assign(Object.create(FlashistFacade.prototype), {
     yandexGamesSDK,
+    currentYandexAccountId: () => "test-account",
     citizenshipSurfacesSnapshot,
   }) as FlashistFacade;
 }
@@ -88,8 +89,18 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
     ).toBe("Ad:InterstitialSuppressed:PaidCitizen");
   });
 
+  it("shows ads after a known switch away from the read's paid account", async () => {
+    publishPaidCitizenship(true, "test-account");
+    const sdk = makeShowingSdk();
+    const facade = makeFacade(sdk, true);
+    jest.spyOn(facade, "currentYandexAccountId").mockReturnValue("B");
+    await facade.showInterstitial();
+    expect(sdk.adv.showFullscreenAdv).toHaveBeenCalledTimes(1);
+    expect(suppressedCalls()).toHaveLength(0);
+  });
+
   it("paid + surfaces on: no ad requested, resolves false, one suppression event", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, true);
 
@@ -106,7 +117,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("fires one suppression event per suppressed request", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const facade = makeFacade(makeShowingSdk(), true);
 
     await facade.showInterstitial();
@@ -116,7 +127,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("paid + surfaces off (kill switch): the ad is requested", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, false);
 
@@ -128,7 +139,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("paid + snapshot never primed (bare facade): the ad is requested", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = Object.assign(Object.create(FlashistFacade.prototype), {
       yandexGamesSDK: sdk,
@@ -141,7 +152,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("not paid: the ad is requested", async () => {
-    publishPaidCitizenship(false);
+    publishPaidCitizenship(false, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, true);
 
@@ -165,7 +176,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   it("earned-only citizen (publishes false): the ad is requested", async () => {
     // The card derives false for an earned-only citizen
     // (derivePaidCitizenship, covered in CitizenshipStatus.test.ts).
-    publishPaidCitizenship(false);
+    publishPaidCitizenship(false, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, true);
 
@@ -176,7 +187,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("no SDK + paid: resolves undefined, no suppression event", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const facade = makeFacade(undefined, true);
 
     await expect(facade.showInterstitial()).resolves.toBeUndefined();
@@ -185,7 +196,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   });
 
   it("the check throwing fails open: the ad is requested", async () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, true);
     jest
@@ -209,7 +220,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
     addErrorEvent.mockImplementation(() => {
       throw new Error("error event failed");
     });
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = makeFacade(sdk, true);
 

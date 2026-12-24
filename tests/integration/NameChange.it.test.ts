@@ -10,7 +10,7 @@
 // `playerId`. Rows are read back by player_id.
 
 import { Pool } from "pg";
-import request from "supertest";
+import type { Agent, Test } from "supertest";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
 import { parseDecideInput } from "../../src/profile-server/NameChangeDecideCommand";
 import {
@@ -28,6 +28,7 @@ import {
   TEST_SESSION_CONFIG,
   bearerFor,
 } from "../profile-server/support/sessionToken";
+import { withSupertest } from "../util/withSupertest";
 import {
   createYandexPlayer,
   realProfileRepo,
@@ -124,18 +125,33 @@ RUN("citizen name change over real Postgres (integration)", () => {
   /** A session token for the player behind a Yandex id — what the S4 client holds. */
   const callerFor = (yandexId: string) => bearerFor(ids[yandexId]);
 
+  // Keep the listener alive until Supertest checks the caller's status and body.
+  const checkedRequest = (build: (agent: Agent) => Test) => ({
+    expect: (status: number, body?: object) =>
+      withSupertest(app, async (agent) => {
+        const req = build(agent);
+        return body === undefined
+          ? req.expect(status)
+          : req.expect(status, body);
+      }),
+  });
+
   const submit = (yandexId: string, requestedName: string) =>
-    request(app)
-      .post("/v1/profile/name-change-request")
-      .set("Authorization", callerFor(yandexId))
-      .send({ requestedName });
+    checkedRequest((agent) =>
+      agent
+        .post("/v1/profile/name-change-request")
+        .set("Authorization", callerFor(yandexId))
+        .send({ requestedName }),
+    );
 
   /** Operator decision for the player behind a Yandex id, sent by internal playerId. */
   const decide = (yandexId: string, body: Record<string, unknown>) =>
-    request(app)
-      .post("/internal/v1/name-change/decide")
-      .set("Authorization", `Bearer ${TOKEN}`)
-      .send({ playerId: ids[yandexId], ...body });
+    checkedRequest((agent) =>
+      agent
+        .post("/internal/v1/name-change/decide")
+        .set("Authorization", `Bearer ${TOKEN}`)
+        .send({ playerId: ids[yandexId], ...body }),
+    );
 
   const rows = async (yandexId: string) =>
     (
@@ -161,11 +177,13 @@ RUN("citizen name change over real Postgres (integration)", () => {
   });
 
   it("rejects a token whose player row does not exist — and creates none", async () => {
-    await request(app)
-      .post("/v1/profile/name-change-request")
-      .set("Authorization", bearerFor(GHOST_PLAYER_ID))
-      .send({ requestedName: "NewName" })
-      .expect(403, { error: "not_citizen" });
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/profile/name-change-request")
+        .set("Authorization", bearerFor(GHOST_PLAYER_ID))
+        .send({ requestedName: "NewName" })
+        .expect(403, { error: "not_citizen" }),
+    );
     const players = await pool.query("SELECT count(*)::int AS n FROM players");
     expect(players.rows[0].n).toBe(3);
   });
@@ -173,24 +191,30 @@ RUN("citizen name change over real Postgres (integration)", () => {
   // Task 0273 (S4), owner ruling D1: the legacy client-asserted Yandex id is gone
   // from both player routes. Over real Postgres it writes nothing and looks up nothing.
   it("401s a legacy yandexPlayerId body on both player routes, writing nothing", async () => {
-    await request(app)
-      .post("/v1/profile/name-change-request")
-      .send({ yandexPlayerId: CITIZEN, requestedName: "NewName" })
-      .expect(401, { error: "session_invalid" });
-    await request(app)
-      .post("/v1/profile/name-change-cancel")
-      .send({ yandexPlayerId: CITIZEN })
-      .expect(401, { error: "session_invalid" });
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/profile/name-change-request")
+        .send({ yandexPlayerId: CITIZEN, requestedName: "NewName" })
+        .expect(401, { error: "session_invalid" }),
+    );
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/profile/name-change-cancel")
+        .send({ yandexPlayerId: CITIZEN })
+        .expect(401, { error: "session_invalid" }),
+    );
     expect(await rows(CITIZEN)).toHaveLength(0);
   });
 
   it("the operator route refuses a Yandex id — it takes the internal playerId only", async () => {
     await submit(CITIZEN, "NewName").expect(200);
-    await request(app)
-      .post("/internal/v1/name-change/decide")
-      .set("Authorization", `Bearer ${TOKEN}`)
-      .send({ yandexPlayerId: CITIZEN, decision: "approve" })
-      .expect(400, { error: "bad_request" });
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/name-change/decide")
+        .set("Authorization", `Bearer ${TOKEN}`)
+        .send({ yandexPlayerId: CITIZEN, decision: "approve" })
+        .expect(400, { error: "bad_request" }),
+    );
     expect((await rows(CITIZEN))[0].moderation_status).toBe("pending");
   });
 
@@ -209,10 +233,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
 
   it("surfaces the pending state on GET /v1/profile", async () => {
     await submit(CITIZEN, "NewName").expect(200);
-    const res = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", callerFor(CITIZEN))
-      .expect(200);
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", callerFor(CITIZEN))
+        .expect(200),
+    );
     expect(res.body.name_change).toEqual({
       status: "pending",
       requested_name: "NewName",
@@ -233,10 +259,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
     expect(history[0].decided_at).not.toBeNull();
     expect(history[0].old_display_name).toBeNull(); // had no name before
 
-    const res = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", callerFor(CITIZEN))
-      .expect(200);
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", callerFor(CITIZEN))
+        .expect(200),
+    );
     expect(res.body.display_name).toBe("NewName");
 
     const messages = await waitForMessages(pool, ids[CITIZEN], 1);
@@ -286,10 +314,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
       decision: "reject",
       reason: "secret operator note",
     }).expect(200);
-    const res = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", callerFor(CITIZEN))
-      .expect(200);
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", callerFor(CITIZEN))
+        .expect(200),
+    );
     expect(res.body.name_change.status).toBe("rejected");
     expect(JSON.stringify(res.body)).not.toContain("secret operator note");
   });
@@ -329,10 +359,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
   // ── Owner amendment 2 — self-service cancel ──────────────────────────────
   describe("cancel (owner amendment 2)", () => {
     const cancel = (yandexId: string) =>
-      request(app)
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", callerFor(yandexId))
-        .send({});
+      checkedRequest((agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .set("Authorization", callerFor(yandexId))
+          .send({}),
+      );
 
     it("withdraws the pending row and frees the one-pending slot", async () => {
       await submit(CITIZEN, "NameOne").expect(200);
@@ -477,10 +509,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
       async (_label, name) => {
         await submit(CITIZEN, name).expect(200);
         expect((await rows(CITIZEN))[0].new_display_name).toBe(name);
-        const profile = await request(app)
-          .get("/v1/profile")
-          .set("Authorization", callerFor(CITIZEN))
-          .expect(200);
+        const profile = await withSupertest(app, async (agent) =>
+          agent
+            .get("/v1/profile")
+            .set("Authorization", callerFor(CITIZEN))
+            .expect(200),
+        );
         expect(profile.body.name_change.requested_name).toBe(name);
         await decide(CITIZEN, {
           decision: "approve",
@@ -510,12 +544,14 @@ RUN("citizen name change over real Postgres (integration)", () => {
       await submit(CITIZEN, name).expect(200);
       const body = buildDecideCommandBody(ids[CITIZEN], name);
       expect(body).toMatch(/^[\x20-\x7E]*$/);
-      await request(app)
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .set("Content-Type", "application/json")
-        .send(body)
-        .expect(200, { status: "ok" });
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .set("Content-Type", "application/json")
+          .send(body)
+          .expect(200, { status: "ok" }),
+      );
       expect(await displayName(CITIZEN)).toBe(name);
     });
 
@@ -530,12 +566,14 @@ RUN("citizen name change over real Postgres (integration)", () => {
         "reason",
       );
       if (!input.ok) throw new Error(input.error);
-      await request(app)
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .set("Content-Type", "application/json")
-        .send(JSON.stringify(input.request))
-        .expect(200, { status: "ok" });
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .set("Content-Type", "application/json")
+          .send(JSON.stringify(input.request))
+          .expect(200, { status: "ok" }),
+      );
       const history = await rows(CITIZEN);
       expect(history[0].moderation_status).toBe("rejected");
       expect(history[0].rejection_reason).toBe("reason");
@@ -547,10 +585,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
   // ── Review R1 — the decision is bound to the name the operator saw ───────
   describe("expectedName binding (review R1, owner ruling A)", () => {
     const cancel = (yandexId: string) =>
-      request(app)
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", callerFor(yandexId))
-        .send({});
+      checkedRequest((agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .set("Authorization", callerFor(yandexId))
+          .send({}),
+      );
 
     it("REFUSES a decision on a name swapped by a request/cancel/re-request cycle", async () => {
       // This is the bypass. Without the binding, the operator holds a message
@@ -621,26 +661,32 @@ RUN("citizen name change over real Postgres (integration)", () => {
 
   it("401s the decide endpoint without the internal token", async () => {
     await submit(CITIZEN, "NewName").expect(200);
-    await request(app)
-      .post("/internal/v1/name-change/decide")
-      .send({ playerId: ids[CITIZEN], decision: "approve" })
-      .expect(401);
+    await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/name-change/decide")
+        .send({ playerId: ids[CITIZEN], decision: "approve" })
+        .expect(401),
+    );
     expect((await rows(CITIZEN))[0].moderation_status).toBe("pending");
   });
 
   // ── Task 0314 — Hide a declined notice; the operator's "clear" ───────────
   describe("hide a declined notice (task 0314, owner ruling Q1)", () => {
     const dismiss = (yandexId: string) =>
-      request(app)
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", callerFor(yandexId))
-        .send({});
+      checkedRequest((agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .set("Authorization", callerFor(yandexId))
+          .send({}),
+      );
     const profile = async (yandexId: string) =>
       (
-        await request(app)
-          .get("/v1/profile")
-          .set("Authorization", callerFor(yandexId))
-          .expect(200)
+        await withSupertest(app, async (agent) =>
+          agent
+            .get("/v1/profile")
+            .set("Authorization", callerFor(yandexId))
+            .expect(200),
+        )
       ).body;
 
     it("reject → Hide → the profile has no name_change → a new request works and shows pending", async () => {
@@ -713,10 +759,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
       });
 
       expect(await displayName(CITIZEN)).toBeNull();
-      const res = await request(app)
-        .get("/v1/profile")
-        .set("Authorization", callerFor(CITIZEN))
-        .expect(200);
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set("Authorization", callerFor(CITIZEN))
+          .expect(200),
+      );
       expect(res.body.display_name).toBeNull();
       // The cleared row is never projected, and the removed name is not republished.
       expect(res.body).not.toHaveProperty("name_change");
@@ -779,10 +827,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
       await clear(OTHER, "Ivan").expect(200);
       expect(await displayName(OTHER)).toBeNull();
 
-      const res = await request(app)
-        .get("/v1/profile")
-        .set("Authorization", callerFor(OTHER))
-        .expect(200);
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set("Authorization", callerFor(OTHER))
+          .expect(200),
+      );
       // The newer cleared row must not hide the player's own pending request.
       expect(res.body.name_change).toEqual({
         status: "pending",
@@ -912,10 +962,12 @@ RUN("citizen name change over real Postgres (integration)", () => {
   // the exclusion by history ROW id (not player id), and the total without skipped rows.
   describe("next request for the walk-through command (task 0350)", () => {
     const cancel = (yandexId: string) =>
-      request(app)
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", callerFor(yandexId))
-        .send({});
+      checkedRequest((agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .set("Authorization", callerFor(yandexId))
+          .send({}),
+      );
 
     it("returns null when nothing is pending", async () => {
       await expect(fetchNextPending(pool, [])).resolves.toBeNull();

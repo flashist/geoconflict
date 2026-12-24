@@ -16,7 +16,10 @@ import {
 } from "./flashist/FlashistFacade";
 import { completePurchase, createPurchaseIntent } from "./PaymentsApiClient";
 import { beginPlatformDialog } from "./PlatformDialogPresence";
-import { getProductClientConfig } from "./ProductClientConfig";
+import {
+  getProductCatalogPrice,
+  getProductClientConfig,
+} from "./ProductClientConfig";
 
 /**
  * "granted" == the SERVER confirmed the grant — the caller must stop offering
@@ -28,7 +31,7 @@ import { getProductClientConfig } from "./ProductClientConfig";
  * after the intent: no frame, no Started (task 0495).
  */
 export type ProductPurchaseResult =
-  | "granted"
+  | { kind: "granted"; accountId: string }
   | "already_owned"
   | "not_opened"
   | "error";
@@ -58,13 +61,24 @@ async function purchaseProduct(
   options: ProductPurchaseOptions,
 ): Promise<ProductPurchaseResult> {
   const facade = FlashistFacade.instance;
-  const analytics = getProductClientConfig(productId).analytics;
+  const config = getProductClientConfig(productId);
+  const analytics = config.analytics;
+  if (productId !== "citizenship" && getProductCatalogPrice(productId) === null)
+    return "not_opened";
 
   // Since S4 (task 0273) the identity is the login session's Bearer token, so
   // this flow reads no Yandex id: a guest, a failed login and a failed /intent
   // all arrive as `failed`, and without an intent nothing can be bound to a
   // player.
+  const context = facade.paymentsContext();
+  if (context === null || context.accountId === null) return "not_opened";
   const intent = await createPurchaseIntent(productId);
+  if (
+    intent.kind !== "failed" &&
+    (intent.accountId !== context.accountId ||
+      !facade.isPaymentsContextCurrent(context))
+  )
+    return "not_opened";
   if (intent.kind === "already_owned") {
     return "already_owned";
   }
@@ -79,6 +93,8 @@ async function purchaseProduct(
     // The unused intent row is harmless: nothing is ever bound to it.
     return "not_opened";
   }
+  if (productId !== "citizenship" && getProductCatalogPrice(productId) === null)
+    return "not_opened";
 
   flashist_logEventAnalytics(analytics.started);
   let signature: string;
@@ -101,6 +117,9 @@ async function purchaseProduct(
     return "error";
   }
 
+  if (config.patternAnalytics) {
+    flashist_logEventAnalytics(config.patternAnalytics.paymentReturned);
+  }
   const completed = await completePurchase(signature);
   if (completed === null) {
     // Money may be captured with the grant deferred: the purchase stays
@@ -115,16 +134,18 @@ async function purchaseProduct(
   // Absent `consume` = a box older than 0506: keeping the purchase is the safe
   // side (ADR-126). Not awaited (review R2): a hung SDK consume must never
   // hold the purchase latch after a committed grant.
-  if (completed.consume === true) {
+  if (completed.consume === true && facade.isPaymentsContextCurrent(context)) {
     void facade.consumePurchase(completed.purchaseToken).catch(() => {
       // Deliberately swallowed — see above.
     });
   }
   // ADR-125: every completed purchase offers the "restart to apply" popup, so
   // this is its only purchase dispatch site and every caller of this flow gets it.
-  dispatchCitizenshipGrantedMidSession("purchase", {
-    productId,
-    becamePaidCitizen: completed.becamePaidCitizen ?? null,
-  });
-  return "granted";
+  if (facade.currentYandexAccountId() === intent.accountId) {
+    dispatchCitizenshipGrantedMidSession("purchase", {
+      productId,
+      becamePaidCitizen: completed.becamePaidCitizen ?? null,
+    });
+  }
+  return { kind: "granted", accountId: intent.accountId };
 }

@@ -24,7 +24,6 @@ jest.mock("../../src/profile-server/Logger", () => {
   };
 });
 
-import request from "supertest";
 import type { TenureCheckOutcome } from "../../src/profile-server/PlayerProfileRepository";
 import {
   createApp,
@@ -36,6 +35,7 @@ import {
   type ProfileMetrics,
   type TenureClaimOutcome,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const PATH = "/v1/profile/tenure-grant";
@@ -124,11 +124,13 @@ describe("POST /v1/profile/tenure-grant", () => {
   describe("200 answers", () => {
     it("granted: the repository gets the caller's id and the SERVER-computed amount", async () => {
       const tenureGrant = mockTenureGrant(outcome({ xpAwarded: 12, xp: 20 }));
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(200, { status: "granted", xpAwarded: 12, xp: 20 });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: EVIDENCE })
+          .expect(200, { status: "granted", xpAwarded: 12, xp: 20 }),
+      );
       expect(tenureGrant.recordTenureCheck).toHaveBeenCalledWith(
         PLAYER_ID,
         12,
@@ -140,11 +142,13 @@ describe("POST /v1/profile/tenure-grant", () => {
       const tenureGrant = mockTenureGrant(
         outcome({ status: "below_minimum", xpAwarded: 0, xp: 7 }),
       );
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: { daysPlayed: 2, gameRecordDays: 1 } })
-        .expect(200, { status: "below_minimum", xpAwarded: 0, xp: 7 });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: { daysPlayed: 2, gameRecordDays: 1 } })
+          .expect(200, { status: "below_minimum", xpAwarded: 0, xp: 7 }),
+      );
       expect(tenureGrant.recordTenureCheck).toHaveBeenCalledWith(PLAYER_ID, 0, {
         daysPlayed: 2,
         gameRecordDays: 1,
@@ -155,11 +159,13 @@ describe("POST /v1/profile/tenure-grant", () => {
       const tenureGrant = mockTenureGrant(
         outcome({ status: "duplicate", xpAwarded: 30, xp: 45 }),
       );
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(200, { status: "duplicate", xpAwarded: 30, xp: 45 });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: EVIDENCE })
+          .expect(200, { status: "duplicate", xpAwarded: 30, xp: 45 }),
+      );
     });
 
     // Task 0250 S3b: a `vfy:true` caller is shown its OWN true total; a
@@ -176,14 +182,22 @@ describe("POST /v1/profile/tenure-grant", () => {
       const evidence = { daysPlayed: 80, gameRecordDays: 0 };
       const unverifiedGrant = mockTenureGrant(result);
       const verifiedGrant = mockTenureGrant(result);
-      const unverified = await request(appWith(unverifiedGrant))
-        .post(PATH)
-        .set("Authorization", bearerFor(PLAYER_ID, { verified: false }))
-        .send({ evidence });
-      const verified = await request(appWith(verifiedGrant))
-        .post(PATH)
-        .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
-        .send({ evidence });
+      const unverified = await withSupertest(
+        appWith(unverifiedGrant),
+        async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", bearerFor(PLAYER_ID, { verified: false }))
+            .send({ evidence }),
+      );
+      const verified = await withSupertest(
+        appWith(verifiedGrant),
+        async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
+            .send({ evidence }),
+      );
       expect(verified.status).toBe(200);
       expect(verified.status).toBe(unverified.status);
       expect(verified.body).toEqual({
@@ -214,13 +228,15 @@ describe("POST /v1/profile/tenure-grant", () => {
     ] as const)(
       "a vfy:true caller sees its own true xp — %s",
       async (_label, status, xp, isCitizen) => {
-        const res = await request(
+        const res = await withSupertest(
           appWith(mockTenureGrant(outcome({ status, xp, isCitizen }))),
-        )
-          .post(PATH)
-          .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
-          .send({ evidence: EVIDENCE })
-          .expect(200);
+          async (agent) =>
+            agent
+              .post(PATH)
+              .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
+              .send({ evidence: EVIDENCE })
+              .expect(200),
+        );
         expect(res.body).toEqual({ status, xpAwarded: 12, xp });
       },
     );
@@ -234,11 +250,13 @@ describe("POST /v1/profile/tenure-grant", () => {
           xp: 110,
         }),
       );
-      const res = await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: { daysPlayed: 80, gameRecordDays: 0 } })
-        .expect(200);
+      const res = await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: { daysPlayed: 80, gameRecordDays: 0 } })
+          .expect(200),
+      );
       // xp is the threshold, not 110: the claim made them a citizen, and every
       // citizen is shown exactly 100 (task 0250 S1, owner ruling Q-A).
       expect(res.body).toEqual({ status: "granted", xpAwarded: 50, xp: 100 });
@@ -246,16 +264,18 @@ describe("POST /v1/profile/tenure-grant", () => {
 
     it("ignores a client-sent amount and id — the server computes and resolves them", async () => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({
-          xpAwarded: 999,
-          playerId: "11111111-1111-4111-8111-111111111111",
-          yandexPlayerId: "yandex-other",
-          evidence: { daysPlayed: 80, gameRecordDays: 3, xpAwarded: 999 },
-        })
-        .expect(200);
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({
+            xpAwarded: 999,
+            playerId: "11111111-1111-4111-8111-111111111111",
+            yandexPlayerId: "yandex-other",
+            evidence: { daysPlayed: 80, gameRecordDays: 3, xpAwarded: 999 },
+          })
+          .expect(200),
+      );
       expect(tenureGrant.recordTenureCheck).toHaveBeenCalledWith(
         PLAYER_ID,
         50,
@@ -270,10 +290,12 @@ describe("POST /v1/profile/tenure-grant", () => {
     // total (an earned citizen is at ≥ 100 before it, so ≥ 100 + xpAwarded after).
     describe("equalized xp (task 0250 S1, L3)", () => {
       const claim = (result: TenureCheckOutcome) =>
-        request(appWith(mockTenureGrant(result)))
-          .post(PATH)
-          .set("Authorization", CALLER)
-          .send({ evidence: EVIDENCE });
+        withSupertest(appWith(mockTenureGrant(result)), async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", CALLER)
+            .send({ evidence: EVIDENCE }),
+        );
       const leaks = (body: { xp: number }, isCitizen: boolean) =>
         isCitizen && body.xp !== 100;
 
@@ -364,11 +386,13 @@ describe("POST /v1/profile/tenure-grant", () => {
 
     it("forged counts are capped at 50 (verification 10)", async () => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: { daysPlayed: 100_000, gameRecordDays: 100_000 } })
-        .expect(200);
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: { daysPlayed: 100_000, gameRecordDays: 100_000 } })
+          .expect(200),
+      );
       expect(tenureGrant.recordTenureCheck.mock.calls[0][1]).toBe(50);
     });
   });
@@ -389,94 +413,116 @@ describe("POST /v1/profile/tenure-grant", () => {
       ],
     ])("400 on %s, without touching the repository", async (_label, body) => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send(body)
-        .expect(400, { error: "bad_request" });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send(body)
+          .expect(400, { error: "bad_request" }),
+      );
       expect(tenureGrant.recordTenureCheck).not.toHaveBeenCalled();
     });
 
     it("401 session_invalid with no token", async () => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .send({ evidence: EVIDENCE })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .send({ evidence: EVIDENCE })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(tenureGrant.recordTenureCheck).not.toHaveBeenCalled();
     });
 
     it("401 session_invalid with a bad token", async () => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant))
-        .post(PATH)
-        .set(
-          "Authorization",
-          bearerFor(PLAYER_ID, {
-            secret: "some-other-secret-0123456789abcdefghij",
-          }),
-        )
-        .send({ evidence: EVIDENCE })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent
+          .post(PATH)
+          .set(
+            "Authorization",
+            bearerFor(PLAYER_ID, {
+              secret: "some-other-secret-0123456789abcdefghij",
+            }),
+          )
+          .send({ evidence: EVIDENCE })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(tenureGrant.recordTenureCheck).not.toHaveBeenCalled();
     });
 
     it("401 session_expired with an expired token", async () => {
-      await request(appWith())
-        .post(PATH)
-        .set(
-          "Authorization",
-          bearerFor(PLAYER_ID, { nowMs: Date.now() - 48 * 60 * 60 * 1000 }),
-        )
-        .send({ evidence: EVIDENCE })
-        .expect(401, { error: "session_expired" });
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post(PATH)
+          .set(
+            "Authorization",
+            bearerFor(PLAYER_ID, { nowMs: Date.now() - 48 * 60 * 60 * 1000 }),
+          )
+          .send({ evidence: EVIDENCE })
+          .expect(401, { error: "session_expired" }),
+      );
     });
 
     it("503 session_unavailable when no usable session secret is configured", async () => {
       const tenureGrant = mockTenureGrant();
-      await request(appWith(tenureGrant, { session: undefined }))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(503, { error: "session_unavailable" });
+      await withSupertest(
+        appWith(tenureGrant, { session: undefined }),
+        async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", CALLER)
+            .send({ evidence: EVIDENCE })
+            .expect(503, { error: "session_unavailable" }),
+      );
       expect(tenureGrant.recordTenureCheck).not.toHaveBeenCalled();
     });
 
     it("503 tenure_grant_unavailable when the route is not wired", async () => {
-      await request(appWith(null))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(503, { error: "tenure_grant_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: EVIDENCE })
+          .expect(503, { error: "tenure_grant_unavailable" }),
+      );
     });
 
     it("404 not_found when the token's player is gone", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockTenureGrant(
             outcome({ status: "not_found", xpAwarded: 0, xp: 0 }),
           ),
         ),
-      )
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(404, { error: "not_found" });
+        async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", CALLER)
+            .send({ evidence: EVIDENCE })
+            .expect(404, { error: "not_found" }),
+      );
     });
 
     it("500 internal_error when the repository throws", async () => {
-      await request(appWith(mockTenureGrant(new Error("db down"))))
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE })
-        .expect(500, { error: "internal_error" });
+      await withSupertest(
+        appWith(mockTenureGrant(new Error("db down"))),
+        async (agent) =>
+          agent
+            .post(PATH)
+            .set("Authorization", CALLER)
+            .send({ evidence: EVIDENCE })
+            .expect(500, { error: "internal_error" }),
+      );
     });
   });
 
   describe("CORS", () => {
     it("OPTIONS preflight → 204 with the CORS headers, Authorization included", async () => {
       const tenureGrant = mockTenureGrant();
-      const res = await request(appWith(tenureGrant)).options(PATH).expect(204);
+      const res = await withSupertest(appWith(tenureGrant), async (agent) =>
+        agent.options(PATH).expect(204),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-methods"]).toBe("POST");
       expect(res.headers["access-control-allow-headers"]).toBe(
@@ -486,15 +532,13 @@ describe("POST /v1/profile/tenure-grant", () => {
     });
 
     it("the CORS header is on errors too, so the browser can read them", async () => {
-      const res = await request(appWith(null))
-        .post(PATH)
-        .send({ evidence: EVIDENCE })
-        .expect(503);
+      const res = await withSupertest(appWith(null), async (agent) =>
+        agent.post(PATH).send({ evidence: EVIDENCE }).expect(503),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
-      const unauthorized = await request(appWith())
-        .post(PATH)
-        .send({ evidence: EVIDENCE })
-        .expect(401);
+      const unauthorized = await withSupertest(appWith(), async (agent) =>
+        agent.post(PATH).send({ evidence: EVIDENCE }).expect(401),
+      );
       expect(unauthorized.headers["access-control-allow-origin"]).toBe("*");
     });
   });
@@ -505,10 +549,12 @@ describe("POST /v1/profile/tenure-grant", () => {
     );
     const app = appWith(tenureGrant);
     for (let i = 0; i < 80; i++) {
-      const res = await request(app)
-        .post(PATH)
-        .set("Authorization", CALLER)
-        .send({ evidence: EVIDENCE });
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .post(PATH)
+          .set("Authorization", CALLER)
+          .send({ evidence: EVIDENCE }),
+      );
       expect(res.status).toBe(200);
       expect(res.headers["ratelimit-limit"]).toBeUndefined();
     }
@@ -529,10 +575,12 @@ describe("POST /v1/profile/tenure-grant", () => {
     const post =
       (auth: string | null, body: unknown = { evidence: EVIDENCE }) =>
       (app: ReturnType<typeof createApp>) => {
-        const req = request(app).post(PATH);
-        return (auth === null ? req : req.set("Authorization", auth)).send(
-          body as object,
-        );
+        return withSupertest(app, async (agent) => {
+          const req = agent.post(PATH);
+          return (auth === null ? req : req.set("Authorization", auth)).send(
+            body as object,
+          );
+        });
       };
 
     it.each(["granted", "below_minimum", "duplicate", "not_found"] as const)(
@@ -576,9 +624,9 @@ describe("POST /v1/profile/tenure-grant", () => {
     it("a preflight records nothing", async () => {
       expect(
         await claimWith(mockTenureGrant(), (app) =>
-          request(app)
-            .options(PATH)
-            .then(() => undefined),
+          withSupertest(app, async (agent) =>
+            agent.options(PATH).then(() => undefined),
+          ),
         ),
       ).toEqual([]);
     });
@@ -587,14 +635,14 @@ describe("POST /v1/profile/tenure-grant", () => {
   it("never logs the player id, the token or the evidence values", async () => {
     const token = CALLER.slice("Bearer ".length);
     const evidence = { daysPlayed: 4242, gameRecordDays: 3131 };
-    await request(appWith())
-      .post(PATH)
-      .set("Authorization", CALLER)
-      .send({ evidence });
-    await request(appWith(mockTenureGrant(new Error("db down"))))
-      .post(PATH)
-      .set("Authorization", CALLER)
-      .send({ evidence });
+    await withSupertest(appWith(), async (agent) =>
+      agent.post(PATH).set("Authorization", CALLER).send({ evidence }),
+    );
+    await withSupertest(
+      appWith(mockTenureGrant(new Error("db down"))),
+      async (agent) =>
+        agent.post(PATH).set("Authorization", CALLER).send({ evidence }),
+    );
     expect(logLines.length).toBeGreaterThan(0);
     for (const line of logLines) {
       expect(line).not.toContain(PLAYER_ID);

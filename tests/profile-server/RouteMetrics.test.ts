@@ -10,7 +10,6 @@
 //   * alert A3 counting `creation_paused` as an error, which would page continuously
 //     for as long as an operator has the switch off.
 
-import request from "supertest";
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
 import {
   createApp,
@@ -23,6 +22,7 @@ import type {
   ProfileMetrics,
   SessionRejectedReason,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 
 const SECRET = "0274-metrics-test-secret-0123456789abcdef";
 const PLAYER_ID = "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e1f";
@@ -42,18 +42,22 @@ test.each(["", "/", "?private=canary", "/?private=canary"])(
       completeRequest,
     });
     const server = app(metrics);
-    await request(server)
-      .post("/v1/login" + suffix)
-      .send(BODY)
-      .expect(200);
-    await request(server)
-      .get("/v1/profile" + suffix)
-      .expect(401);
-    await request(server)
-      .post("/v1/payments/yandex/complete" + suffix)
-      .set("Content-Type", "application/json")
-      .send("{")
-      .expect(400);
+    await withSupertest(server, async (agent) =>
+      agent
+        .post("/v1/login" + suffix)
+        .send(BODY)
+        .expect(200),
+    );
+    await withSupertest(server, async (agent) =>
+      agent.get("/v1/profile" + suffix).expect(401),
+    );
+    await withSupertest(server, async (agent) =>
+      agent
+        .post("/v1/payments/yandex/complete" + suffix)
+        .set("Content-Type", "application/json")
+        .send("{")
+        .expect(400),
+    );
     expect(profileResponse.mock.calls.flat()).toEqual([
       {
         route: "login",
@@ -85,9 +89,9 @@ test("a frozen throwing recorder cannot change HTTP finish or hide later observe
     httpRequest,
     profileResponse,
   });
-  await request(app(metrics))
-    .get("/v1/profile")
-    .expect(401, { error: "session_invalid" });
+  await withSupertest(app(metrics), async (agent) =>
+    agent.get("/v1/profile").expect(401, { error: "session_invalid" }),
+  );
   expect(httpRequest).toHaveBeenCalledTimes(1);
   expect(profileResponse).toHaveBeenCalledTimes(1);
 });
@@ -105,11 +109,15 @@ test("known verification survives a missing GET profile and a paused login", asy
     platform: "yandex_games",
     verified: true,
   });
-  await request(server)
-    .get("/v1/profile")
-    .set("Authorization", `Bearer ${token.token}`)
-    .expect(404);
-  await request(server).post("/v1/login").send(BODY).expect(503);
+  await withSupertest(server, async (agent) =>
+    agent
+      .get("/v1/profile")
+      .set("Authorization", `Bearer ${token.token}`)
+      .expect(404),
+  );
+  await withSupertest(server, async (agent) =>
+    agent.post("/v1/login").send(BODY).expect(503),
+  );
   expect(profileResponse.mock.calls.flat()).toEqual([
     {
       route: "get",
@@ -168,10 +176,12 @@ test.each(["", "/", "?private=canary", "/?private=canary"])(
       playerId: PLAYER_ID,
       platform: "yandex_games",
     });
-    const get = await request(server)
-      .get("/v1/profile" + suffix)
-      .set("Authorization", `Bearer ${token.token}`)
-      .expect(200);
+    const get = await withSupertest(server, async (agent) =>
+      agent
+        .get("/v1/profile" + suffix)
+        .set("Authorization", `Bearer ${token.token}`)
+        .expect(200),
+    );
     expect(get.body).not.toHaveProperty("is_paid_citizen");
     // Only the final JSON has this key: classifying the projection object would miss it.
     const toJSON = jest.fn(() => false);
@@ -181,11 +191,13 @@ test.each(["", "/", "?private=canary", "/?private=canary"])(
         : value,
     );
     for (let i = 0; i < 2; i++) {
-      const login = await request(server)
-        .post("/v1/login" + suffix)
-        .send(BODY)
-        .expect(200)
-        .expect("Cache-Control", "no-store");
+      const login = await withSupertest(server, async (agent) =>
+        agent
+          .post("/v1/login" + suffix)
+          .send(BODY)
+          .expect(200)
+          .expect("Cache-Control", "no-store"),
+      );
       expect(login.body.profile.is_paid_citizen).toBe(false);
     }
     expect(toJSON).toHaveBeenCalledTimes(2);
@@ -304,7 +316,9 @@ function app(
 describe("POST /v1/login outcomes are counted exactly once each", () => {
   test("a created player", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.logins).toEqual([
       { platform: "yandex_games", outcome: "created" },
     ]);
@@ -319,7 +333,9 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
         profile: fullProfile(),
       }),
     });
-    await request(app(rec.metrics, repo)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics, repo), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.logins).toEqual([
       { platform: "yandex_games", outcome: "existing" },
     ]);
@@ -327,9 +343,11 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
 
   test("a malformed body — and the platform label is 'unknown', never the body value", async () => {
     const rec = recorder();
-    await request(app(rec.metrics))
-      .post("/v1/login")
-      .send({ platform: "steam", platformUserId: CANARY });
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ platform: "steam", platformUserId: CANARY }),
+    );
     expect(rec.logins).toEqual([
       { platform: "unknown", outcome: "bad_request" },
     ]);
@@ -337,9 +355,9 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
 
   test("no usable session secret", async () => {
     const rec = recorder();
-    await request(app(rec.metrics, mockRepo(), {}, ""))
-      .post("/v1/login")
-      .send(BODY);
+    await withSupertest(app(rec.metrics, mockRepo(), {}, ""), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.logins).toEqual([
       { platform: "unknown", outcome: "session_unavailable" },
     ]);
@@ -347,9 +365,10 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
 
   test("the switch is off and the id is new — creation_paused, which A3 must NOT count as an error", async () => {
     const rec = recorder();
-    await request(app(rec.metrics, mockRepo(), { loginCreateEnabled: false }))
-      .post("/v1/login")
-      .send(BODY);
+    await withSupertest(
+      app(rec.metrics, mockRepo(), { loginCreateEnabled: false }),
+      async (agent) => agent.post("/v1/login").send(BODY),
+    );
     expect(rec.logins).toEqual([
       { platform: "yandex_games", outcome: "creation_paused" },
     ]);
@@ -360,7 +379,9 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
     const repo = mockRepo({
       resolveOrCreatePlayer: jest.fn().mockRejectedValue(new Error("db down")),
     });
-    await request(app(rec.metrics, repo)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics, repo), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.logins).toEqual([
       { platform: "yandex_games", outcome: "error" },
     ]);
@@ -368,13 +389,17 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
 
   test("a preflight is not a login — OPTIONS counts nothing", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).options("/v1/login");
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.options("/v1/login"),
+    );
     expect(rec.logins).toEqual([]);
   });
 
   test("no platform id or player id reaches any recorded login metric", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     const serialized = JSON.stringify([rec.logins, rec.created, rec.http]);
     expect(serialized).not.toContain(CANARY);
     expect(serialized).not.toContain(PLAYER_ID);
@@ -383,7 +408,9 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
 
 describe("session.rejected", () => {
   const withToken = (rec: ReturnType<typeof recorder>, header: string) =>
-    request(app(rec.metrics)).get("/v1/profile").set("Authorization", header);
+    withSupertest(app(rec.metrics), async (agent) =>
+      agent.get("/v1/profile").set("Authorization", header),
+    );
 
   test("an invalid token counts 'invalid' — the value a forged-token spike shows up in", async () => {
     const rec = recorder();
@@ -404,7 +431,9 @@ describe("session.rejected", () => {
   // spike — under the benign baseline of clients that have not logged in yet.
   test("a MISSING Authorization header counts 'absent', NOT 'invalid'", async () => {
     const rec = recorder();
-    const res = await request(app(rec.metrics)).get("/v1/profile");
+    const res = await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get("/v1/profile"),
+    );
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "session_invalid" });
     expect(rec.sessions).toEqual(["absent"]);
@@ -412,7 +441,9 @@ describe("session.rejected", () => {
 
   test("the wire answer is unchanged by the split — both are still 401 session_invalid", async () => {
     const rec = recorder();
-    const absent = await request(app(rec.metrics)).get("/v1/profile");
+    const absent = await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get("/v1/profile"),
+    );
     const invalid = await withToken(rec, "Bearer not-a-real-token");
     expect([absent.status, invalid.status]).toEqual([401, 401]);
     expect(absent.body).toEqual(invalid.body);
@@ -446,8 +477,8 @@ describe("session.rejected", () => {
     const rec = recorder();
     // A legacy-shaped request carries an id in the query and NO Authorization header,
     // so it is 'absent' now. What matters is unchanged: no reason mentions legacy.
-    await request(app(rec.metrics)).get(
-      `/v1/profile?yandexPlayerId=${encodeURIComponent(CANARY)}`,
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get(`/v1/profile?yandexPlayerId=${encodeURIComponent(CANARY)}`),
     );
     expect(rec.sessions).toEqual(["absent"]);
     expect(JSON.stringify(rec.sessions)).not.toContain("legacy");
@@ -460,7 +491,9 @@ describe("session.rejected", () => {
       { playerId: PLAYER_ID, platform: "yandex_games" },
       Date.now() - 2 * 86_400_000,
     );
-    await request(app(rec.metrics)).get("/v1/profile");
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get("/v1/profile"),
+    );
     await withToken(rec, `Bearer ${CANARY}`);
     await withToken(rec, `Bearer ${token.token}`);
     expect([...new Set(rec.sessions)].sort()).toEqual([
@@ -475,7 +508,9 @@ describe("session.rejected", () => {
 describe("http.duration labels are bounded route PATTERNS", () => {
   test("a matched route is labelled by its pattern", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.http).toHaveLength(1);
     expect(rec.http[0]).toMatchObject({
       route: "/v1/login",
@@ -487,7 +522,9 @@ describe("http.duration labels are bounded route PATTERNS", () => {
 
   test("an unmatched path is 'unmatched' — a scanner cannot mint time series", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).get(`/nope/${CANARY}`);
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get(`/nope/${CANARY}`),
+    );
     expect(rec.http).toHaveLength(1);
     expect(rec.http[0]).toMatchObject({
       route: "unmatched",
@@ -498,8 +535,8 @@ describe("http.duration labels are bounded route PATTERNS", () => {
 
   test("a query string never reaches the label", async () => {
     const rec = recorder();
-    await request(app(rec.metrics)).get(
-      `/v1/profile?yandexPlayerId=${encodeURIComponent(CANARY)}`,
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.get(`/v1/profile?yandexPlayerId=${encodeURIComponent(CANARY)}`),
     );
     expect(rec.http[0].route).toBe("/v1/profile");
     expect(JSON.stringify(rec.http)).not.toContain(CANARY);
@@ -507,10 +544,12 @@ describe("http.duration labels are bounded route PATTERNS", () => {
 
   test("a body-parser rejection is timed too — the middleware is mounted BEFORE express.json()", async () => {
     const rec = recorder();
-    const res = await request(app(rec.metrics))
-      .post("/v1/login")
-      .set("Content-Type", "application/json")
-      .send('{"platform": broken');
+    const res = await withSupertest(app(rec.metrics), async (agent) =>
+      agent
+        .post("/v1/login")
+        .set("Content-Type", "application/json")
+        .send('{"platform": broken'),
+    );
     expect(res.status).toBe(400);
     expect(rec.http).toHaveLength(1);
     expect(rec.http[0].statusClass).toBe("4xx");
@@ -521,20 +560,19 @@ describe("http.duration labels are bounded route PATTERNS", () => {
     const repo = mockRepo({
       resolveOrCreatePlayer: jest.fn().mockRejectedValue(new Error("db down")),
     });
-    await request(app(rec.metrics, repo)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics, repo), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.http[0].statusClass).toBe("5xx");
   });
 
   test("every request is timed exactly once", async () => {
     const rec = recorder();
-    const server = app(rec.metrics).listen(0);
-    try {
+    await withSupertest(app(rec.metrics), async (agent) => {
       for (let i = 0; i < 3; i++) {
-        await request(server).get("/health");
+        await agent.get("/health");
       }
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    });
     expect(rec.http).toHaveLength(3);
     expect(rec.http.every((call) => call.route === "/health")).toBe(true);
   });
@@ -545,7 +583,9 @@ describe("players.created", () => {
     // The route cannot tell a committed creation from a lost race; only the
     // repository can, which is why the callback lives there (and is tested there).
     const rec = recorder();
-    await request(app(rec.metrics)).post("/v1/login").send(BODY);
+    await withSupertest(app(rec.metrics), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(rec.created).toEqual([]);
   });
 });

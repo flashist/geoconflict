@@ -34,7 +34,7 @@ import {
   MeterProvider,
   PeriodicExportingMetricReader,
 } from "@opentelemetry/sdk-metrics";
-import request from "supertest";
+import { PRODUCT_DEFINITIONS } from "../../src/core/profile/PaymentsContract";
 import type {
   PaidPurchaseGrant,
   ProcessedPurchase,
@@ -53,6 +53,7 @@ import {
   createProfileMetrics,
   type ProfileMetrics,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const SECRET = "payments-test-secret";
@@ -166,7 +167,10 @@ describe("payments routes", () => {
       ["/v1/payments/yandex/complete"],
       ["/v1/payments/yandex/reconcile"],
     ])("%s is 503 when no payments config is wired", async (path) => {
-      const res = await request(createApp(mockProfileRepo())).post(path);
+      const res = await withSupertest(
+        createApp(mockProfileRepo()),
+        async (agent) => agent.post(path),
+      );
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ error: "payments_unavailable" });
     });
@@ -176,15 +180,20 @@ describe("payments routes", () => {
       ["/v1/payments/yandex/complete"],
       ["/v1/payments/yandex/reconcile"],
     ])("%s is 503 when the secret is empty", async (path) => {
-      const res = await request(appWith(mockPaymentsRepo(), "")).post(path);
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo(), ""),
+        async (agent) => agent.post(path),
+      );
       expect(res.status).toBe(503);
     });
 
     it("payments routes carry CORS headers and answer OPTIONS preflight", async () => {
       const app = appWith(mockPaymentsRepo());
-      const preflight = await request(app)
-        .options("/v1/payments/yandex/intent")
-        .set("Origin", "https://geoconflict.ru");
+      const preflight = await withSupertest(app, async (agent) =>
+        agent
+          .options("/v1/payments/yandex/intent")
+          .set("Origin", "https://geoconflict.ru"),
+      );
       expect(preflight.status).toBe(204);
       expect(preflight.headers["access-control-allow-origin"]).toBe("*");
       expect(preflight.headers["access-control-allow-methods"]).toBe("POST");
@@ -192,20 +201,26 @@ describe("payments routes", () => {
         "Content-Type, Authorization",
       );
 
-      const post = await request(app)
-        .post("/v1/payments/yandex/intent")
-        .set("Origin", "https://geoconflict.ru")
-        .set("Authorization", CALLER)
-        .send({ productId: "citizenship" });
+      const post = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Origin", "https://geoconflict.ru")
+          .set("Authorization", CALLER)
+          .send({ productId: "citizenship" }),
+      );
       expect(post.headers["access-control-allow-origin"]).toBe("*");
     });
 
     it("internal routes still carry NO CORS header", async () => {
       process.env.PROFILE_INTERNAL_TOKEN = "t";
-      const res = await request(appWith(mockPaymentsRepo()))
-        .post("/internal/v1/credit")
-        .set("Origin", "https://geoconflict.ru")
-        .send({});
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo()),
+        async (agent) =>
+          agent
+            .post("/internal/v1/credit")
+            .set("Origin", "https://geoconflict.ru")
+            .send({}),
+      );
       expect(res.headers["access-control-allow-origin"]).toBeUndefined();
       delete process.env.PROFILE_INTERNAL_TOKEN;
     });
@@ -214,23 +229,68 @@ describe("payments routes", () => {
   describe("POST /v1/payments/yandex/intent", () => {
     it("creates an intent and returns its id", async () => {
       const repo = mockPaymentsRepo();
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/intent")
-        .set("Authorization", CALLER)
-        .send({ productId: "citizenship" });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", CALLER)
+          .send({ productId: "citizenship" }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ intentId: INTENT_ID });
       expect(repo.createIntent).toHaveBeenCalledWith(PLAYER_ID, "citizenship");
     });
+
+    it.each([
+      "territory_pattern_diagonal",
+      "territory_pattern_mountain_ridge",
+      "territory_pattern_circuit_board",
+    ] as const)(
+      "%s requires sale availability and checks verified ownership only",
+      async (productId) => {
+        const repo = mockPaymentsRepo({
+          listEntitlements: jest.fn().mockResolvedValue([productId]),
+        });
+        const post = (verified: boolean) =>
+          withSupertest(appWith(repo), async (agent) =>
+            agent
+              .post("/v1/payments/yandex/intent")
+              .set("Authorization", bearerFor(PLAYER_ID, { verified }))
+              .send({ productId }),
+          );
+        const sale = jest.replaceProperty(
+          PRODUCT_DEFINITIONS[productId],
+          "saleEnabled",
+          false,
+        );
+        try {
+          expect((await post(true)).body).toEqual({
+            error: "product_unavailable",
+          });
+          expect(repo.listEntitlements).not.toHaveBeenCalled();
+          expect(repo.createIntent).not.toHaveBeenCalled();
+        } finally {
+          sale.restore();
+        }
+        expect((await post(true)).status).toBe(409);
+        expect(repo.createIntent).not.toHaveBeenCalled();
+        expect((await post(false)).status).toBe(200);
+        expect(repo.listEntitlements).toHaveBeenCalledTimes(1);
+        expect(repo.createIntent).toHaveBeenCalledWith(PLAYER_ID, productId);
+      },
+    );
 
     // Task 0273 (S4), owner ruling D1: the legacy client-asserted id is GONE. It
     // used to resolve a caller here (404 for an unknown one); now it is ignored.
     it("is 401 for a legacy yandexPlayerId body and creates nothing", async () => {
       const repo = mockPaymentsRepo();
       const profileRepo = mockProfileRepo();
-      const res = await request(appWith(repo, SECRET, profileRepo))
-        .post("/v1/payments/yandex/intent")
-        .send({ yandexPlayerId: "yandex-1", productId: "citizenship" });
+      const res = await withSupertest(
+        appWith(repo, SECRET, profileRepo),
+        async (agent) =>
+          agent
+            .post("/v1/payments/yandex/intent")
+            .send({ yandexPlayerId: "yandex-1", productId: "citizenship" }),
+      );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
       expect(repo.createIntent).not.toHaveBeenCalled();
@@ -248,22 +308,28 @@ describe("payments routes", () => {
           }),
         ),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/intent")
-        .set("Authorization", CALLER)
-        .send({ productId: "citizenship" });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", CALLER)
+          .send({ productId: "citizenship" }),
+      );
       expect(res.status).toBe(404);
       expect(res.body).toEqual({ error: "not_found" });
     });
 
     it("is 400 for an unknown product or bad body", async () => {
       const app = appWith(mockPaymentsRepo());
-      const bad = await request(app)
-        .post("/v1/payments/yandex/intent")
-        .set("Authorization", CALLER)
-        .send({ productId: "nuke" });
+      const bad = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", CALLER)
+          .send({ productId: "nuke" }),
+      );
       expect(bad.status).toBe(400);
-      const empty = await request(app).post("/v1/payments/yandex/intent");
+      const empty = await withSupertest(app, async (agent) =>
+        agent.post("/v1/payments/yandex/intent"),
+      );
       expect(empty.status).toBe(400);
     });
 
@@ -271,15 +337,17 @@ describe("payments routes", () => {
       const repo = mockPaymentsRepo({
         createIntent: jest.fn().mockRejectedValue(new Error("db down")),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/intent")
-        .set("Authorization", CALLER)
-        .send({ productId: "citizenship" });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", CALLER)
+          .send({ productId: "citizenship" }),
+      );
       expect(res.status).toBe(500);
     });
 
     // Task 0496 (spec §5.3): only an owned durable item, for a VERIFIED caller,
-    // is refused. No item id is sellable yet, so the rule is pinned on the kind.
+    // is refused. The pure kind rule also covers legacy citizenship buyers.
     it.each([
       ["durable_item", true, true, "already_owned"],
       ["durable_item", true, false, null],
@@ -300,10 +368,12 @@ describe("payments routes", () => {
       "citizenship never reads ownership (verified=%s) → 200",
       async (verified) => {
         const repo = mockPaymentsRepo();
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/intent")
-          .set("Authorization", bearerFor(PLAYER_ID, { verified }))
-          .send({ productId: "citizenship" });
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent
+            .post("/v1/payments/yandex/intent")
+            .set("Authorization", bearerFor(PLAYER_ID, { verified }))
+            .send({ productId: "citizenship" }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ intentId: INTENT_ID });
         expect(repo.listEntitlements).not.toHaveBeenCalled();
@@ -312,6 +382,46 @@ describe("payments routes", () => {
   });
 
   describe("POST /v1/payments/yandex/complete", () => {
+    it.each([
+      "territory_pattern_diagonal",
+      "territory_pattern_mountain_ridge",
+      "territory_pattern_circuit_board",
+    ] as const)(
+      "%s grants only a verified signed purchase bound to its exact intent",
+      async (productId) => {
+        const repo = mockPaymentsRepo({
+          findIntent: jest.fn().mockResolvedValue(openIntent({ productId })),
+        });
+        const app = appWith(repo);
+        const complete = (signature: string) =>
+          withSupertest(app, async (agent) =>
+            agent.post("/v1/payments/yandex/complete").send({ signature }),
+          );
+        expect((await complete("forged.payload")).status).toBe(400);
+        expect(
+          (await complete(sign(purchasePayload({ productID: "citizenship" }))))
+            .status,
+        ).toBe(409);
+        expect(repo.grantPaidPurchase).not.toHaveBeenCalled();
+        const paid = await complete(
+          sign(purchasePayload({ productID: productId })),
+        );
+        expect(paid.status).toBe(200);
+        expect(paid.body).toMatchObject({
+          success: true,
+          becamePaidCitizen: true,
+          consume: false,
+        });
+        expect(repo.grantPaidPurchase).toHaveBeenCalledWith(
+          expect.objectContaining({
+            playerId: PLAYER_ID,
+            productId,
+            intentId: INTENT_ID,
+          }),
+          "complete",
+        );
+      },
+    );
     test.each(["", "/", "?private=canary", "/?private=canary"])(
       "counts each complete terminal reason, not entry or grant totals (%s)",
       async (suffix) => {
@@ -349,79 +459,76 @@ describe("payments routes", () => {
           { metrics },
         );
         const path = "/v1/payments/yandex/complete" + suffix;
-        const post = (payload: unknown = purchasePayload()) =>
-          request(app)
-            .post(path)
-            .send({ signature: sign(payload) });
-        await request(app).options(path).expect(204);
-        await request(app).post(path).send({}).expect(400);
-        await request(app)
-          .post(path)
-          .send({ signature: "invalid" })
-          .expect(400);
-        await post({ data: [purchasePayload(), purchasePayload()] }).expect(
-          400,
-        );
-        await post(purchasePayload({ developerPayload: "missing" })).expect(
-          409,
-        );
-        findIntent
-          .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce(openIntent({ productId: "other" }))
-          .mockResolvedValueOnce(openIntent({ usedAt: "used" }));
-        for (let i = 0; i < 3; i++) await post().expect(409);
-        const success = await post().expect(200);
-        expect(success.body).toEqual({
-          success: true,
-          purchaseToken: "tok-1",
-          becamePaidCitizen: true,
-          consume: false,
+        await withSupertest(app, async (agent) => {
+          const post = (payload: unknown = purchasePayload()) =>
+            agent.post(path).send({ signature: sign(payload) });
+          await agent.options(path).expect(204);
+          await agent.post(path).send({}).expect(400);
+          await agent.post(path).send({ signature: "invalid" }).expect(400);
+          await post({ data: [purchasePayload(), purchasePayload()] }).expect(
+            400,
+          );
+          await post(purchasePayload({ developerPayload: "missing" })).expect(
+            409,
+          );
+          findIntent
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(openIntent({ productId: "other" }))
+            .mockResolvedValueOnce(openIntent({ usedAt: "used" }));
+          for (let i = 0; i < 3; i++) await post().expect(409);
+          const success = await post().expect(200);
+          expect(success.body).toEqual({
+            success: true,
+            purchaseToken: "tok-1",
+            becamePaidCitizen: true,
+            consume: false,
+          });
+          getProcessedPurchase.mockResolvedValueOnce(processedReceipt);
+          await post().expect(200);
+          grantPaidPurchase.mockResolvedValueOnce({
+            status: "already_processed",
+          });
+          await post().expect(200);
+          getProcessedPurchase.mockRejectedValueOnce(new Error("read failed"));
+          await post().expect(500);
+          expect(grantPaidPurchase).toHaveBeenCalledTimes(2);
+          const reconcile = (data: unknown[]) =>
+            agent
+              .post("/v1/payments/yandex/reconcile")
+              .send({ signature: sign({ data }) });
+          await reconcile([]).expect(200, NOTHING_RECONCILED);
+          const batch = await reconcile([
+            purchasePayload(),
+            purchasePayload({ developerPayload: "missing" }),
+          ]).expect(200);
+          expect(batch.body).toEqual({
+            ...NOTHING_RECONCILED,
+            processedTokens: ["tok-1"],
+            grantedTokens: ["tok-1"],
+          });
+          expect(grantPaidPurchase).toHaveBeenCalledTimes(3);
+          expect(metrics.paymentsReconcileEntry.mock.calls).toEqual([
+            ["granted"],
+            ["skip_unmapped_payload"],
+          ]);
+          expect(metrics.paymentsReconcileCaller).toHaveBeenCalledTimes(2);
+          expect(grantAttempt).not.toHaveBeenCalled();
+          expect(completeRequest.mock.calls).toEqual(
+            [
+              "bad_request",
+              "invalid_signature",
+              "invalid_entry_count",
+              "unmapped_payload",
+              "unknown_intent",
+              "product_mismatch",
+              "intent_used",
+              "granted",
+              "replay",
+              "already_processed_race",
+              "error",
+            ].map((reason) => ["finish", reason]),
+          );
         });
-        getProcessedPurchase.mockResolvedValueOnce(processedReceipt);
-        await post().expect(200);
-        grantPaidPurchase.mockResolvedValueOnce({
-          status: "already_processed",
-        });
-        await post().expect(200);
-        getProcessedPurchase.mockRejectedValueOnce(new Error("read failed"));
-        await post().expect(500);
-        expect(grantPaidPurchase).toHaveBeenCalledTimes(2);
-        const reconcile = (data: unknown[]) =>
-          request(app)
-            .post("/v1/payments/yandex/reconcile")
-            .send({ signature: sign({ data }) });
-        await reconcile([]).expect(200, NOTHING_RECONCILED);
-        const batch = await reconcile([
-          purchasePayload(),
-          purchasePayload({ developerPayload: "missing" }),
-        ]).expect(200);
-        expect(batch.body).toEqual({
-          ...NOTHING_RECONCILED,
-          processedTokens: ["tok-1"],
-          grantedTokens: ["tok-1"],
-        });
-        expect(grantPaidPurchase).toHaveBeenCalledTimes(3);
-        expect(metrics.paymentsReconcileEntry.mock.calls).toEqual([
-          ["granted"],
-          ["skip_unmapped_payload"],
-        ]);
-        expect(metrics.paymentsReconcileCaller).toHaveBeenCalledTimes(2);
-        expect(grantAttempt).not.toHaveBeenCalled();
-        expect(completeRequest.mock.calls).toEqual(
-          [
-            "bad_request",
-            "invalid_signature",
-            "invalid_entry_count",
-            "unmapped_payload",
-            "unknown_intent",
-            "product_mismatch",
-            "intent_used",
-            "granted",
-            "replay",
-            "already_processed_race",
-            "error",
-          ].map((reason) => ["finish", reason]),
-        );
         completeRequest.mockClear();
         const disabled = createApp(
           mockProfileRepo(),
@@ -431,9 +538,10 @@ describe("payments routes", () => {
           undefined,
           { metrics },
         );
-        for (let i = 0; i < 20; i++)
-          await request(disabled).post(path).expect(503);
-        await request(disabled).post(path).expect(429);
+        await withSupertest(disabled, async (agent) => {
+          for (let i = 0; i < 20; i++) await agent.post(path).expect(503);
+          await agent.post(path).expect(429);
+        });
         expect(completeRequest.mock.calls).toEqual([
           ...Array.from({ length: 20 }, () => ["finish", "unavailable"]),
           ["finish", "rate_limited"],
@@ -473,10 +581,12 @@ describe("payments routes", () => {
       );
       try {
         const buy = () =>
-          request(app)
-            .post("/v1/payments/yandex/complete")
-            .send({ signature: sign(purchasePayload()) })
-            .expect(200);
+          withSupertest(app, async (agent) =>
+            agent
+              .post("/v1/payments/yandex/complete")
+              .send({ signature: sign(purchasePayload()) })
+              .expect(200),
+          );
         const first = await buy();
         expect(first.body).toEqual({
           success: true,
@@ -499,9 +609,11 @@ describe("payments routes", () => {
       const repo = mockPaymentsRepo({
         findIntent: jest.fn().mockResolvedValue(openIntent()),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         success: true,
@@ -528,9 +640,11 @@ describe("payments routes", () => {
           .fn()
           .mockResolvedValue({ status: "granted", becamePaidCitizen: false }),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         success: true,
@@ -549,9 +663,11 @@ describe("payments routes", () => {
           .fn()
           .mockResolvedValue({ status: "already_processed" }),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         success: true,
@@ -562,9 +678,11 @@ describe("payments routes", () => {
 
     it("is 400 for an invalid signature and never touches the repo", async () => {
       const repo = mockPaymentsRepo();
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: "garbage.notbase64json" });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: "garbage.notbase64json" }),
+      );
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: "invalid_signature" });
       expect(repo.getProcessedPurchase).not.toHaveBeenCalled();
@@ -574,7 +692,11 @@ describe("payments routes", () => {
     it("is 400 for a missing/oversized body", async () => {
       const app = appWith(mockPaymentsRepo());
       expect(
-        (await request(app).post("/v1/payments/yandex/complete")).status,
+        (
+          await withSupertest(app, async (agent) =>
+            agent.post("/v1/payments/yandex/complete"),
+          )
+        ).status,
       ).toBe(400);
     });
 
@@ -586,9 +708,11 @@ describe("payments routes", () => {
           .fn()
           .mockResolvedValue(openIntent({ usedAt: "2026-08-14T00:00:00Z" })),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         success: true,
@@ -605,9 +729,11 @@ describe("payments routes", () => {
           .fn()
           .mockResolvedValue(openIntent({ usedAt: "2026-08-14T00:00:00Z" })),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload({ purchaseToken: "tok-2" })) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/payments/yandex/complete").send({
+          signature: sign(purchasePayload({ purchaseToken: "tok-2" })),
+        }),
+      );
       expect(res.status).toBe(409);
       expect(res.body).toEqual({ error: "intent_used" });
       expect(repo.grantPaidPurchase).not.toHaveBeenCalled();
@@ -619,37 +745,43 @@ describe("payments routes", () => {
           .fn()
           .mockResolvedValue(openIntent({ productId: "other_product" })),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(res.status).toBe(409);
       expect(res.body).toEqual({ error: "product_mismatch" });
     });
 
     it("unknown intent ⇒ 409 (including a non-uuid developerPayload)", async () => {
       const repo = mockPaymentsRepo();
-      const unknown = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({ signature: sign(purchasePayload()) });
+      const unknown = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/payments/yandex/complete")
+          .send({ signature: sign(purchasePayload()) }),
+      );
       expect(unknown.status).toBe(409);
       expect(unknown.body).toEqual({ error: "unknown_intent" });
 
-      const nonUuid = await request(appWith(repo))
-        .post("/v1/payments/yandex/complete")
-        .send({
+      const nonUuid = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/payments/yandex/complete").send({
           signature: sign(purchasePayload({ developerPayload: "not-a-uuid" })),
-        });
+        }),
+      );
       expect(nonUuid.status).toBe(409);
       expect(nonUuid.body).toEqual({ error: "unknown_intent" });
       expect(repo.findIntent).toHaveBeenCalledTimes(1); // non-uuid never hits the DB
     });
 
     it("a multi-purchase payload is not a valid /complete", async () => {
-      const res = await request(appWith(mockPaymentsRepo()))
-        .post("/v1/payments/yandex/complete")
-        .send({
-          signature: sign({ data: [purchasePayload(), purchasePayload()] }),
-        });
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo()),
+        async (agent) =>
+          agent.post("/v1/payments/yandex/complete").send({
+            signature: sign({ data: [purchasePayload(), purchasePayload()] }),
+          }),
+      );
       expect(res.status).toBe(400);
     });
   });
@@ -667,16 +799,16 @@ describe("payments routes", () => {
           openIntent({ usedAt: "2026-08-14T00:00:00Z" }),
         ),
       });
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/reconcile")
-        .send({
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/payments/yandex/reconcile").send({
           signature: sign({
             data: [
               purchasePayload({ purchaseToken: "tok-done" }),
               purchasePayload({ purchaseToken: "tok-new" }),
             ],
           }),
-        });
+        }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         processedTokens: ["tok-done", "tok-new"],
@@ -693,33 +825,41 @@ describe("payments routes", () => {
 
     it("skips unmapped payloads without granting", async () => {
       const repo = mockPaymentsRepo();
-      const res = await request(appWith(repo))
-        .post("/v1/payments/yandex/reconcile")
-        .send({
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/payments/yandex/reconcile").send({
           signature: sign({
             data: [
               purchasePayload({ developerPayload: "not-a-uuid" }),
               purchasePayload({ purchaseToken: "tok-x" }), // uuid but no intent row
             ],
           }),
-        });
+        }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual(NOTHING_RECONCILED);
       expect(repo.grantPaidPurchase).not.toHaveBeenCalled();
     });
 
     it("verified empty purchase list ⇒ empty result", async () => {
-      const res = await request(appWith(mockPaymentsRepo()))
-        .post("/v1/payments/yandex/reconcile")
-        .send({ signature: sign({ data: [] }) });
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo()),
+        async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .send({ signature: sign({ data: [] }) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual(NOTHING_RECONCILED);
     });
 
     it("is 400 for an invalid signature", async () => {
-      const res = await request(appWith(mockPaymentsRepo()))
-        .post("/v1/payments/yandex/reconcile")
-        .send({ signature: "bad.payload" });
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo()),
+        async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .send({ signature: "bad.payload" }),
+      );
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: "invalid_signature" });
     });
@@ -748,9 +888,8 @@ describe("payments routes", () => {
               return { status: "granted", becamePaidCitizen: true };
             }),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/reconcile")
-          .send({
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent.post("/v1/payments/yandex/reconcile").send({
             signature: sign({
               data: [
                 purchasePayload({ purchaseToken: "tok-a" }),
@@ -758,7 +897,8 @@ describe("payments routes", () => {
                 purchasePayload({ purchaseToken: "tok-c" }),
               ],
             }),
-          });
+          }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({
           processedTokens: ["tok-a", "tok-c"],
@@ -788,9 +928,8 @@ describe("payments routes", () => {
             }),
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/reconcile")
-          .send({
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent.post("/v1/payments/yandex/reconcile").send({
             signature: sign({
               data: [
                 purchasePayload({ purchaseToken: "tok-done" }),
@@ -798,7 +937,8 @@ describe("payments routes", () => {
                 purchasePayload({ purchaseToken: "tok-new" }),
               ],
             }),
-          });
+          }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({
           processedTokens: ["tok-done", "tok-new"],
@@ -818,16 +958,16 @@ describe("payments routes", () => {
             .fn()
             .mockRejectedValue(new Error("db down")),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/reconcile")
-          .send({
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent.post("/v1/payments/yandex/reconcile").send({
             signature: sign({
               data: [
                 purchasePayload({ purchaseToken: "tok-a" }),
                 purchasePayload({ purchaseToken: "tok-b" }),
               ],
             }),
-          });
+          }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ ...NOTHING_RECONCILED, failedCount: 2 });
         expect(failureLines()).toHaveLength(2);
@@ -837,9 +977,11 @@ describe("payments routes", () => {
         const repo = mockPaymentsRepo({
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/reconcile")
-          .send({ signature: sign({ data: [purchasePayload()] }) });
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .send({ signature: sign({ data: [purchasePayload()] }) }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({
           processedTokens: ["tok-1"],
@@ -889,11 +1031,11 @@ describe("payments routes", () => {
         const repo = mockPaymentsRepo({
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/complete")
-          .send({
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent.post("/v1/payments/yandex/complete").send({
             signature: signer(purchasePayload({ purchaseToken: LONG_TOKEN })),
-          });
+          }),
+        );
         expect(res.status).toBe(200);
         expect(signatureLines()).toEqual([
           `yandex purchase signature verified (complete): construction=${label}`,
@@ -907,13 +1049,13 @@ describe("payments routes", () => {
         const repo = mockPaymentsRepo({
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/reconcile")
-          .send({
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent.post("/v1/payments/yandex/reconcile").send({
             signature: signer({
               data: [purchasePayload({ purchaseToken: LONG_TOKEN })],
             }),
-          });
+          }),
+        );
         expect(res.status).toBe(200);
         expect(res.body).toEqual({
           processedTokens: [LONG_TOKEN],
@@ -930,11 +1072,13 @@ describe("payments routes", () => {
     // Plan design choice 3: the question is about the signature, not the grant,
     // so a verified payload /complete then refuses still records its label.
     it("/complete logs the label even when it then refuses a multi-purchase payload", async () => {
-      const res = await request(appWith(mockPaymentsRepo()))
-        .post("/v1/payments/yandex/complete")
-        .send({
-          signature: sign({ data: [purchasePayload(), purchasePayload()] }),
-        });
+      const res = await withSupertest(
+        appWith(mockPaymentsRepo()),
+        async (agent) =>
+          agent.post("/v1/payments/yandex/complete").send({
+            signature: sign({ data: [purchasePayload(), purchasePayload()] }),
+          }),
+      );
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: "invalid_signature" });
       expect(signatureLines()).toEqual([
@@ -947,19 +1091,19 @@ describe("payments routes", () => {
       ["/v1/payments/yandex/reconcile"],
     ])("%s logs no signature line for a bad signature", async (path) => {
       const app = appWith(mockPaymentsRepo());
-      const wrongKey = await request(app)
-        .post(path)
-        .send({
+      const wrongKey = await withSupertest(app, async (agent) =>
+        agent.post(path).send({
           signature: signWithKey(
             { data: [purchasePayload({ purchaseToken: LONG_TOKEN })] },
             WRONG_KEY,
           ),
-        });
+        }),
+      );
       expect(wrongKey.status).toBe(400);
       expect(wrongKey.body).toEqual({ error: "invalid_signature" });
-      const garbage = await request(app)
-        .post(path)
-        .send({ signature: "garbage.notbase64json" });
+      const garbage = await withSupertest(app, async (agent) =>
+        agent.post(path).send({ signature: "garbage.notbase64json" }),
+      );
       expect(garbage.status).toBe(400);
       expect(signatureLines()).toEqual([]);
     });
@@ -984,9 +1128,9 @@ describe("payments routes", () => {
           const repo = mockPaymentsRepo({
             findIntent: jest.fn().mockResolvedValue(openIntent()),
           });
-          const res = await request(appWith(repo))
-            .post(path)
-            .send({ signature: signed });
+          const res = await withSupertest(appWith(repo), async (agent) =>
+            agent.post(path).send({ signature: signed }),
+          );
           expect(res.status).toBe(200);
         }
       }
@@ -994,7 +1138,7 @@ describe("payments routes", () => {
       const failing = signers[0][1]({
         data: [purchasePayload({ purchaseToken: LONG_TOKEN })],
       });
-      const failingRes = await request(
+      const failingRes = await withSupertest(
         appWith(
           mockPaymentsRepo({
             findIntent: jest.fn().mockResolvedValue(openIntent()),
@@ -1003,9 +1147,11 @@ describe("payments routes", () => {
               .mockRejectedValue(new Error("grant boom")),
           }),
         ),
-      )
-        .post("/v1/payments/yandex/reconcile")
-        .send({ signature: failing });
+        async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .send({ signature: failing }),
+      );
       expect(failingRes.status).toBe(200);
       expect(failingRes.body).toEqual({
         ...NOTHING_RECONCILED,
@@ -1110,11 +1256,13 @@ describe("payments routes", () => {
       signature: string,
       authorization?: string,
     ) {
-      const call = request(app).post("/v1/payments/yandex/reconcile");
-      if (authorization !== undefined) {
-        call.set("Authorization", authorization);
-      }
-      return call.send({ signature });
+      return withSupertest(app, async (agent) => {
+        const call = agent.post("/v1/payments/yandex/reconcile");
+        if (authorization !== undefined) {
+          call.set("Authorization", authorization);
+        }
+        return call.send({ signature });
+      });
     }
 
     function expectNoWrites(repo: PaymentsRepo) {
@@ -1249,6 +1397,43 @@ describe("payments routes", () => {
         expect(res.body.heldElsewhere).toEqual(["citizenship"]);
         expect(repo.recordHolderSighting).toHaveBeenCalledTimes(2);
       });
+
+      it.each([false, true])(
+        "pattern reconciliation keeps legacy clients compatible (supports=%s)",
+        async (supportsTerritoryPatterns) => {
+          const productId = "territory_pattern_diagonal";
+          const repo = heldRepo(PLAYER_ID, productId);
+          const res = await withSupertest(app0506(repo), async (agent) =>
+            agent
+              .post("/v1/payments/yandex/reconcile")
+              .set(
+                "Authorization",
+                bearerFor(OTHER_PLAYER_ID, { verified: true }),
+              )
+              .send({
+                supportsTerritoryPatterns,
+                signature: sign({
+                  data: [
+                    purchasePayload({
+                      productID: productId,
+                      purchaseToken: LONG_TOKEN,
+                    }),
+                  ],
+                }),
+              }),
+          );
+          expect(res.status).toBe(200);
+          expect(res.body).toEqual({
+            processedTokens: supportsTerritoryPatterns ? [LONG_TOKEN] : [],
+            grantedTokens: [],
+            consumeTokens: [],
+            heldElsewhere: supportsTerritoryPatterns ? [productId] : [],
+            ...(supportsTerritoryPatterns ? { grantedProductIds: [] } : {}),
+          });
+          expect(repo.grantPaidPurchase).not.toHaveBeenCalled();
+          expect(repo.recordHolderSighting).toHaveBeenCalledTimes(1);
+        },
+      );
 
       it("a ledger product no longer in the catalogue is never in heldElsewhere nor consumable", async () => {
         const repo = heldRepo(PLAYER_ID, "retired_item");
@@ -1413,6 +1598,14 @@ describe("payments routes", () => {
       it("a parallel request won the grant race ⇒ processedTokens only, not grantedTokens", async () => {
         const metrics = capturingMetrics();
         const repo = mockPaymentsRepo({
+          getProcessedPurchase: jest
+            .fn()
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({
+              purchaseToken: LONG_TOKEN,
+              playerId: PLAYER_ID,
+              productId: "citizenship",
+            }),
           findIntent: jest.fn().mockResolvedValue(openIntent()),
           grantPaidPurchase: jest
             .fn()
@@ -1431,6 +1624,112 @@ describe("payments routes", () => {
         expect(metrics.paymentsReconcileEntry).toHaveBeenCalledWith(
           "already_processed_race",
         );
+      });
+
+      it.each([
+        [
+          "other verified",
+          bearerFor(OTHER_PLAYER_ID, { verified: true }),
+          true,
+          true,
+        ],
+        [
+          "same verified",
+          bearerFor(PLAYER_ID, { verified: true }),
+          true,
+          false,
+        ],
+        ["unverified", bearerFor(OTHER_PLAYER_ID), true, false],
+        ["guest", undefined, true, false],
+        ["legacy", bearerFor(OTHER_PLAYER_ID, { verified: true }), false, true],
+      ] as const)(
+        "classifies the winning receipt for a %s caller after a lost pattern grant race",
+        async (_label, authorization, supportsTerritoryPatterns, sighting) => {
+          const productId = "territory_pattern_diagonal";
+          const metrics = capturingMetrics();
+          const repo = mockPaymentsRepo({
+            getProcessedPurchase: jest
+              .fn()
+              .mockResolvedValueOnce(null)
+              .mockResolvedValueOnce({
+                purchaseToken: LONG_TOKEN,
+                playerId: PLAYER_ID,
+                productId,
+              }),
+            findIntent: jest
+              .fn()
+              .mockResolvedValue(
+                openIntent({ productId, playerId: OTHER_PLAYER_ID }),
+              ),
+            grantPaidPurchase: jest
+              .fn()
+              .mockResolvedValue({ status: "already_processed" }),
+          });
+          const res = await withSupertest(
+            app0506(repo, { metrics }),
+            async (agent) => {
+              const call = agent.post("/v1/payments/yandex/reconcile");
+              if (authorization !== undefined) {
+                call.set("Authorization", authorization);
+              }
+              return call.send({
+                supportsTerritoryPatterns,
+                signature: sign({
+                  issuedAt: NOW_SECONDS,
+                  data: [
+                    purchasePayload({
+                      productID: productId,
+                      purchaseToken: LONG_TOKEN,
+                    }),
+                  ],
+                }),
+              });
+            },
+          );
+          expect(res.status).toBe(200);
+          expect(res.body).toEqual({
+            processedTokens: supportsTerritoryPatterns ? [LONG_TOKEN] : [],
+            grantedTokens: [],
+            consumeTokens: [],
+            heldElsewhere:
+              supportsTerritoryPatterns && sighting ? [productId] : [],
+            ...(supportsTerritoryPatterns ? { grantedProductIds: [] } : {}),
+          });
+          expect(repo.getProcessedPurchase).toHaveBeenCalledTimes(2);
+          expect(repo.grantPaidPurchase).toHaveBeenCalledTimes(1);
+          expect(repo.recordHolderSighting).toHaveBeenCalledTimes(
+            sighting ? 1 : 0,
+          );
+          if (sighting) {
+            expect(repo.recordHolderSighting).toHaveBeenCalledWith({
+              purchaseToken: LONG_TOKEN,
+              holderPlayerId: PLAYER_ID,
+              seenPlayerId: OTHER_PLAYER_ID,
+              payloadIssuedAt: new Date(NOW_SECONDS * 1000),
+            });
+          }
+          expect(metrics.paymentsReconcileEntry).toHaveBeenCalledTimes(1);
+          expect(metrics.paymentsReconcileEntry).toHaveBeenCalledWith(
+            "already_processed_race",
+          );
+        },
+      );
+
+      it("fails reconciliation safely if the race winner cannot be read", async () => {
+        const repo = mockPaymentsRepo({
+          findIntent: jest.fn().mockResolvedValue(openIntent()),
+          grantPaidPurchase: jest
+            .fn()
+            .mockResolvedValue({ status: "already_processed" }),
+        });
+        const res = await reconcile(
+          app0506(repo),
+          reconcileSignature([LONG_TOKEN]),
+          bearerFor(OTHER_PLAYER_ID, { verified: true }),
+        );
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ ...NOTHING_RECONCILED, failedCount: 1 });
+        expect(repo.recordHolderSighting).not.toHaveBeenCalled();
       });
     });
 
@@ -1487,9 +1786,13 @@ describe("payments routes", () => {
             findIntent: jest.fn().mockResolvedValue(intent),
             getProcessedPurchase: jest.fn().mockResolvedValue(receipt),
           });
-          const res = await request(app0506(repo, { consumePermanent: true }))
-            .post("/v1/payments/yandex/complete")
-            .send({ signature: sign(purchasePayload()) });
+          const res = await withSupertest(
+            app0506(repo, { consumePermanent: true }),
+            async (agent) =>
+              agent
+                .post("/v1/payments/yandex/complete")
+                .send({ signature: sign(purchasePayload()) }),
+          );
           expect(res.status).toBe(200);
           expect(res.body.consume).toBe(true);
         },
@@ -1499,16 +1802,22 @@ describe("payments routes", () => {
         const repo = mockPaymentsRepo({
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
-        const res = await request(appWith(repo))
-          .post("/v1/payments/yandex/complete")
-          .send({ signature: sign(purchasePayload()) });
+        const res = await withSupertest(appWith(repo), async (agent) =>
+          agent
+            .post("/v1/payments/yandex/complete")
+            .send({ signature: sign(purchasePayload()) }),
+        );
         expect(res.body.consume).toBe(false);
       });
 
       it("/complete error answers carry no consume field", async () => {
-        const res = await request(app0506(mockPaymentsRepo()))
-          .post("/v1/payments/yandex/complete")
-          .send({ signature: sign(purchasePayload()) });
+        const res = await withSupertest(
+          app0506(mockPaymentsRepo()),
+          async (agent) =>
+            agent
+              .post("/v1/payments/yandex/complete")
+              .send({ signature: sign(purchasePayload()) }),
+        );
         expect(res.status).toBe(409);
         expect(res.body).toEqual({ error: "unknown_intent" });
       });
@@ -1545,16 +1854,18 @@ describe("payments routes", () => {
 
       it("/complete: one labels-only line; an envelope-less payload is `absent`", async () => {
         const metrics = capturingMetrics();
-        await request(
+        await withSupertest(
           app0506(
             mockPaymentsRepo({
               findIntent: jest.fn().mockResolvedValue(openIntent()),
             }),
             { metrics },
           ),
-        )
-          .post("/v1/payments/yandex/complete")
-          .send({ signature: sign(purchasePayload()) });
+          async (agent) =>
+            agent
+              .post("/v1/payments/yandex/complete")
+              .send({ signature: sign(purchasePayload()) }),
+        );
         expect(shadowLines()).toEqual([
           "yandex purchase payload shadow (complete): issued_at=absent statuses=absent:1",
         ]);

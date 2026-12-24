@@ -14,7 +14,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import request from "supertest";
 import type { TelegramConfig } from "../../src/core/notifications/TelegramNotifier";
 import {
   ALERT_PROBE_KEY,
@@ -33,6 +32,7 @@ import {
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
 import type { ProfileMetrics } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG } from "./support/sessionToken";
 
 const SECRET = "test-relay-secret";
@@ -196,9 +196,9 @@ function build(
 }
 
 function post(h: Harness, body: unknown) {
-  return request(h.app)
-    .post(ALERT_WEBHOOK_PATH)
-    .send(body as object);
+  return withSupertest(h.app, async (agent) =>
+    agent.post(ALERT_WEBHOOK_PATH).send(body as object),
+  );
 }
 
 describe("alert relay — the status contract (AMENDMENT 1)", () => {

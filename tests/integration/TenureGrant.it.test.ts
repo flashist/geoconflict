@@ -7,12 +7,13 @@
 // applies (CLAUDE.md).
 
 import { Pool } from "pg";
-import request from "supertest";
+import type { Agent } from "supertest";
 import type { TenureEvidence } from "../../src/core/profile/TenureGrantContract";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
 import { PlayerProfileRepository } from "../../src/profile-server/PlayerProfileRepository";
 import { createApp } from "../../src/profile-server/Routes";
 import { verifySessionToken } from "../../src/profile-server/SessionToken";
+import { withSupertest } from "../util/withSupertest";
 import { realProfileRepo, truncateProfileTables } from "./support/db";
 
 const RUN = process.env.RUN_DB_TESTS ? describe : describe.skip;
@@ -49,9 +50,11 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
   async function login(
     platformUserId: string,
   ): Promise<{ token: string; tenure: string; playerId: string }> {
-    const res = await request(app)
-      .post("/v1/login")
-      .send({ platform: "yandex_games", platformUserId });
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ platform: "yandex_games", platformUserId }),
+    );
     expect(res.status).toBe(200);
     const token: string = res.body.session.token;
     const verified = verifySessionToken(SECRET, token);
@@ -65,8 +68,8 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     };
   }
 
-  const claim = (token: string, evidence: TenureEvidence) =>
-    request(app)
+  const claim = (agent: Agent, token: string, evidence: TenureEvidence) =>
+    agent
       .post("/v1/profile/tenure-grant")
       .set("Authorization", `Bearer ${token}`)
       .send({ evidence });
@@ -91,7 +94,9 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     const first = await login("zz0253-ten");
     expect(first.tenure).toBe("pending");
 
-    const res = await claim(first.token, { daysPlayed: 10, gameRecordDays: 4 });
+    const res = await withSupertest(app, async (agent) =>
+      claim(agent, first.token, { daysPlayed: 10, gameRecordDays: 4 }),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "granted", xpAwarded: 10, xp: 10 });
     expect(await xpOf(first.playerId)).toBe(10);
@@ -109,9 +114,13 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
 
   test("a second claim is a duplicate and adds nothing", async () => {
     const { token, playerId } = await login("zz0253-dup");
-    await claim(token, { daysPlayed: 10, gameRecordDays: 0 }).expect(200);
+    await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 10, gameRecordDays: 0 }).expect(200),
+    );
 
-    const second = await claim(token, { daysPlayed: 40, gameRecordDays: 40 });
+    const second = await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 40, gameRecordDays: 40 }),
+    );
     expect(second.status).toBe(200);
     expect(second.body).toEqual({ status: "duplicate", xpAwarded: 10, xp: 10 });
     expect(await xpOf(playerId)).toBe(10);
@@ -120,7 +129,9 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
 
   test("2 days → a final 0-XP row, xp unchanged, next login done", async () => {
     const { token, playerId } = await login("zz0253-short");
-    const res = await claim(token, { daysPlayed: 2, gameRecordDays: 1 });
+    const res = await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 2, gameRecordDays: 1 }),
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "below_minimum", xpAwarded: 0, xp: 0 });
     expect(await xpOf(playerId)).toBe(0);
@@ -134,17 +145,21 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     expect((await login("zz0253-short")).tenure).toBe("done");
 
     // Final: a later claim with a big count changes nothing.
-    const later = await claim(token, { daysPlayed: 90, gameRecordDays: 0 });
+    const later = await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 90, gameRecordDays: 0 }),
+    );
     expect(later.body).toEqual({ status: "duplicate", xpAwarded: 0, xp: 0 });
     expect(await xpOf(playerId)).toBe(0);
   });
 
   test("forged counts are capped at 50", async () => {
     const { token, playerId } = await login("zz0253-forged");
-    const res = await claim(token, {
-      daysPlayed: 100_000,
-      gameRecordDays: 100_000,
-    });
+    const res = await withSupertest(app, async (agent) =>
+      claim(agent, token, {
+        daysPlayed: 100_000,
+        gameRecordDays: 100_000,
+      }),
+    );
     expect(res.body).toEqual({ status: "granted", xpAwarded: 50, xp: 50 });
     expect(await xpOf(playerId)).toBe(50);
   });
@@ -153,7 +168,9 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     const { token, playerId } = await login("zz0253-sum");
     await profiles.creditMatchXp("game-1", playerId, 1);
     await profiles.creditMatchXp("game-2", playerId, 1);
-    await claim(token, { daysPlayed: 9, gameRecordDays: 4 }).expect(200);
+    await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 9, gameRecordDays: 4 }).expect(200),
+    );
     await profiles.creditMatchXp("game-3", playerId, 1);
 
     const sums = await pool.query(
@@ -175,7 +192,9 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     }
     expect(await xpOf(playerId)).toBe(60);
 
-    const res = await claim(token, { daysPlayed: 80, gameRecordDays: 0 });
+    const res = await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 80, gameRecordDays: 0 }),
+    );
     // The claim made them a citizen, and every citizen reads exactly 100 to an
     // unverified caller (task 0250 S1, owner ruling Q-A); the store holds 110.
     expect(res.body).toEqual({ status: "granted", xpAwarded: 50, xp: 100 });
@@ -209,8 +228,12 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
     for (let i = 0; i < 5; i++) {
       const { token, playerId } = await login(`zz0253-race-${i}`);
       const [a, b] = await Promise.all([
-        claim(token, { daysPlayed: 20, gameRecordDays: 0 }),
-        claim(token, { daysPlayed: 20, gameRecordDays: 0 }),
+        withSupertest(app, async (agent) =>
+          claim(agent, token, { daysPlayed: 20, gameRecordDays: 0 }),
+        ),
+        withSupertest(app, async (agent) =>
+          claim(agent, token, { daysPlayed: 20, gameRecordDays: 0 }),
+        ),
       ]);
       expect([a.status, b.status]).toEqual([200, 200]);
       expect([a.body.status, b.body.status].sort()).toEqual([
@@ -225,7 +248,9 @@ RUN("tenure XP grant over real Postgres (integration)", () => {
   test("a Bearer token for a deleted player → 404, nothing written", async () => {
     const { token, playerId } = await login("zz0253-erased");
     await pool.query("DELETE FROM players WHERE id = $1", [playerId]);
-    const res = await claim(token, { daysPlayed: 10, gameRecordDays: 0 });
+    const res = await withSupertest(app, async (agent) =>
+      claim(agent, token, { daysPlayed: 10, gameRecordDays: 0 }),
+    );
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "not_found" });
     const rows = await pool.query(

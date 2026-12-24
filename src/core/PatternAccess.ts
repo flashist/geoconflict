@@ -23,14 +23,26 @@ export type PatternAccessPolicy = Readonly<
   Partial<Record<string, PatternAccessRule>>
 >;
 
-// Paid candidates require real product registration in 0529.
+// Pattern activation and sale availability have independent release gates.
 export const PATTERN_ACCESS_POLICY: PatternAccessPolicy = {
   stripes_v: { kind: "free", enabled: true },
   stripes_h: { kind: "free", enabled: true },
   checkerboard: { kind: "free", enabled: true },
-  diagonal: { kind: "paid", enabled: false, productId: null },
-  mountain_ridge: { kind: "paid", enabled: false, productId: null },
-  circuit_board: { kind: "paid", enabled: false, productId: null },
+  diagonal: {
+    kind: "paid",
+    enabled: true,
+    productId: "territory_pattern_diagonal",
+  },
+  mountain_ridge: {
+    kind: "paid",
+    enabled: true,
+    productId: "territory_pattern_mountain_ridge",
+  },
+  circuit_board: {
+    kind: "paid",
+    enabled: true,
+    productId: "territory_pattern_circuit_board",
+  },
 };
 
 export type PatternAccess =

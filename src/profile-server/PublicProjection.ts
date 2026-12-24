@@ -160,11 +160,15 @@ const NEUTRAL_CITIZENSHIP_TEMPLATE_KEY = "citizenship_granted";
 
 /**
  * Item-purchase welcome templates (task 0496): each one also says "paid", so the
- * unverified inbox drops them. Empty until the first item build adds its key; a
- * test in PaymentsRepository.test.ts keeps PRODUCT_GRANTS inside this set.
+ * unverified inbox drops them. A test in PaymentsRepository.test.ts keeps
+ * PRODUCT_GRANTS inside this set.
  */
 export const ITEM_PURCHASE_INBOX_TEMPLATE_KEYS: ReadonlySet<InboxTemplateKey> =
-  new Set<InboxTemplateKey>();
+  new Set<InboxTemplateKey>([
+    "territory_pattern_diagonal",
+    "territory_pattern_mountain_ridge",
+    "territory_pattern_circuit_board",
+  ]);
 
 /**
  * The inbox list an unverified caller sees. Every `citizenship_paid` /

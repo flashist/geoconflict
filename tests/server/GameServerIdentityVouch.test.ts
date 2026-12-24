@@ -1257,11 +1257,12 @@ describe("0530: multiplayer pattern admission", () => {
         fixtureChecker({ patterns: { diagonal: validPattern("stripes_v") } }),
     ],
     [
-      "production policy disabled",
+      "explicitly disabled paid policy",
       () =>
-        new PrivilegeCheckerImpl(fixtureCatalog, (value) =>
-          Buffer.from(value, "base64url"),
-        ),
+        fixtureChecker(fixtureCatalog, {
+          ...patternPolicy,
+          diagonal: { ...patternPolicy.diagonal!, enabled: false },
+        }),
     ],
   ])("%s falls back to default with ordinary play", async (_label, checker) => {
     const { server, ws, client } = setup(

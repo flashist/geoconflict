@@ -24,7 +24,7 @@ jest.mock("../../src/profile-server/Logger", () => {
   };
 });
 
-import request from "supertest";
+import type { Agent } from "supertest";
 import type { RewardedMatchXpOutcome } from "../../src/profile-server/PlayerProfileRepository";
 import {
   createApp,
@@ -36,6 +36,7 @@ import {
   type ProfileMetrics,
   type RewardedMatchXpGrantOutcome,
 } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const PATH = "/v1/profile/rewarded-match-xp";
@@ -115,11 +116,8 @@ function appWith(
   );
 }
 
-const post = (
-  app: ReturnType<typeof createApp>,
-  auth: string | null = CALLER,
-) => {
-  const req = request(app).post(PATH);
+const post = (agent: Agent, auth: string | null = CALLER) => {
+  const req = agent.post(PATH);
   return auth === null ? req : req.set("Authorization", auth);
 };
 
@@ -131,9 +129,11 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
   describe("200 answers", () => {
     it("granted: the repository gets the body's game id and the SESSION's player id", async () => {
       const rewarded = mockRewarded(outcome({ xpAwarded: 1, xp: 21 }));
-      await post(appWith(rewarded))
-        .send({ gameId: GAME_ID })
-        .expect(200, { status: "granted", xpAwarded: 1, xp: 21 });
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(agent)
+          .send({ gameId: GAME_ID })
+          .expect(200, { status: "granted", xpAwarded: 1, xp: 21 }),
+      );
       expect(rewarded.grantRewardedMatchXp).toHaveBeenCalledWith(
         GAME_ID,
         PLAYER_ID,
@@ -141,36 +141,42 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
     });
 
     it("duplicate carries the stored amount", async () => {
-      await post(
+      await withSupertest(
         appWith(
           mockRewarded(outcome({ status: "duplicate", xpAwarded: 1, xp: 21 })),
         ),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(200, { status: "duplicate", xpAwarded: 1, xp: 21 });
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect(200, { status: "duplicate", xpAwarded: 1, xp: 21 }),
+      );
     });
 
     it("not_credited answers 200 with 0 XP awarded", async () => {
-      await post(
+      await withSupertest(
         appWith(
           mockRewarded(
             outcome({ status: "not_credited", xpAwarded: 0, xp: 20 }),
           ),
         ),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(200, { status: "not_credited", xpAwarded: 0, xp: 20 });
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect(200, { status: "not_credited", xpAwarded: 0, xp: 20 }),
+      );
     });
 
     it("ignores a client-sent amount and player id", async () => {
       const rewarded = mockRewarded();
-      await post(appWith(rewarded))
-        .send({
-          gameId: GAME_ID,
-          xpAwarded: 999,
-          playerId: "11111111-1111-4111-8111-111111111111",
-        })
-        .expect(200);
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(agent)
+          .send({
+            gameId: GAME_ID,
+            xpAwarded: 999,
+            playerId: "11111111-1111-4111-8111-111111111111",
+          })
+          .expect(200),
+      );
       expect(rewarded.grantRewardedMatchXp).toHaveBeenCalledWith(
         GAME_ID,
         PLAYER_ID,
@@ -178,7 +184,7 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
     });
 
     it("the response never carries citizenshipNewlyGranted or any id", async () => {
-      const res = await post(
+      const res = await withSupertest(
         appWith(
           mockRewarded(
             outcome({
@@ -189,9 +195,8 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
             }),
           ),
         ),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(200);
+        async (agent) => post(agent).send({ gameId: GAME_ID }).expect(200),
+      );
       expect(Object.keys(res.body).sort()).toEqual([
         "status",
         "xp",
@@ -210,12 +215,13 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
       ] as const)(
         "vfy:false, %s at %i (citizen=%s) → xp %i",
         async (status, xp, isCitizen, shown) => {
-          const res = await post(
+          const res = await withSupertest(
             appWith(mockRewarded(outcome({ status, xp, isCitizen }))),
-            bearerFor(PLAYER_ID, { verified: false }),
-          )
-            .send({ gameId: GAME_ID })
-            .expect(200);
+            async (agent) =>
+              post(agent, bearerFor(PLAYER_ID, { verified: false }))
+                .send({ gameId: GAME_ID })
+                .expect(200),
+          );
           expect(res.body.xp).toBe(shown);
         },
       );
@@ -229,18 +235,20 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
         });
         const verifiedRepo = mockRewarded(result);
         const unverifiedRepo = mockRewarded(result);
-        const verified = await post(
+        const verified = await withSupertest(
           appWith(verifiedRepo),
-          bearerFor(PLAYER_ID, { verified: true }),
-        )
-          .send({ gameId: GAME_ID })
-          .expect(200);
-        const unverified = await post(
+          async (agent) =>
+            post(agent, bearerFor(PLAYER_ID, { verified: true }))
+              .send({ gameId: GAME_ID })
+              .expect(200),
+        );
+        const unverified = await withSupertest(
           appWith(unverifiedRepo),
-          bearerFor(PLAYER_ID, { verified: false }),
-        )
-          .send({ gameId: GAME_ID })
-          .expect(200);
+          async (agent) =>
+            post(agent, bearerFor(PLAYER_ID, { verified: false }))
+              .send({ gameId: GAME_ID })
+              .expect(200),
+        );
         expect(verified.body).toEqual({
           status: "granted",
           xpAwarded: 1,
@@ -266,86 +274,108 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
       ["a numeric game id", { gameId: 7 }],
     ])("400 on %s, without touching the repository", async (_label, body) => {
       const rewarded = mockRewarded();
-      await post(appWith(rewarded))
-        .send(body)
-        .expect(400, { error: "bad_request" });
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(agent).send(body).expect(400, { error: "bad_request" }),
+      );
       expect(rewarded.grantRewardedMatchXp).not.toHaveBeenCalled();
     });
 
     it("400 on malformed JSON", async () => {
       const rewarded = mockRewarded();
-      await post(appWith(rewarded))
-        .set("Content-Type", "application/json")
-        .send("{not json")
-        .expect(400);
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(agent)
+          .set("Content-Type", "application/json")
+          .send("{not json")
+          .expect(400),
+      );
       expect(rewarded.grantRewardedMatchXp).not.toHaveBeenCalled();
     });
 
     it("401 session_invalid with no token", async () => {
       const rewarded = mockRewarded();
-      await post(appWith(rewarded), null)
-        .send({ gameId: GAME_ID })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(agent, null)
+          .send({ gameId: GAME_ID })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(rewarded.grantRewardedMatchXp).not.toHaveBeenCalled();
     });
 
     it("401 session_invalid with a bad token", async () => {
       const rewarded = mockRewarded();
-      await post(
-        appWith(rewarded),
-        bearerFor(PLAYER_ID, {
-          secret: "some-other-secret-0123456789abcdefghij",
-        }),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(rewarded), async (agent) =>
+        post(
+          agent,
+          bearerFor(PLAYER_ID, {
+            secret: "some-other-secret-0123456789abcdefghij",
+          }),
+        )
+          .send({ gameId: GAME_ID })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(rewarded.grantRewardedMatchXp).not.toHaveBeenCalled();
     });
 
     it("401 session_expired with an expired token", async () => {
-      await post(
-        appWith(),
-        bearerFor(PLAYER_ID, { nowMs: Date.now() - 48 * 60 * 60 * 1000 }),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(401, { error: "session_expired" });
+      await withSupertest(appWith(), async (agent) =>
+        post(
+          agent,
+          bearerFor(PLAYER_ID, { nowMs: Date.now() - 48 * 60 * 60 * 1000 }),
+        )
+          .send({ gameId: GAME_ID })
+          .expect(401, { error: "session_expired" }),
+      );
     });
 
     it("503 session_unavailable when no usable session secret is configured", async () => {
       const rewarded = mockRewarded();
-      await post(appWith(rewarded, { session: undefined }))
-        .send({ gameId: GAME_ID })
-        .expect(503, { error: "session_unavailable" });
+      await withSupertest(
+        appWith(rewarded, { session: undefined }),
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect(503, { error: "session_unavailable" }),
+      );
       expect(rewarded.grantRewardedMatchXp).not.toHaveBeenCalled();
     });
 
     it("503 rewarded_match_xp_unavailable when the route is not wired", async () => {
-      await post(appWith(null))
-        .send({ gameId: GAME_ID })
-        .expect(503, { error: "rewarded_match_xp_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        post(agent)
+          .send({ gameId: GAME_ID })
+          .expect(503, { error: "rewarded_match_xp_unavailable" }),
+      );
     });
 
     it("404 not_found when the token's player is gone", async () => {
-      await post(
+      await withSupertest(
         appWith(
           mockRewarded(outcome({ status: "not_found", xpAwarded: 0, xp: 0 })),
         ),
-      )
-        .send({ gameId: GAME_ID })
-        .expect(404, { error: "not_found" });
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect(404, { error: "not_found" }),
+      );
     });
 
     it("500 internal_error when the repository throws", async () => {
-      await post(appWith(mockRewarded(new Error("db down"))))
-        .send({ gameId: GAME_ID })
-        .expect(500, { error: "internal_error" });
+      await withSupertest(
+        appWith(mockRewarded(new Error("db down"))),
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect(500, { error: "internal_error" }),
+      );
     });
   });
 
   describe("CORS", () => {
     it("OPTIONS preflight → 204 with the CORS headers, Authorization included", async () => {
       const rewarded = mockRewarded();
-      const res = await request(appWith(rewarded)).options(PATH).expect(204);
+      const res = await withSupertest(appWith(rewarded), async (agent) =>
+        agent.options(PATH).expect(204),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-methods"]).toBe("POST");
       expect(res.headers["access-control-allow-headers"]).toBe(
@@ -355,13 +385,13 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
     });
 
     it("the CORS header is on errors too, so the browser can read them", async () => {
-      const unavailable = await post(appWith(null), null)
-        .send({ gameId: GAME_ID })
-        .expect(503);
+      const unavailable = await withSupertest(appWith(null), async (agent) =>
+        post(agent, null).send({ gameId: GAME_ID }).expect(503),
+      );
       expect(unavailable.headers["access-control-allow-origin"]).toBe("*");
-      const unauthorized = await post(appWith(), null)
-        .send({ gameId: GAME_ID })
-        .expect(401);
+      const unauthorized = await withSupertest(appWith(), async (agent) =>
+        post(agent, null).send({ gameId: GAME_ID }).expect(401),
+      );
       expect(unauthorized.headers["access-control-allow-origin"]).toBe("*");
     });
   });
@@ -380,7 +410,7 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
     const send =
       (auth: string | null, body: object = { gameId: GAME_ID }) =>
       (app: ReturnType<typeof createApp>) =>
-        post(app, auth).send(body);
+        withSupertest(app, async (agent) => post(agent, auth).send(body));
 
     it.each(["granted", "duplicate", "not_credited", "not_found"] as const)(
       "%s",
@@ -422,9 +452,9 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
     it("a preflight records nothing", async () => {
       expect(
         await grantWith(mockRewarded(), (app) =>
-          request(app)
-            .options(PATH)
-            .then(() => undefined),
+          withSupertest(app, async (agent) =>
+            agent.options(PATH).then(() => undefined),
+          ),
         ),
       ).toEqual([]);
     });
@@ -438,13 +468,18 @@ describe("POST /v1/profile/rewarded-match-xp", () => {
       "not_credited",
       "not_found",
     ] as const) {
-      await post(appWith(mockRewarded(outcome({ status }))))
-        .send({ gameId: GAME_ID })
-        .expect((res) => expect(res.status).toBeLessThan(500));
+      await withSupertest(
+        appWith(mockRewarded(outcome({ status }))),
+        async (agent) =>
+          post(agent)
+            .send({ gameId: GAME_ID })
+            .expect((res) => expect(res.status).toBeLessThan(500)),
+      );
     }
-    await post(appWith(mockRewarded(new Error("db down"))))
-      .send({ gameId: GAME_ID })
-      .expect(500);
+    await withSupertest(
+      appWith(mockRewarded(new Error("db down"))),
+      async (agent) => post(agent).send({ gameId: GAME_ID }).expect(500),
+    );
     expect(logLines.length).toBeGreaterThan(0);
     for (const line of logLines) {
       expect(line).not.toContain(PLAYER_ID);

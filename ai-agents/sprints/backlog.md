@@ -205,6 +205,20 @@ the signal to pull the task into a sprint.
 | 🔲 Backlog | — | Investigate Yandex progress selection: identity, authentication and session behavior; prevention options *(OWNER RULING 2026-11-04, live `fkit_roles.fkit_ask_owner`, relayed by `fkit-lead`: **"New focused investigation (Recommended)"** — unscheduled Backlog investigation only; owner `fkit-coder`. Related `0424` / `0394` are context only. `0504`, `0394`, `0424`, `0513` and all other open tasks gain no dependency or sprint wait. No source changes or automatic merge authorized. Depends on nothing; blocks nothing.)* | [`0520-investigate-yandex-progress-selection-identity-and-session-behavior`](../tasks/backlog/0520-investigate-yandex-progress-selection-identity-and-session-behavior/brief.md) |
 | 🔲 Backlog | — | Research what happens to unused troops after a boat landing | [`0526-research-what-happens-to-unused-troops-after-a-boat-landing`](../tasks/backlog/0526-research-what-happens-to-unused-troops-after-a-boat-landing/brief.md) |
 | 🔲 Backlog | — | Investigate a configurable stop list for other players’ in-match displayed names | [`0531-investigate-in-match-display-name-stop-list`](../tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md) |
+| 🔲 Backlog | — | IAP-02 — Measure each product from priced offer to use | [`0533-measure-product-funnel`](../tasks/backlog/0533-measure-product-funnel/brief.md) |
+| 🔲 Backlog | — | IAP-04 — Test one menu entry for hard-to-find cosmetics | [`0534-test-cosmetics-entry`](../tasks/backlog/0534-test-cosmetics-entry/brief.md) |
+| 🔲 Backlog | — | IAP-05 — Assess the first 28 days of new product sales | [`0535-assess-first-iap-wave`](../tasks/backlog/0535-assess-first-iap-wave/brief.md) |
+| 🔲 Backlog | — | MOB-01 — Measure mobile losses and define repeatable phone checks | [`0536-mobile-baseline`](../tasks/backlog/0536-mobile-baseline/brief.md) |
+| 🔲 Backlog | — | PERF-02 — Reproduce mobile crashes and blank screens across match transitions | [`0537-mobile-stability-scenarios`](../tasks/backlog/0537-mobile-stability-scenarios/brief.md) |
+| 🔲 Backlog | — | PERF-03 — Test one measured rendering improvement on weaker phones | [`0538-mobile-frame-cost`](../tasks/backlog/0538-mobile-frame-cost/brief.md) |
+| 🔲 Backlog | — | UI-01 — Keep the menu and purchase path usable on narrow screens | [`0539-narrow-screen-purchase-path`](../tasks/backlog/0539-narrow-screen-purchase-path/brief.md) |
+| 🔲 Backlog | — | UI-02 — Separate deliberate map orders from touch gestures | [`0540-mobile-map-gestures`](../tasks/backlog/0540-mobile-map-gestures/brief.md) |
+| 🔲 Backlog | — | UI-03 — Keep battle targets and actions visible on small screens | [`0541-mobile-battle-panels`](../tasks/backlog/0541-mobile-battle-panels/brief.md) |
+| 🔲 Backlog | — | EXP-01 — Test the second tutorial hint for a first manual capture | [`0542-tutorial-first-capture`](../tasks/backlog/0542-tutorial-first-capture/brief.md) |
+| 🔲 Backlog | — | RET-01 — Measure first to second match starts per UTC day | [`0543-measure-second-start`](../tasks/backlog/0543-measure-second-start/brief.md) |
+| 🔲 Backlog | — | RET-02 — Test a one-time Solo tab return after a Solo result | [`0544-solo-exit-experiment`](../tasks/backlog/0544-solo-exit-experiment/brief.md) |
+| 🔲 Backlog | — | TECH-01 — Investigate missing Yandex player objects on new loads | [`0545-investigate-no-player`](../tasks/backlog/0545-investigate-no-player/brief.md) |
+| 🔲 Backlog | — | ECON-01 — Estimate the affordable acquisition cost per new player | [`0546-acquisition-cost-ceiling`](../tasks/backlog/0546-acquisition-cost-ceiling/brief.md) |
 
 > ➡️ **`0469` MOVED TO [SPRINT 9](plan-sprint-9.md) — 2026-10-16.** Authority: an OWNER RULING given in the `fkit lead` session on 2026-10-16, relayed by `fkit-lead` to a spawned `fkit-producer` with no owner channel (ADR-021/037); ⛔ not producer precedent.
 > The owner was asked via `AskUserQuestion`: *"0469 is the check that the news shows correctly inside Yandex after

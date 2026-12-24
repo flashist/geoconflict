@@ -15,6 +15,11 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   flashist_logEventAnalytics: jest.fn(),
   FlashistFacade: {
     instance: {
+      currentYandexAccountId: jest.fn().mockReturnValue("test-account"),
+      paymentsContext: jest
+        .fn()
+        .mockReturnValue({ accountId: "test-account", generation: 1 }),
+      isPaymentsContextCurrent: jest.fn().mockReturnValue(true),
       purchaseCatalogItem: jest.fn(),
       consumePurchase: jest.fn(),
     },
@@ -71,7 +76,11 @@ describe("runCitizenshipPurchase", () => {
       onGrantedSignal,
     );
     // Happy-path defaults; individual tests break one link at a time.
-    createIntent.mockResolvedValue({ kind: "ok", intentId: "intent-uuid" });
+    createIntent.mockResolvedValue({
+      kind: "ok",
+      intentId: "intent-uuid",
+      accountId: "test-account",
+    });
     purchaseCatalogItem.mockResolvedValue({ signature: "sig.payload" });
     complete.mockResolvedValue({
       success: true,
@@ -278,7 +287,11 @@ describe("runCitizenshipPurchase marks a platform dialog (task 0404)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetPlatformDialogPresenceForTests();
-    createIntent.mockResolvedValue({ kind: "ok", intentId: "intent-uuid" });
+    createIntent.mockResolvedValue({
+      kind: "ok",
+      intentId: "intent-uuid",
+      accountId: "test-account",
+    });
     purchaseCatalogItem.mockResolvedValue({ signature: "sig.payload" });
     complete.mockResolvedValue({
       success: true,
@@ -292,7 +305,7 @@ describe("runCitizenshipPurchase marks a platform dialog (task 0404)", () => {
     const seen: boolean[] = [];
     createIntent.mockImplementation(async () => {
       seen.push(isPlatformDialogOpen());
-      return { kind: "ok", intentId: "intent-uuid" };
+      return { kind: "ok", intentId: "intent-uuid", accountId: "test-account" };
     });
     purchaseCatalogItem.mockImplementation(async () => {
       seen.push(isPlatformDialogOpen());

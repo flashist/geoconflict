@@ -17,6 +17,11 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   },
   FlashistFacade: {
     instance: {
+      currentYandexAccountId: jest.fn().mockReturnValue("test-account"),
+      paymentsContext: jest
+        .fn()
+        .mockReturnValue({ accountId: "test-account", generation: 1 }),
+      isPaymentsContextCurrent: jest.fn().mockReturnValue(true),
       getPaymentsCatalogStatus: jest.fn(),
       getSignedPurchases: jest.fn(),
       getSignedPurchasesResult: jest.fn(),
@@ -30,7 +35,7 @@ jest.mock("../../src/client/PaymentsApiClient", () => ({
   reconcilePurchases: jest.fn(),
 }));
 jest.mock("../../src/client/ProfileSession", () => ({
-  ensureSession: jest.fn(),
+  ensureSessionWithAccount: jest.fn(),
 }));
 
 import { CITIZENSHIP_GRANTED_MID_SESSION_EVENT } from "../../src/client/CitizenshipRestartOffer";
@@ -46,7 +51,7 @@ import {
   resetPaymentsReconciliationForTests,
   schedulePaymentsReconciliation,
 } from "../../src/client/PaymentsReconciliation";
-import { ensureSession } from "../../src/client/ProfileSession";
+import { ensureSessionWithAccount } from "../../src/client/ProfileSession";
 import { PURCHASE_OFFER_CHANGED_EVENT } from "../../src/client/PurchaseOffer";
 
 const getPaymentsCatalogStatus = FlashistFacade.instance
@@ -59,7 +64,7 @@ const consumePurchase = FlashistFacade.instance.consumePurchase as jest.Mock;
 const isCitizenshipSurfacesEnabled = FlashistFacade.instance
   .isCitizenshipSurfacesEnabled as jest.Mock;
 const reconcile = reconcilePurchases as jest.Mock;
-const ensureSessionMock = ensureSession as jest.Mock;
+const ensureSessionWithAccountMock = ensureSessionWithAccount as jest.Mock;
 const logEvent = flashist_logEventAnalytics as jest.Mock;
 
 const HELD_EVENT = "Purchase:HeldOnOtherProfile:Citizenship";
@@ -103,7 +108,10 @@ describe("PaymentsReconciliation", () => {
     getPaymentsCatalogStatus.mockReturnValue("ready");
     isCitizenshipSurfacesEnabled.mockResolvedValue(true);
     getSignedPurchases.mockResolvedValue({ signature: "sig.list" });
-    ensureSessionMock.mockResolvedValue("session-token");
+    ensureSessionWithAccountMock.mockResolvedValue({
+      token: "session-token",
+      yandexId: "test-account",
+    });
     reconcile.mockResolvedValue(
       okAnswer({
         processedTokens: ["tok-1", "tok-2"],
@@ -143,18 +151,18 @@ describe("PaymentsReconciliation", () => {
   it("awaits the session once and forwards its token; a null session sends none", async () => {
     schedulePaymentsReconciliation();
     await flushAsync();
-    expect(ensureSessionMock).toHaveBeenCalledTimes(1);
+    expect(ensureSessionWithAccountMock).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalledWith("sig.list", "session-token");
 
     resetPaymentsReconciliationForTests();
-    ensureSessionMock.mockResolvedValue(null);
+    ensureSessionWithAccountMock.mockResolvedValue(null);
     schedulePaymentsReconciliation();
     await flushAsync();
     expect(reconcile).toHaveBeenLastCalledWith("sig.list", null);
   });
 
   it("a throwing session lookup still reconciles, without a token", async () => {
-    ensureSessionMock.mockRejectedValue(new Error("boom"));
+    ensureSessionWithAccountMock.mockRejectedValue(new Error("boom"));
     schedulePaymentsReconciliation();
     await flushAsync();
     expect(reconcile).toHaveBeenCalledWith("sig.list", null);
@@ -164,7 +172,7 @@ describe("PaymentsReconciliation", () => {
     getSignedPurchases.mockResolvedValue(null);
     schedulePaymentsReconciliation();
     await flushAsync();
-    expect(ensureSessionMock).not.toHaveBeenCalled();
+    expect(ensureSessionWithAccountMock).not.toHaveBeenCalled();
   });
 
   // ADR-126: a kept purchase is processed on every load; only a fresh grant
@@ -336,7 +344,10 @@ describe("reconcilePurchasesNow", () => {
       kind: "signed",
       signature: "sig.list",
     });
-    ensureSessionMock.mockResolvedValue("session-token");
+    ensureSessionWithAccountMock.mockResolvedValue({
+      token: "session-token",
+      yandexId: "test-account",
+    });
     reconcile.mockResolvedValue(
       okAnswer({
         processedTokens: ["tok-1", "tok-2"],
@@ -350,6 +361,100 @@ describe("reconcilePurchasesNow", () => {
   afterEach(() => {
     window.removeEventListener(PURCHASES_RECONCILED_EVENT, onReconciled);
     jest.useRealTimers();
+  });
+
+  it("recovers a signed receipt without a stale caller and ignores its late UI outcome", async () => {
+    const facade = FlashistFacade.instance;
+    const current = facade.isPaymentsContextCurrent as jest.Mock;
+    let answer!: (value: unknown) => void;
+    ensureSessionWithAccountMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const result = reconcilePurchasesNow(10_000);
+    await flushAsync();
+    expect(ensureSessionWithAccountMock).toHaveBeenCalled();
+    current.mockReturnValue(false);
+    reconcile.mockResolvedValue(
+      okAnswer({
+        heldElsewhere: ["territory_pattern_diagonal"],
+        grantedTokens: ["token"],
+        consumeTokens: ["token"],
+      }),
+    );
+    try {
+      answer({ token: "old-token", yandexId: "test-account" });
+      await expect(result).resolves.toBe("failed");
+      expect(reconcile).toHaveBeenCalledWith("sig.list", null);
+      expect(getHeldElsewhereProducts().size).toBe(0);
+      expect(reconciledEvents).toBe(0);
+      expect(consumePurchase).not.toHaveBeenCalled();
+    } finally {
+      current.mockReturnValue(true);
+    }
+  });
+
+  it("does not label a receipt read under B with A's shared in-flight session", async () => {
+    ensureSessionWithAccountMock.mockResolvedValueOnce({
+      token: "old-token",
+      yandexId: "A",
+    });
+    reconcile.mockResolvedValue(
+      okAnswer({ heldElsewhere: ["territory_pattern_diagonal"] }),
+    );
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("failed");
+    expect(reconcile).toHaveBeenCalledWith("sig.list", null);
+    expect(getHeldElsewhereProducts().size).toBe(0);
+  });
+
+  it("blocks a caller-less signed preflight until a retry can classify the receipt", async () => {
+    ensureSessionWithAccountMock.mockResolvedValueOnce(null);
+    reconcile.mockImplementation(async (_signature, caller) =>
+      okAnswer({
+        processedTokens: ["tok-1"],
+        heldElsewhere: caller === null ? [] : ["territory_pattern_diagonal"],
+      }),
+    );
+
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("failed");
+    expect(reconcile).toHaveBeenNthCalledWith(1, "sig.list", null);
+    expect(getHeldElsewhereProducts().size).toBe(0);
+
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("held_elsewhere");
+    expect(reconcile).toHaveBeenNthCalledWith(2, "sig.list", "session-token");
+    expect(getHeldElsewhereProducts().has("territory_pattern_diagonal")).toBe(
+      true,
+    );
+  });
+
+  it("recovers a signed grant without a caller and permits classification on retry", async () => {
+    ensureSessionWithAccountMock.mockResolvedValueOnce(null);
+    reconcile.mockImplementation(async (_signature, caller) =>
+      okAnswer({
+        processedTokens: ["tok-1"],
+        grantedTokens: caller === null ? ["tok-1"] : [],
+      }),
+    );
+
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("failed");
+    expect(reconcile).toHaveBeenNthCalledWith(1, "sig.list", null);
+    expect(reconciledEvents).toBe(1);
+    expect(consumePurchase).not.toHaveBeenCalled();
+
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("none");
+    expect(reconcile).toHaveBeenNthCalledWith(2, "sig.list", "session-token");
+    expect(reconciledEvents).toBe(1);
+  });
+
+  it("still reports known pending grants without a caller", async () => {
+    ensureSessionWithAccountMock.mockResolvedValueOnce(null);
+    reconcile.mockResolvedValue(okAnswer({ failedCount: 1 }));
+
+    await expect(reconcilePurchasesNow(10_000)).resolves.toBe(
+      "pending_ungranted",
+    );
+    expect(reconcile).toHaveBeenCalledWith("sig.list", null);
   });
 
   it("kill switch off → failed, with no POST", async () => {

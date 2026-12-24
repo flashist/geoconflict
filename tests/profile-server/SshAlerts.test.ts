@@ -13,7 +13,6 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
-import request from "supertest";
 import winston from "winston";
 import type { TelegramConfig } from "../../src/core/notifications/TelegramNotifier";
 import {
@@ -32,6 +31,7 @@ import {
   SSH_ALERTS_PATH,
   SSH_LOGIN_GROUP_WINDOW_MS,
 } from "../../src/profile-server/SshAlerts";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG } from "./support/sessionToken";
 
 const TOKEN = "test-ssh-alert-token-0443";
@@ -118,9 +118,11 @@ function build(
 }
 
 function post(h: Harness, body: unknown, token: string | null = TOKEN) {
-  const req = request(h.app).post(SSH_ALERTS_PATH);
-  if (token !== null) req.set("Authorization", `Bearer ${token}`);
-  return req.send(body as object);
+  return withSupertest(h.app, async (agent) => {
+    const req = agent.post(SSH_ALERTS_PATH);
+    if (token !== null) req.set("Authorization", `Bearer ${token}`);
+    return req.send(body as object);
+  });
 }
 
 function login(over: Record<string, unknown> = {}): Record<string, unknown> {

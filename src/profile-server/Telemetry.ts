@@ -40,7 +40,10 @@ import type {
   ResponseObservation,
   Transport,
 } from "./ProfileObservation";
-import type { GrantObservation } from "./PaymentsRepository";
+import type {
+  GrantObservation,
+  ItemGrantObservation,
+} from "./PaymentsRepository";
 import type { ResolveSource } from "./PlayerIdentityRepository";
 import type { ResolveVouchOutcome } from "./SessionVouch";
 
@@ -314,6 +317,7 @@ export interface ProfileMetrics {
   profileProjection?(labels: ProjectionObservation): void;
   completeRequest?(transport: Transport, outcome: CompleteOutcome): void;
   grantAttempt?(labels: GrantObservation): void;
+  itemGrantAttempt?(labels: ItemGrantObservation): void;
   loginRequest(platform: MetricPlatform, outcome: LoginOutcome): void;
   playerCreated(platform: MetricPlatform, source: ResolveSource): void;
   httpRequest(
@@ -475,7 +479,8 @@ export function createProfileMetrics(
   const responses = counter("responses"),
     projections = counter("projections"),
     complete = counter("payments.complete.requests"),
-    grants = counter("payments.grant_attempts");
+    grants = counter("payments.grant_attempts"),
+    itemGrants = counter("payments.item_grant_attempts");
   const loginRequests = meter.createCounter(
     "geoconflict.profile.login.requests",
     { description: "POST /v1/login requests by platform and outcome" },
@@ -660,6 +665,7 @@ export function createProfileMetrics(
     completeRequest: (transport, outcome) =>
       complete.add(1, { transport, outcome }),
     grantAttempt: (labels) => grants.add(1, labels),
+    itemGrantAttempt: (labels) => itemGrants.add(1, labels),
     loginRequest: (platform, outcome) => {
       loginRequests.add(1, { platform, outcome });
     },

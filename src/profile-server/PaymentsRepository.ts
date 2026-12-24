@@ -19,6 +19,7 @@ import { Pool, PoolClient } from "pg";
 import type { InboxTemplateKey } from "../core/profile/InboxContract";
 import {
   PRODUCT_DEFINITIONS,
+  PaymentProductIdSchema,
   type PaymentProductId,
 } from "../core/profile/PaymentsContract";
 import { logInboxSendFailure, type InboxSender } from "./InboxRepository";
@@ -31,6 +32,11 @@ export type GrantObservation = {
   flags_after: "paid_citizen" | "inconsistent" | "unknown";
   transaction: "committed" | "precommit_failure" | "commit_unknown";
 };
+
+export type ItemGrantObservation = Pick<
+  GrantObservation,
+  "source" | "receipt" | "transaction"
+> & { product_id: Exclude<PaymentProductId, "citizenship"> };
 
 /** A purchase_intents row, camelCased for the route layer. */
 export interface PurchaseIntent {
@@ -167,6 +173,13 @@ export interface ProductGrant {
 /** Keyed by the id union, so a sellable product without a grant fails to compile. */
 export const PRODUCT_GRANTS: Record<PaymentProductId, ProductGrant> = {
   citizenship: { applyEntitlement: async () => {}, itemInboxTemplate: null },
+  territory_pattern_diagonal: durableItemGrant("territory_pattern_diagonal"),
+  territory_pattern_mountain_ridge: durableItemGrant(
+    "territory_pattern_mountain_ridge",
+  ),
+  territory_pattern_circuit_board: durableItemGrant(
+    "territory_pattern_circuit_board",
+  ),
 };
 
 /**
@@ -268,6 +281,7 @@ export class PaymentsRepository {
     > = PRODUCT_GRANTS,
     private readonly metrics?: {
       grantAttempt?(labels: GrantObservation): void;
+      itemGrantAttempt?(labels: ItemGrantObservation): void;
     },
   ) {}
 
@@ -510,6 +524,15 @@ export class PaymentsRepository {
       recorded = true;
       try {
         this.metrics?.grantAttempt?.(labels);
+        const product = PaymentProductIdSchema.safeParse(grant.productId);
+        if (product.success && product.data !== "citizenship") {
+          this.metrics?.itemGrantAttempt?.({
+            product_id: product.data,
+            source: labels.source,
+            receipt: labels.receipt,
+            transaction: labels.transaction,
+          });
+        }
       } catch {
         /* A recorder cannot change a grant outcome. */
       }

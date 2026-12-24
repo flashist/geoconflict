@@ -69,6 +69,7 @@ describe("PaymentsApiClient", () => {
     await expect(createPurchaseIntent("citizenship")).resolves.toEqual({
       kind: "ok",
       intentId: "intent-1",
+      accountId: "yandex-1",
     });
     expect(fetchMock).toHaveBeenCalledWith(
       `${API_BASE}/v1/payments/yandex/intent`,
@@ -107,7 +108,10 @@ describe("PaymentsApiClient", () => {
       `${API_BASE}/v1/payments/yandex/reconcile`,
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ signature: "sig.payload" }),
+        body: JSON.stringify({
+          signature: "sig.payload",
+          supportsTerritoryPatterns: true,
+        }),
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer session-token-1",
@@ -250,6 +254,7 @@ describe("PaymentsApiClient", () => {
     stubFetch(409, { error: "already_owned" });
     await expect(createPurchaseIntent("citizenship")).resolves.toEqual({
       kind: "already_owned",
+      accountId: "yandex-1",
     });
   });
 

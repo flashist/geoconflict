@@ -17,5 +17,5 @@ export async function runCitizenshipPurchase(): Promise<CitizenshipPurchaseResul
   // "not_opened" needs an option this call does not pass, so neither arrives
   // here; folding them into "error" is fail-safe.
   const result = await runProductPurchase("citizenship");
-  return result === "granted" ? "granted" : "error";
+  return typeof result === "object" ? "granted" : "error";
 }

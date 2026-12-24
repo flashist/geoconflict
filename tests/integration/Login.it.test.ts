@@ -7,11 +7,11 @@
 
 import { createHmac } from "crypto";
 import { Pool } from "pg";
-import request from "supertest";
 import { LoginResponseSchema } from "../../src/core/profile/LoginContract";
 import { PaymentsRepository } from "../../src/profile-server/PaymentsRepository";
 import { createApp } from "../../src/profile-server/Routes";
 import { verifySessionToken } from "../../src/profile-server/SessionToken";
+import { withSupertest } from "../util/withSupertest";
 import {
   countOrphanPlayers,
   realProfileRepo,
@@ -62,9 +62,11 @@ RUN("POST /v1/login (integration)", () => {
   }
 
   function login(platformUserId: string) {
-    return request(app)
-      .post("/v1/login")
-      .send({ platform: "yandex_games", platformUserId });
+    return withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/login")
+        .send({ platform: "yandex_games", platformUserId }),
+    );
   }
 
   function pidOf(token: string): string {
@@ -141,30 +143,32 @@ RUN("POST /v1/login (integration)", () => {
   test("a login token reads the profile over Bearer", async () => {
     const res = await login("zz0271-bearer");
     expect(res.status).toBe(200);
-    const profile = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", `Bearer ${res.body.session.token}`);
+    const profile = await withSupertest(app, async (agent) =>
+      agent
+        .get("/v1/profile")
+        .set("Authorization", `Bearer ${res.body.session.token}`),
+    );
     expect(profile.status).toBe(200);
     expect(profile.body.xp).toBe(0);
   });
 
   test("a valid matching signature → a vfy:true token that reads the profile over Bearer (task 0340)", async () => {
     const platformUserId = "zz0340-verified";
-    const res = await request(signingApp)
-      .post("/v1/login")
-      .send({
+    const res = await withSupertest(signingApp, async (agent) =>
+      agent.post("/v1/login").send({
         platform: "yandex_games",
         platformUserId,
         signature: signFor(platformUserId),
-      });
+      }),
+    );
     expect(res.status).toBe(200);
     const token = LoginResponseSchema.parse(res.body).session.token;
     const verified = verifySessionToken(SECRET, token);
     expect(verified.status).toBe("ok");
     expect(verified.status === "ok" && verified.claims.vfy).toBe(true);
-    const profile = await request(signingApp)
-      .get("/v1/profile")
-      .set("Authorization", `Bearer ${token}`);
+    const profile = await withSupertest(signingApp, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", `Bearer ${token}`),
+    );
     expect(profile.status).toBe(200);
     expect(profile.body.xp).toBe(0);
     // Task 0250 S3b: a verified session reads the owner view — a new player is
@@ -181,8 +185,8 @@ RUN("POST /v1/login (integration)", () => {
     await login("zz0271-existing");
     const before = await countPlayers();
     for (const id of ["zz0271-existing", "zz0271-never-logged-in"]) {
-      const res = await request(app).get(
-        `/v1/profile?yandexPlayerId=${encodeURIComponent(id)}`,
+      const res = await withSupertest(app, async (agent) =>
+        agent.get(`/v1/profile?yandexPlayerId=${encodeURIComponent(id)}`),
       );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
@@ -195,10 +199,12 @@ RUN("POST /v1/login (integration)", () => {
     const res = await login("zz0271-erased");
     const token: string = res.body.session.token;
     await pool.query("DELETE FROM players WHERE id = $1", [pidOf(token)]);
-    const intent = await request(app)
-      .post("/v1/payments/yandex/intent")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ productId: "citizenship" });
+    const intent = await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/payments/yandex/intent")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ productId: "citizenship" }),
+    );
     expect(intent.status).toBe(404);
     expect(intent.body).toEqual({ error: "not_found" });
   });
@@ -224,9 +230,11 @@ RUN("POST /v1/login (integration)", () => {
   // ── The login-creation switch against a real database (task 0274, S5) ────────
   describe("with login creation PAUSED", () => {
     function pausedLogin(platformUserId: string) {
-      return request(pausedApp)
-        .post("/v1/login")
-        .send({ platform: "yandex_games", platformUserId });
+      return withSupertest(pausedApp, async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ platform: "yandex_games", platformUserId }),
+      );
     }
 
     test("an existing player still logs in and gets a working token — pausing creation is not an outage", async () => {
@@ -239,9 +247,11 @@ RUN("POST /v1/login (integration)", () => {
       expect(again.body.created).toBe(false);
       expect(await countPlayers()).toBe(before);
 
-      const profile = await request(pausedApp)
-        .get("/v1/profile")
-        .set("Authorization", `Bearer ${again.body.session.token}`);
+      const profile = await withSupertest(pausedApp, async (agent) =>
+        agent
+          .get("/v1/profile")
+          .set("Authorization", `Bearer ${again.body.session.token}`),
+      );
       expect(profile.status).toBe(200);
     });
 
@@ -273,13 +283,15 @@ RUN("POST /v1/login (integration)", () => {
       process.env.PROFILE_INTERNAL_TOKEN = TOKEN;
       try {
         const before = await countPlayers();
-        const res = await request(pausedApp)
-          .post("/internal/v1/players/resolve")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send({
-            platform: "yandex_games",
-            platformUserId: "zz0274-game-server",
-          });
+        const res = await withSupertest(pausedApp, async (agent) =>
+          agent
+            .post("/internal/v1/players/resolve")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({
+              platform: "yandex_games",
+              platformUserId: "zz0274-game-server",
+            }),
+        );
         expect(res.status).toBe(200);
         expect(await countPlayers()).toBe(before + 1);
         expect(await countOrphanPlayers(pool)).toBe(0);

@@ -12,18 +12,15 @@
 
 import { createHmac } from "crypto";
 import { Pool } from "pg";
-import request from "supertest";
 import { InboxRepository } from "../../src/profile-server/InboxRepository";
-import {
-  durableItemGrant,
-  PaymentsRepository,
-  PRODUCT_GRANTS,
-} from "../../src/profile-server/PaymentsRepository";
+import { PaymentsRepository } from "../../src/profile-server/PaymentsRepository";
+import { PRODUCT_DEFINITIONS } from "../../src/core/profile/PaymentsContract";
 import { createApp } from "../../src/profile-server/Routes";
 import {
   TEST_SESSION_CONFIG,
   bearerFor,
 } from "../profile-server/support/sessionToken";
+import { withSupertest } from "../util/withSupertest";
 import {
   countOrphanPlayers,
   createYandexPlayer,
@@ -125,14 +122,20 @@ RUN("profile API over real Postgres (integration)", () => {
     await truncateProfileTables(pool);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   // ── Personal inbox (task 0012) ─────────────────────────────────────────────
 
   /** The game server's find-or-create, over HTTP (task 0272). */
   async function resolveOverHttp(platformUserId: string) {
-    return request(app)
-      .post("/internal/v1/players/resolve")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ platform: "yandex_games", platformUserId });
+    return withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/players/resolve")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ platform: "yandex_games", platformUserId }),
+    );
   }
 
   async function creditOverHttp(
@@ -140,78 +143,135 @@ RUN("profile API over real Postgres (integration)", () => {
     gameId: string,
     xpAwarded: number,
   ) {
-    return request(app)
-      .post("/internal/v1/credit")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ credits: [{ gameId, playerId, xpAwarded }] });
+    return withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/credit")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ credits: [{ gameId, playerId, xpAwarded }] }),
+    );
   }
 
-  test("verified resolve authorizes the exact durable item over real Postgres", async () => {
-    const productId = "test_durable_item";
-    const owner = await createYandexPlayer(pool, P);
-    const other = await createYandexPlayer(pool, "yandex-http-2");
-    const items = new PaymentsRepository(pool, undefined, {
-      ...PRODUCT_GRANTS,
-      [productId]: durableItemGrant(null),
-    });
-    const intentId = await items.createIntent(owner, productId);
-    await items.grantPaidPurchase({
-      playerId: owner,
-      productId,
-      purchaseToken: "test-purchase-0530",
-      intentId,
-      rawPayload: '{"test":true}',
-    });
-    const patternApp = createApp(
-      realProfileRepo(pool),
-      undefined,
-      undefined,
-      undefined,
-      TEST_SESSION_CONFIG,
-      {
-        patternAccessPolicy: {
-          diagonal: { kind: "paid", enabled: true, productId },
-          circuit_board: {
-            kind: "paid",
-            enabled: true,
-            productId: "test_other_item",
-          },
-        },
-      },
-    );
-    const resolve = (
-      platformUserId: string,
-      playerId: string,
-      patternName: string,
-    ) =>
-      request(patternApp)
-        .post("/internal/v1/players/resolve")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          platform: "yandex_games",
-          platformUserId,
-          sessionToken: bearerFor(playerId, { verified: true }).slice(
-            "Bearer ".length,
-          ),
-          requestedPattern: { patternName },
-        });
-    const allowed = await resolve(P, owner, "diagonal");
-    expect(allowed.status).toBe(200);
-    expect(allowed.body.patternDecision).toMatchObject({
-      patternName: "diagonal",
-      productId,
-    });
-    expect(allowed.body).not.toHaveProperty("entitlements");
-    for (const denied of [
-      await resolve(P, owner, "circuit_board"),
-      await resolve("yandex-http-2", other, "diagonal"),
-      await resolve("yandex-http-2", owner, "diagonal"),
-    ]) {
-      expect(denied.status).toBe(200);
-      expect(denied.body).not.toHaveProperty("patternDecision");
-      expect(denied.body).not.toHaveProperty("entitlements");
-    }
-  });
+  test.each([
+    ["diagonal", "territory_pattern_diagonal", "circuit_board"],
+    ["mountain_ridge", "territory_pattern_mountain_ridge", "diagonal"],
+    ["circuit_board", "territory_pattern_circuit_board", "mountain_ridge"],
+  ] as const)(
+    "verified resolve authorizes the purchased %s over real Postgres after sale withdrawal",
+    async (patternName, productId, otherPattern) => {
+      const owner = await createYandexPlayer(pool, P);
+      const other = await createYandexPlayer(pool, "yandex-http-2");
+      const caller = bearerFor(owner, { verified: true });
+      const intent = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", caller)
+          .send({ productId }),
+      );
+      expect(intent.status).toBe(200);
+      const intentId: string = intent.body.intentId;
+      const sale = jest.replaceProperty(
+        PRODUCT_DEFINITIONS[productId],
+        "saleEnabled",
+        false,
+      );
+      const payload = {
+        productID: productId,
+        purchaseToken: "test-purchase-0529",
+        developerPayload: intentId,
+      };
+      const encoded = Buffer.from(JSON.stringify({ data: [payload] })).toString(
+        "base64",
+      );
+      const signature = createHmac("sha256", "it-secret")
+        .update(encoded)
+        .digest("base64");
+      const reconcile = () =>
+        withSupertest(app, async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .set("Authorization", caller)
+            .send({
+              signature: `${signature}.${encoded}`,
+              supportsTerritoryPatterns: true,
+            }),
+        );
+      const recovered = await reconcile();
+      expect(recovered.status).toBe(200);
+      expect(recovered.body.grantedTokens).toEqual([payload.purchaseToken]);
+      expect(recovered.body.grantedProductIds).toEqual([productId]);
+      expect(recovered.body.consumeTokens).toEqual([]);
+      const replay = await reconcile();
+      expect(replay.body.grantedTokens).toEqual([]);
+      expect(replay.body.grantedProductIds).toEqual([]);
+      expect(await payments.listEntitlements(owner)).toEqual([productId]);
+      expect(await payments.listEntitlements(other)).toEqual([]);
+      sale.replaceValue(true);
+      try {
+        const owned = await withSupertest(app, async (agent) =>
+          agent
+            .post("/v1/payments/yandex/intent")
+            .set("Authorization", caller)
+            .send({ productId }),
+        );
+        expect(owned.status).toBe(409);
+        expect(owned.body).toEqual({ error: "already_owned" });
+        const unowned = await withSupertest(app, async (agent) =>
+          agent
+            .post("/v1/payments/yandex/intent")
+            .set("Authorization", bearerFor(other, { verified: true }))
+            .send({ productId }),
+        );
+        expect(unowned.status).toBe(200);
+      } finally {
+        sale.replaceValue(false);
+      }
+      expect(await waitForMessages(pool, owner, 2)).toEqual([
+        expect.objectContaining({ template_key: "citizenship_paid" }),
+        expect.objectContaining({ template_key: productId }),
+      ]);
+      const patternApp = createApp(
+        realProfileRepo(pool),
+        undefined,
+        undefined,
+        undefined,
+        TEST_SESSION_CONFIG,
+      );
+      const resolve = (
+        platformUserId: string,
+        playerId: string,
+        patternName: string,
+      ) =>
+        withSupertest(patternApp, async (agent) =>
+          agent
+            .post("/internal/v1/players/resolve")
+            .set("authorization", `Bearer ${TOKEN}`)
+            .send({
+              platform: "yandex_games",
+              platformUserId,
+              sessionToken: bearerFor(playerId, { verified: true }).slice(
+                "Bearer ".length,
+              ),
+              requestedPattern: { patternName },
+            }),
+        );
+      const allowed = await resolve(P, owner, patternName);
+      expect(allowed.status).toBe(200);
+      expect(allowed.body.patternDecision).toMatchObject({
+        patternName,
+        productId,
+      });
+      expect(allowed.body).not.toHaveProperty("entitlements");
+      for (const denied of [
+        await resolve(P, owner, otherPattern),
+        await resolve("yandex-http-2", other, patternName),
+        await resolve("yandex-http-2", owner, patternName),
+      ]) {
+        expect(denied.status).toBe(200);
+        expect(denied.body).not.toHaveProperty("patternDecision");
+        expect(denied.body).not.toHaveProperty("entitlements");
+      }
+    },
+  );
 
   test("inbox: earning citizenship over HTTP sends exactly ONE citizenship_earned message", async () => {
     const resolved = await resolveOverHttp(P);
@@ -220,9 +280,9 @@ RUN("profile API over real Postgres (integration)", () => {
     const caller = bearerFor(playerId);
 
     // Non-citizen: the inbox is gated (403), the bell has nothing to show.
-    const gated = await request(app)
-      .get("/v1/messages")
-      .set("Authorization", caller);
+    const gated = await withSupertest(app, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", caller),
+    );
     expect(gated.status).toBe(403);
     expect(gated.body).toEqual({ error: "not_citizen" });
 
@@ -245,9 +305,9 @@ RUN("profile API over real Postgres (integration)", () => {
     // Citizen now: the list is served, newest first, unread. Task 0250 S1: an
     // unverified caller sees the NEUTRAL key; the stored row (above) is still
     // `citizenship_earned`.
-    const list = await request(app)
-      .get("/v1/messages")
-      .set("Authorization", caller);
+    const list = await withSupertest(app, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", caller),
+    );
     expect(list.status).toBe(200);
     expect(list.body.messages).toHaveLength(1);
     expect(list.body.messages[0]).toMatchObject({
@@ -290,58 +350,63 @@ RUN("profile API over real Postgres (integration)", () => {
     await waitForMessages(pool, await playerIdOf(P), 1);
 
     // Device 1: preflight, then open the Personal tab (mark all read).
-    const preflight = await request(app)
-      .options("/v1/messages/read")
-      .set("Origin", "https://geoconflict.ru")
-      .set("Access-Control-Request-Method", "PATCH");
+    const preflight = await withSupertest(app, async (agent) =>
+      agent
+        .options("/v1/messages/read")
+        .set("Origin", "https://geoconflict.ru")
+        .set("Access-Control-Request-Method", "PATCH"),
+    );
     expect(preflight.status).toBe(204);
     expect(preflight.headers["access-control-allow-methods"]).toBe(
       "GET, PATCH",
     );
 
     const caller = await callerFor(P);
-    const marked = await request(app)
-      .patch("/v1/messages/read")
-      .set("Origin", "https://geoconflict.ru")
-      .set("Authorization", caller)
-      .send({});
+    const marked = await withSupertest(app, async (agent) =>
+      agent
+        .patch("/v1/messages/read")
+        .set("Origin", "https://geoconflict.ru")
+        .set("Authorization", caller)
+        .send({}),
+    );
     expect(marked.status).toBe(200);
     expect(marked.body).toEqual({ updated: 1 });
 
     // Device 2: a fresh read shows the same read state. A second device means a
     // second login, i.e. a second token for the SAME internal player id.
-    const second = await request(app)
-      .get("/v1/messages")
-      .set("Authorization", await callerFor(P));
+    const second = await withSupertest(app, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", await callerFor(P)),
+    );
     expect(second.status).toBe(200);
     expect(second.body.messages[0].readAt).not.toBeNull();
 
     // Idempotent: re-opening marks nothing further.
-    const again = await request(app)
-      .patch("/v1/messages/read")
-      .set("Authorization", caller)
-      .send({});
+    const again = await withSupertest(app, async (agent) =>
+      agent.patch("/v1/messages/read").set("Authorization", caller).send({}),
+    );
     expect(again.body).toEqual({ updated: 0 });
   });
 
   test("inbox: the internal send endpoint delivers a literal message to a citizen", async () => {
-    const unauthenticated = await request(app)
-      .post("/internal/v1/messages/send")
-      .send({
+    const unauthenticated = await withSupertest(app, async (agent) =>
+      agent.post("/internal/v1/messages/send").send({
         playerId: "00000000-0000-4000-8000-00000000dead",
         title: "Hello",
         body: "Welcome.",
-      });
+      }),
+    );
     expect(unauthenticated.status).toBe(401);
 
-    const ghost = await request(app)
-      .post("/internal/v1/messages/send")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({
-        playerId: "00000000-0000-4000-8000-00000000dead",
-        title: "Hello",
-        body: "Welcome.",
-      });
+    const ghost = await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/messages/send")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({
+          playerId: "00000000-0000-4000-8000-00000000dead",
+          title: "Hello",
+          body: "Welcome.",
+        }),
+    );
     expect(ghost.status).toBe(404);
     expect(ghost.body).toEqual({ error: "no_profile" });
 
@@ -352,22 +417,26 @@ RUN("profile API over real Postgres (integration)", () => {
     ]);
 
     // Operators address the internal id; a Yandex id is a clean 400.
-    const byYandexId = await request(app)
-      .post("/internal/v1/messages/send")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ yandexPlayerId: P, title: "Hello", body: "Welcome." });
+    const byYandexId = await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/messages/send")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ yandexPlayerId: P, title: "Hello", body: "Welcome." }),
+    );
     expect(byYandexId.status).toBe(400);
 
-    const sent = await request(app)
-      .post("/internal/v1/messages/send")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ playerId, title: "Hello", body: "Welcome." });
+    const sent = await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/messages/send")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ playerId, title: "Hello", body: "Welcome." }),
+    );
     expect(sent.status).toBe(200);
     expect(sent.body.id).toBeGreaterThan(0);
 
-    const list = await request(app)
-      .get("/v1/messages")
-      .set("Authorization", bearerFor(playerId));
+    const list = await withSupertest(app, async (agent) =>
+      agent.get("/v1/messages").set("Authorization", bearerFor(playerId)),
+    );
     expect(list.body.messages[0]).toMatchObject({
       id: sent.body.id,
       templateKey: null,
@@ -379,9 +448,9 @@ RUN("profile API over real Postgres (integration)", () => {
 
   test("resolve -> credit -> read produces xp 10, no leaked fields", async () => {
     // Before resolve: a token for a player that does not exist reads 404.
-    const missing = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(GHOST_PLAYER_ID));
+    const missing = await withSupertest(app, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", bearerFor(GHOST_PLAYER_ID)),
+    );
     expect(missing.status).toBe(404);
 
     // Create via the internal endpoint (no psql seeding). The internal response
@@ -414,9 +483,9 @@ RUN("profile API over real Postgres (integration)", () => {
     expect(ledger.rows).toEqual([{ game_id: "g1", player_id: playerId }]);
 
     // Read back: xp 10 (not 20), and no paid / identity leakage to the client.
-    const read = await request(app)
-      .get("/v1/profile")
-      .set("Authorization", bearerFor(playerId));
+    const read = await withSupertest(app, async (agent) =>
+      agent.get("/v1/profile").set("Authorization", bearerFor(playerId)),
+    );
     expect(read.status).toBe(200);
     expect(read.body.xp).toBe(10);
     expect(read.body).not.toHaveProperty("persistent_id");
@@ -505,10 +574,12 @@ RUN("profile API over real Postgres (integration)", () => {
   });
 
   test("the retired upsert route is gone (404) and creates nothing", async () => {
-    const res = await request(app)
-      .post("/internal/v1/profile/upsert")
-      .set("authorization", `Bearer ${TOKEN}`)
-      .send({ yandexPlayerId: P, persistentId: "p" });
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .post("/internal/v1/profile/upsert")
+        .set("authorization", `Bearer ${TOKEN}`)
+        .send({ yandexPlayerId: P, persistentId: "p" }),
+    );
     expect(res.status).toBe(404);
     expect(await countPlayers()).toBe(0);
   });
@@ -520,14 +591,20 @@ RUN("profile API over real Postgres (integration)", () => {
   test("no public route creates a players row — for a legacy id or a ghost token", async () => {
     const ghost = "yandex-http-ghost";
     const legacy = [
-      await request(app).get(`/v1/profile?yandexPlayerId=${ghost}`),
-      await request(app).get(`/v1/messages?yandexPlayerId=${ghost}`),
-      await request(app)
-        .patch("/v1/messages/read")
-        .send({ yandexPlayerId: ghost }),
-      await request(app)
-        .post("/v1/payments/yandex/intent")
-        .send({ yandexPlayerId: ghost, productId: "citizenship" }),
+      await withSupertest(app, async (agent) =>
+        agent.get(`/v1/profile?yandexPlayerId=${ghost}`),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent.get(`/v1/messages?yandexPlayerId=${ghost}`),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent.patch("/v1/messages/read").send({ yandexPlayerId: ghost }),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .send({ yandexPlayerId: ghost, productId: "citizenship" }),
+      ),
     ];
     expect(legacy.map((res) => res.status)).toEqual([401, 401, 401, 401]);
     for (const res of legacy) {
@@ -536,16 +613,24 @@ RUN("profile API over real Postgres (integration)", () => {
 
     const ghostCaller = bearerFor(GHOST_PLAYER_ID);
     const responses = [
-      await request(app).get("/v1/profile").set("Authorization", ghostCaller),
-      await request(app).get("/v1/messages").set("Authorization", ghostCaller),
-      await request(app)
-        .patch("/v1/messages/read")
-        .set("Authorization", ghostCaller)
-        .send({}),
-      await request(app)
-        .post("/v1/payments/yandex/intent")
-        .set("Authorization", ghostCaller)
-        .send({ productId: "citizenship" }),
+      await withSupertest(app, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", ghostCaller),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent.get("/v1/messages").set("Authorization", ghostCaller),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent
+          .patch("/v1/messages/read")
+          .set("Authorization", ghostCaller)
+          .send({}),
+      ),
+      await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/intent")
+          .set("Authorization", ghostCaller)
+          .send({ productId: "citizenship" }),
+      ),
     ];
     expect(responses.map((res) => res.status)).toEqual([404, 403, 403, 404]);
     expect(responses[0].body).toEqual({ error: "not_found" });
@@ -605,22 +690,24 @@ RUN("profile API over real Postgres (integration)", () => {
       const ledgerBefore = await ledger();
       const issuedAt = Math.floor(Date.now() / 1000);
 
-      const res = await request(app)
-        .post("/v1/payments/yandex/reconcile")
-        .set("Authorization", bearerFor(caller, { verified: true }))
-        .send({
-          signature: signForIt({
-            issuedAt,
-            data: [
-              {
-                productID: "citizenship",
-                purchaseToken: "tok-held-1",
-                developerPayload: intentId,
-                status: "waiting",
-              },
-            ],
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/reconcile")
+          .set("Authorization", bearerFor(caller, { verified: true }))
+          .send({
+            signature: signForIt({
+              issuedAt,
+              data: [
+                {
+                  productID: "citizenship",
+                  purchaseToken: "tok-held-1",
+                  developerPayload: intentId,
+                  status: "waiting",
+                },
+              ],
+            }),
           }),
-        });
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         processedTokens: ["tok-held-1"],
@@ -649,6 +736,98 @@ RUN("profile API over real Postgres (integration)", () => {
       expect(await paidFlags(caller)).toMatchObject({ is_paid_citizen: false });
     });
 
+    test("0529: a reconcile that loses a real receipt insert reports the other holder", async () => {
+      const holder = await createYandexPlayer(pool, "yandex-race-holder");
+      const caller = await createYandexPlayer(pool, "yandex-race-caller");
+      const productId = "territory_pattern_diagonal";
+      const intentId = await payments.createIntent(holder, productId);
+      const purchaseToken = "tok-reconcile-race";
+      const inbox = new InboxRepository(pool);
+      const raceApp = createApp(
+        realProfileRepo(pool, inbox),
+        { paymentsRepo: payments, yandexPaymentsSecret: "it-secret" },
+        inbox,
+        undefined,
+        TEST_SESSION_CONFIG,
+      );
+      // Force the competing grant between the real initial SELECT and INSERT.
+      const readReceipt = payments.getProcessedPurchase.bind(payments);
+      const firstRead = jest
+        .spyOn(payments, "getProcessedPurchase")
+        .mockImplementationOnce(async (token) => {
+          const initial = await readReceipt(token);
+          expect(initial).toBeNull();
+          expect(
+            await payments.grantPaidPurchase({
+              purchaseToken,
+              productId,
+              playerId: holder,
+              intentId,
+              rawPayload: '{"test":true}',
+            }),
+          ).toEqual({ status: "granted", becamePaidCitizen: true });
+          return initial;
+        });
+      try {
+        const response = await withSupertest(raceApp, async (agent) =>
+          agent
+            .post("/v1/payments/yandex/reconcile")
+            .set("Authorization", bearerFor(caller, { verified: true }))
+            .send({
+              supportsTerritoryPatterns: true,
+              signature: signForIt({
+                data: [
+                  {
+                    productID: productId,
+                    purchaseToken,
+                    developerPayload: intentId,
+                  },
+                ],
+              }),
+            }),
+        );
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+          processedTokens: [purchaseToken],
+          grantedTokens: [],
+          grantedProductIds: [],
+          consumeTokens: [],
+          heldElsewhere: [productId],
+        });
+        expect(firstRead).toHaveBeenCalledTimes(2);
+        expect(await ledger()).toEqual([
+          {
+            purchase_token: purchaseToken,
+            player_id: holder,
+            product_id: productId,
+          },
+        ]);
+        expect(await payments.listEntitlements(holder)).toEqual([productId]);
+        expect(await payments.listEntitlements(caller)).toEqual([]);
+        expect(await paidFlags(holder)).toEqual({
+          is_citizen: true,
+          is_paid_citizen: true,
+        });
+        expect(await paidFlags(caller)).toEqual({
+          is_citizen: false,
+          is_paid_citizen: false,
+        });
+        const sightings = await pool.query(
+          "SELECT holder_player_id, seen_player_id, seen_count FROM purchase_holder_sightings",
+        );
+        expect(sightings.rows).toEqual([
+          {
+            holder_player_id: holder,
+            seen_player_id: caller,
+            seen_count: 1,
+          },
+        ]);
+        await waitForMessages(pool, holder, 2);
+      } finally {
+        firstRead.mockRestore();
+      }
+    });
+
     test("a paid player stays paid after a reconcile that lists nothing (G4)", async () => {
       const holder = await createYandexPlayer(pool, "yandex-held-o");
       const intentId = await payments.createIntent(holder, "citizenship");
@@ -659,10 +838,12 @@ RUN("profile API over real Postgres (integration)", () => {
         intentId,
         rawPayload: '{"test":true}',
       });
-      const res = await request(app)
-        .post("/v1/payments/yandex/reconcile")
-        .set("Authorization", bearerFor(holder, { verified: true }))
-        .send({ signature: signForIt({ data: [] }) });
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .post("/v1/payments/yandex/reconcile")
+          .set("Authorization", bearerFor(holder, { verified: true }))
+          .send({ signature: signForIt({ data: [] }) }),
+      );
       expect(res.status).toBe(200);
       expect(res.body.processedTokens).toEqual([]);
       expect(await paidFlags(holder)).toEqual({
@@ -675,10 +856,12 @@ RUN("profile API over real Postgres (integration)", () => {
 
   test("payments intent for a known player binds the intent to its internal id", async () => {
     const playerId = await createYandexPlayer(pool, P);
-    const res = await request(app)
-      .post("/v1/payments/yandex/intent")
-      .set("Authorization", bearerFor(playerId))
-      .send({ productId: "citizenship" });
+    const res = await withSupertest(app, async (agent) =>
+      agent
+        .post("/v1/payments/yandex/intent")
+        .set("Authorization", bearerFor(playerId))
+        .send({ productId: "citizenship" }),
+    );
     expect(res.status).toBe(200);
     const intent = await payments.findIntent(res.body.intentId);
     expect(intent?.playerId).toBe(playerId);

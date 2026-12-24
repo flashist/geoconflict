@@ -19,6 +19,7 @@ import type { PlayerProfileView } from "../../src/client/PlayerProfileView";
 
 function profile(over: Partial<PlayerProfileView> = {}): PlayerProfileView {
   return {
+    accountId: "test-account",
     displayName: "player",
     xp: 0,
     isCitizen: false,
@@ -147,23 +148,23 @@ describe("paid citizenship store", () => {
   });
 
   it("starts false (unknown reads as not paid)", () => {
-    expect(isCurrentPlayerPaidCitizen()).toBe(false);
+    expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
   });
 
   it("round-trips a published value in both directions", () => {
-    publishPaidCitizenship(true);
-    expect(isCurrentPlayerPaidCitizen()).toBe(true);
+    publishPaidCitizenship(true, "test-account");
+    expect(isCurrentPlayerPaidCitizen("test-account")).toBe(true);
 
-    publishPaidCitizenship(false);
-    expect(isCurrentPlayerPaidCitizen()).toBe(false);
+    publishPaidCitizenship(false, "test-account");
+    expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
   });
 
   it("is reset to false by the test reset", () => {
-    publishPaidCitizenship(true);
+    publishPaidCitizenship(true, "test-account");
 
     resetCitizenshipStatusForTests();
 
-    expect(isCurrentPlayerPaidCitizen()).toBe(false);
+    expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
   });
 });
 

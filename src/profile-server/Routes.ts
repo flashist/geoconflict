@@ -52,6 +52,7 @@ import {
 import {
   isPermanentProductKind,
   PRODUCT_DEFINITIONS,
+  PaymentProductIdSchema,
   PurchaseCompleteRequestSchema,
   PurchaseIntentRequestSchema,
   PurchaseReconcileRequestSchema,
@@ -668,7 +669,11 @@ export function createApp(
           timer = setTimeout(() => resolve(false), remaining);
         }),
       ]);
-      if (!owned || performance.now() >= deadline || expiresAtMs <= Date.now()) {
+      if (
+        !owned ||
+        performance.now() >= deadline ||
+        expiresAtMs <= Date.now()
+      ) {
         return undefined;
       }
       return { ...selection, productId: access.productId, expiresAtMs };
@@ -1332,7 +1337,11 @@ export function createApp(
           return;
         }
         const productId = parsed.data.productId;
-        const kind = PRODUCT_DEFINITIONS[productId].kind;
+        const { kind, saleEnabled } = PRODUCT_DEFINITIONS[productId];
+        if (!saleEnabled) {
+          res.status(403).json({ error: "product_unavailable" });
+          return;
+        }
         // A read error falls to the 500 below: no intent, so fail closed.
         const isOwned =
           caller.verified && kind === "durable_item"
@@ -1503,10 +1512,12 @@ export function createApp(
       );
       const issuedAtBracket = recordPayloadShadow("reconcile", verified);
       const { caller, state: callerState } = resolveOptionalCaller(req);
+      const supportsPatterns = parsed.data.supportsTerritoryPatterns === true;
       metrics.paymentsReconcileCaller(callerState);
 
       const processedTokens: string[] = [];
       const grantedTokens: string[] = [];
+      const grantedProductIds = new Set<PaymentProductId>();
       const productOfToken = new Map<string, string>();
       const heldElsewhere = new Set<PaymentProductId>();
       const outcomeCounts = new Map<ReconcileEntryOutcome, number>();
@@ -1603,12 +1614,33 @@ export function createApp(
             },
             "reconcile",
           );
-          markProcessed(purchase.purchaseToken, purchase.productId);
           if (outcome.status !== "granted") {
+            const winner = await paymentsRepo.getProcessedPurchase(
+              purchase.purchaseToken,
+            );
+            if (winner === null) {
+              throw new Error("reconcile race winner missing");
+            }
+            markProcessed(purchase.purchaseToken, winner.productId);
             countOutcome("already_processed_race");
+            if (
+              caller !== null &&
+              classifyHeld(winner.playerId, caller) ===
+                "held_elsewhere_verified"
+            ) {
+              await noteHeldElsewhere(
+                purchase,
+                winner.productId,
+                winner.playerId,
+                caller,
+              );
+            }
             continue;
           }
+          markProcessed(purchase.purchaseToken, purchase.productId);
           grantedTokens.push(purchase.purchaseToken);
+          const product = PaymentProductIdSchema.safeParse(purchase.productId);
+          if (product.success) grantedProductIds.add(product.data);
           countOutcome("granted");
           // Owner-approved deviation 3: granted to the profile that started the
           // purchase while another verified profile is calling — tell it now, or
@@ -1640,11 +1672,26 @@ export function createApp(
       log.info(
         `yandex purchase payload shadow (reconcile): caller=${callerState} issued_at=${issuedAtBracket} statuses=${statusCounts(verified.purchases)} outcomes=${formatCounts(outcomeCounts)}`,
       );
+      // Older clients understand citizenship only and may consume processedTokens.
+      const supportsProduct = (productId: string | undefined) =>
+        supportsPatterns ||
+        productId === "citizenship" ||
+        !Object.prototype.hasOwnProperty.call(
+          PRODUCT_DEFINITIONS,
+          productId ?? "",
+        );
       res.status(200).json({
-        processedTokens,
+        processedTokens: processedTokens.filter((token) =>
+          supportsProduct(productOfToken.get(token)),
+        ),
         grantedTokens,
-        consumeTokens,
-        heldElsewhere: [...heldElsewhere],
+        ...(supportsPatterns
+          ? { grantedProductIds: [...grantedProductIds] }
+          : {}),
+        consumeTokens: consumeTokens.filter((token) =>
+          supportsProduct(productOfToken.get(token)),
+        ),
+        heldElsewhere: [...heldElsewhere].filter(supportsProduct),
         ...(failedCount > 0 ? { failedCount } : {}),
       });
     });
@@ -1739,8 +1786,17 @@ export function createApp(
           visibleIds = inboxMessagesForCaller(listed.messages, caller.verified)
             .filter((message) => message.readAt === null)
             .map((message) => message.id);
+        } else if (caller.verified) {
+          visibleIds = parsed.data.ids;
         } else {
-          visibleIds = parsed.data.ids.filter((id) => !hiddenIds.has(id));
+          // A hidden row may be absent from the capped list or arrive later.
+          // Only positively visible IDs may reach the counted UPDATE.
+          const allowedIds = new Set(
+            inboxMessagesForCaller(listed.messages, false).map(
+              (message) => message.id,
+            ),
+          );
+          visibleIds = parsed.data.ids.filter((id) => allowedIds.has(id));
         }
         const outcome = await inbox.markRead(caller.playerId, visibleIds);
         if (outcome.status === "not_citizen") {

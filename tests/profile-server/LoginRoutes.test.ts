@@ -2,7 +2,6 @@
 // same harness as Routes.test.ts. The DB-backed race lives in
 // tests/integration/Login.it.test.ts.
 
-import request from "supertest";
 import { LoginResponseSchema } from "../../src/core/profile/LoginContract";
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
 import {
@@ -13,6 +12,7 @@ import {
 } from "../../src/profile-server/Routes";
 import { toPublicProfile } from "../../src/profile-server/PublicProjection";
 import { verifySessionToken } from "../../src/profile-server/SessionToken";
+import { withSupertest } from "../util/withSupertest";
 
 const SECRET = "0271-login-test-secret-0123456789abcdef";
 const PLAYER_ID = "0b6f8a52-3c1e-4d7a-9f10-2a4b6c8d0e1f";
@@ -75,7 +75,9 @@ const BODY = { platform: "yandex_games", platformUserId: PLATFORM_USER_ID };
 describe("POST /v1/login", () => {
   test("200 — contract-valid body, created passed through, public profile, no-store, a token for the player", async () => {
     const repo = mockRepo(true);
-    const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+    const res = await withSupertest(appWith(repo), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(res.status).toBe(200);
     const body = LoginResponseSchema.parse(res.body);
     expect(body.created).toBe(true);
@@ -95,9 +97,9 @@ describe("POST /v1/login", () => {
   });
 
   test("created:false is passed through", async () => {
-    const res = await request(appWith(mockRepo(false)))
-      .post("/v1/login")
-      .send(BODY);
+    const res = await withSupertest(appWith(mockRepo(false)), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(res.status).toBe(200);
     expect(res.body.created).toBe(false);
   });
@@ -115,9 +117,10 @@ describe("POST /v1/login", () => {
         decided_at: null,
       }),
     };
-    const res = await request(appWith(mockRepo(false), SECRET, nameChange))
-      .post("/v1/login")
-      .send(BODY);
+    const res = await withSupertest(
+      appWith(mockRepo(false), SECRET, nameChange),
+      async (agent) => agent.post("/v1/login").send(BODY),
+    );
     expect(res.status).toBe(200);
     expect(res.body.profile.name_change).toEqual({
       status: "pending",
@@ -130,7 +133,9 @@ describe("POST /v1/login", () => {
   describe("grantChecks.tenure", () => {
     test("a created player is pending without querying grants", async () => {
       const repo = mockRepo(true);
-      const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.body.grantChecks).toEqual({ tenure: "pending" });
       expect(repo.hasXpGrant).not.toHaveBeenCalled();
     });
@@ -139,14 +144,18 @@ describe("POST /v1/login", () => {
       const repo = mockRepo(false, {
         hasXpGrant: jest.fn().mockResolvedValue(true),
       });
-      const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.body.grantChecks).toEqual({ tenure: "done" });
       expect(repo.hasXpGrant).toHaveBeenCalledWith(PLAYER_ID, "tenure");
     });
 
     test("an existing player without one is pending", async () => {
       const repo = mockRepo(false);
-      const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.body.grantChecks).toEqual({ tenure: "pending" });
       expect(repo.hasXpGrant).toHaveBeenCalledWith(PLAYER_ID, "tenure");
     });
@@ -174,27 +183,31 @@ describe("POST /v1/login", () => {
       ],
     ])("%s", async (_label, body) => {
       const repo = mockRepo(true);
-      const res = await request(appWith(repo))
-        .post("/v1/login")
-        .send(body as object);
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/login").send(body as object),
+      );
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: "bad_request" });
       expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
     });
 
     test("128 characters is still accepted", async () => {
-      const res = await request(appWith(mockRepo(true)))
-        .post("/v1/login")
-        .send({ platform: "yandex_games", platformUserId: "x".repeat(128) });
+      const res = await withSupertest(appWith(mockRepo(true)), async (agent) =>
+        agent
+          .post("/v1/login")
+          .send({ platform: "yandex_games", platformUserId: "x".repeat(128) }),
+      );
       expect(res.status).toBe(200);
     });
 
     test("malformed JSON is a JSON 400 — not Express's HTML error page, not a 500", async () => {
       const repo = mockRepo(true);
-      const res = await request(appWith(repo))
-        .post("/v1/login")
-        .set("Content-Type", "application/json")
-        .send('{"platform":"yandex_games","platformUserId": zz0271}');
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent
+          .post("/v1/login")
+          .set("Content-Type", "application/json")
+          .send('{"platform":"yandex_games","platformUserId": zz0271}'),
+      );
       expect(res.status).toBe(400);
       expect(res.headers["content-type"]).toMatch(/application\/json/);
       expect(res.body).toEqual({ error: "bad_request" });
@@ -210,9 +223,9 @@ describe("POST /v1/login", () => {
       ["a short secret", "x".repeat(31)],
     ])("%s", async (_label, secret) => {
       const repo = mockRepo(true);
-      const res = await request(appWith(repo, secret))
-        .post("/v1/login")
-        .send(BODY);
+      const res = await withSupertest(appWith(repo, secret), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ error: "session_unavailable" });
       expect(res.headers["access-control-allow-origin"]).toBe("*");
@@ -224,27 +237,21 @@ describe("POST /v1/login", () => {
     const repo = mockRepo(true, {
       resolveOrCreatePlayer: jest.fn().mockRejectedValue(new Error("db down")),
     });
-    const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+    const res = await withSupertest(appWith(repo), async (agent) =>
+      agent.post("/v1/login").send(BODY),
+    );
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "internal_error" });
   });
 
   test("no rate limiter: 100 sequential logins are all 200", async () => {
-    // ONE listening server for the whole loop: `request(app)` would open and close
-    // 100 ephemeral servers, multiplying the exposure to the known supertest flake
-    // family (CLAUDE.md). It does not change what is asserted.
-    const server = appWith(mockRepo(false)).listen(0);
-    try {
+    await withSupertest(appWith(mockRepo(false)), async (agent) => {
       const statuses: number[] = [];
       for (let i = 0; i < 100; i++) {
-        statuses.push(
-          (await request(server).post("/v1/login").send(BODY)).status,
-        );
+        statuses.push((await agent.post("/v1/login").send(BODY)).status);
       }
       expect(statuses.filter((status) => status !== 200)).toEqual([]);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    });
   });
 
   // ── The login-creation switch (task 0274, S5; owner rulings D3 + the design) ──
@@ -263,7 +270,9 @@ describe("POST /v1/login", () => {
           profile: fullProfile(),
         }),
       });
-      const res = await request(offApp(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(offApp(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.status).toBe(200);
       expect(res.body.created).toBe(false);
       expect(repo.resolveExistingPlayer).toHaveBeenCalledWith(
@@ -280,7 +289,9 @@ describe("POST /v1/login", () => {
       const repo = mockRepo(true, {
         resolveExistingPlayer: jest.fn().mockResolvedValue(null),
       });
-      const res = await request(offApp(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(offApp(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ error: "creation_paused" });
       // Without this header the client cannot even read the refusal cross-origin.
@@ -290,7 +301,9 @@ describe("POST /v1/login", () => {
 
     test("the refusal carries no platform id", async () => {
       const repo = mockRepo(true);
-      const res = await request(offApp(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(offApp(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(JSON.stringify(res.body)).not.toContain(PLATFORM_USER_ID);
     });
 
@@ -300,14 +313,18 @@ describe("POST /v1/login", () => {
           .fn()
           .mockRejectedValue(new Error("db down")),
       });
-      const res = await request(offApp(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(offApp(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.status).toBe(500);
       expect(res.body).toEqual({ error: "internal_error" });
     });
 
     test("the switch defaults to ON when createApp is given no options", async () => {
       const repo = mockRepo(true);
-      const res = await request(appWith(repo)).post("/v1/login").send(BODY);
+      const res = await withSupertest(appWith(repo), async (agent) =>
+        agent.post("/v1/login").send(BODY),
+      );
       expect(res.status).toBe(200);
       expect(repo.resolveOrCreatePlayer).toHaveBeenCalledTimes(1);
       expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
@@ -316,11 +333,10 @@ describe("POST /v1/login", () => {
     describe("answer order", () => {
       test("no usable session secret wins over the switch — 503 session_unavailable, not creation_paused", async () => {
         const repo = mockRepo(true);
-        const res = await request(
+        const res = await withSupertest(
           appWith(repo, "", undefined, { loginCreateEnabled: false }),
-        )
-          .post("/v1/login")
-          .send(BODY);
+          async (agent) => agent.post("/v1/login").send(BODY),
+        );
         expect(res.status).toBe(503);
         expect(res.body).toEqual({ error: "session_unavailable" });
         expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
@@ -328,9 +344,9 @@ describe("POST /v1/login", () => {
 
       test("a malformed body wins over the switch — 400 bad_request, no lookup at all", async () => {
         const repo = mockRepo(true);
-        const res = await request(offApp(repo))
-          .post("/v1/login")
-          .send({ platform: "yandex_games" });
+        const res = await withSupertest(offApp(repo), async (agent) =>
+          agent.post("/v1/login").send({ platform: "yandex_games" }),
+        );
         expect(res.status).toBe(400);
         expect(res.body).toEqual({ error: "bad_request" });
         expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
@@ -343,10 +359,15 @@ describe("POST /v1/login", () => {
       process.env.PROFILE_INTERNAL_TOKEN = "0274-internal-test-token";
       try {
         const repo = mockRepo(true);
-        const res = await request(offApp(repo))
-          .post("/internal/v1/players/resolve")
-          .set("authorization", "Bearer 0274-internal-test-token")
-          .send({ platform: "yandex_games", platformUserId: PLATFORM_USER_ID });
+        const res = await withSupertest(offApp(repo), async (agent) =>
+          agent
+            .post("/internal/v1/players/resolve")
+            .set("authorization", "Bearer 0274-internal-test-token")
+            .send({
+              platform: "yandex_games",
+              platformUserId: PLATFORM_USER_ID,
+            }),
+        );
         expect(res.status).toBe(200);
         expect(repo.resolveOrCreatePlayer).toHaveBeenCalledWith(
           "yandex_games",
@@ -388,7 +409,7 @@ describe("POST /v1/login", () => {
       updated_at: "2026-09-12T00:00:00.000Z",
     };
     const loginAs = (profile: PlayerProfile) =>
-      request(
+      withSupertest(
         appWith(
           mockRepo(false, {
             resolveOrCreatePlayer: jest.fn().mockResolvedValue({
@@ -398,9 +419,8 @@ describe("POST /v1/login", () => {
             }),
           }),
         ),
-      )
-        .post("/v1/login")
-        .send(BODY);
+        async (agent) => agent.post("/v1/login").send(BODY),
+      );
     const leakL1 = (p: {
       is_citizen: boolean;
       citizenship_earned_at: unknown;
@@ -454,11 +474,13 @@ describe("POST /v1/login", () => {
 
   test("OPTIONS /v1/login is 204 with Authorization allowed and a Max-Age, and touches no repo", async () => {
     const repo = mockRepo(true);
-    const res = await request(appWith(repo))
-      .options("/v1/login")
-      .set("Origin", "https://geoconflict.ru")
-      .set("Access-Control-Request-Method", "POST")
-      .set("Access-Control-Request-Headers", "content-type, authorization");
+    const res = await withSupertest(appWith(repo), async (agent) =>
+      agent
+        .options("/v1/login")
+        .set("Origin", "https://geoconflict.ru")
+        .set("Access-Control-Request-Method", "POST")
+        .set("Access-Control-Request-Headers", "content-type, authorization"),
+    );
     expect(res.status).toBe(204);
     expect(res.headers["access-control-allow-origin"]).toBe("*");
     expect(res.headers["access-control-allow-methods"]).toContain("POST");

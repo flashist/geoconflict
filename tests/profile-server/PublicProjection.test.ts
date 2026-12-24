@@ -476,7 +476,17 @@ describe("entitlements and item-purchase messages (task 0496)", () => {
     expect(inboxMessagesForCaller(list, true)).toEqual(list);
   });
 
-  test("the shipped item-key set is empty today, so nothing else changes", () => {
-    expect([...ITEM_PURCHASE_INBOX_TEMPLATE_KEYS]).toEqual([]);
+  test.each([
+    "territory_pattern_diagonal",
+    "territory_pattern_mountain_ridge",
+    "territory_pattern_circuit_board",
+  ] as const)("%s is private, including mark-read counts", (key) => {
+    expect(ITEM_PURCHASE_INBOX_TEMPLATE_KEYS.has(key)).toBe(true);
+    const list = [message(9, key), message(2, "citizenship_paid")];
+    expect(inboxMessagesForCaller(list, true)).toEqual(list);
+    expect(inboxMessagesForCaller(list, false)).toEqual([
+      { ...list[1], templateKey: "citizenship_granted" },
+    ]);
+    expect(hiddenInboxMessageIds(list)).toEqual(new Set([9]));
   });
 });

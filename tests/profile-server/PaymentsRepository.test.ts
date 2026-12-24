@@ -326,10 +326,16 @@ describe("PaymentsRepository", () => {
     describe.each(PAYMENT_PRODUCT_IDS)("%s", (productId) => {
       it("fresh grant to a non-paid player: becamePaidCitizen true, in the shared order", async () => {
         const client = freshClient(false);
-        const repo = new PaymentsRepository(makePool(client).pool);
+        const itemGrantAttempt = jest.fn();
+        const repo = new PaymentsRepository(
+          makePool(client).pool,
+          undefined,
+          undefined,
+          { itemGrantAttempt },
+        );
 
         await expect(
-          repo.grantPaidPurchase(grantInput({ productId })),
+          repo.grantPaidPurchase(grantInput({ productId }), "reconcile"),
         ).resolves.toEqual({ status: "granted", becamePaidCitizen: true });
 
         const statements = statementsOf(client);
@@ -340,7 +346,27 @@ describe("PaymentsRepository", () => {
         expect(at("FOR NO KEY UPDATE")).toBe(2);
         expect(client.query.mock.calls[2][1]).toEqual([PLAYER_ID]);
         expect(at("is_paid_citizen = true")).toBe(3);
-        expect(at("UPDATE purchase_intents")).toBe(4);
+        const entitlementAt = at("INSERT INTO player_entitlements");
+        if (productId === "citizenship") {
+          expect(entitlementAt).toBe(-1);
+          expect(at("UPDATE purchase_intents")).toBe(4);
+          expect(itemGrantAttempt).not.toHaveBeenCalled();
+        } else {
+          expect(entitlementAt).toBe(4);
+          expect(client.query.mock.calls[entitlementAt][1]).toEqual([
+            PLAYER_ID,
+            productId,
+            "tok-1",
+          ]);
+          expect(at("UPDATE purchase_intents")).toBe(5);
+          expect(itemGrantAttempt).toHaveBeenCalledTimes(1);
+          expect(itemGrantAttempt).toHaveBeenCalledWith({
+            product_id: productId,
+            source: "reconcile",
+            receipt: "fresh",
+            transaction: "committed",
+          });
+        }
         expect(statements[statements.length - 1]).toBe("COMMIT");
       });
 
@@ -420,8 +446,7 @@ describe("PaymentsRepository", () => {
     });
   });
 
-  // Task 0496 (B4): the durable-item base. No item is sellable yet, so a
-  // test-only id reaches the repository through its registry seam.
+  // Task 0496 (B4): exercise the generic grant seam independently of real products.
   describe("durable items (task 0496)", () => {
     const TEST_ITEM = "test_durable_item";
     const ENTITLEMENT_INSERT = `INSERT INTO player_entitlements (player_id, product_id, purchase_token)
@@ -450,8 +475,13 @@ describe("PaymentsRepository", () => {
       return { ...PRODUCT_GRANTS, [TEST_ITEM]: durableItemGrant(null) };
     }
 
-    it("the sellable list is still citizenship only", () => {
-      expect([...PAYMENT_PRODUCT_IDS]).toEqual(["citizenship"]);
+    it("the registered items match the approved designs", () => {
+      expect([...PAYMENT_PRODUCT_IDS]).toEqual([
+        "citizenship",
+        "territory_pattern_diagonal",
+        "territory_pattern_mountain_ridge",
+        "territory_pattern_circuit_board",
+      ]);
     });
 
     it("durableItemGrant issues exactly one ON CONFLICT DO NOTHING insert and carries its template", async () => {

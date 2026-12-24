@@ -4,7 +4,10 @@
 // with no login reload (task 0495, ADR-125). Everything it touches comes in
 // through deps, so it never imports a surface and is testable without a DOM.
 
-import type { PaymentProductId } from "../core/profile/PaymentsContract";
+import {
+  PRODUCT_DEFINITIONS,
+  type PaymentProductId,
+} from "../core/profile/PaymentsContract";
 import type { ReconcileNowResult } from "./PaymentsReconciliation";
 import type { ProductAnalytics } from "./ProductClientConfig";
 import type {
@@ -75,11 +78,12 @@ export interface PurchaseProfileSource {
    */
   reread(options?: { showChecking?: boolean }): Promise<void>;
   /** A server-confirmed grant: stop offering it before the re-read lands. */
-  markGranted(productId: PaymentProductId): void;
+  markGranted(productId: PaymentProductId, accountId: string): void;
 }
 
 export interface PurchaseCoordinatorDeps {
   profileSource: () => PurchaseProfileSource | null;
+  currentAccountId: () => string | null;
   runProductPurchase: (
     productId: PaymentProductId,
     options?: ProductPurchaseOptions,
@@ -135,6 +139,7 @@ type PrepareResult =
 interface GuestFlow {
   productId: PaymentProductId;
   loggedInAt: number;
+  accountId: string | null;
   /** Runs once, from the login, whether or not a run is waiting on it. */
   prepare: Promise<PrepareResult>;
   /** Ended unbought; waiting for the hand-off timer or the surface to close. */
@@ -152,13 +157,17 @@ export function createPurchaseCoordinator(
   let isSurfaceClosedDuringRun = false;
   // One at most: there is one latch.
   let guestFlow: GuestFlow | null = null;
-  const states = new Map<PaymentProductId, PurchaseFlowState>();
+  const states = new Map<
+    PaymentProductId,
+    { state: PurchaseFlowState; accountId: string | null }
+  >();
+  let runAccountId: string | null = null;
 
   const setState = (
     productId: PaymentProductId,
     state: PurchaseFlowState,
   ): void => {
-    states.set(productId, state);
+    states.set(productId, { state, accountId: runAccountId });
     window.dispatchEvent(
       new CustomEvent<PurchaseFlowStateDetail>(PURCHASE_FLOW_STATE_EVENT, {
         detail: { productId, state },
@@ -194,9 +203,11 @@ export function createPurchaseCoordinator(
   const grant = async (
     productId: PaymentProductId,
     source: PurchaseProfileSource,
+    accountId: string,
   ): Promise<RunResult> => {
-    source.markGranted(productId);
+    source.markGranted(productId, accountId);
     setState(productId, "granted");
+    if (accountId !== deps.currentAccountId()) return "granted";
     window.dispatchEvent(
       new CustomEvent<PurchaseGrantedDetail>(PURCHASE_GRANTED_EVENT, {
         detail: { productId },
@@ -217,6 +228,8 @@ export function createPurchaseCoordinator(
   ): Promise<RunResult> => {
     // Logged-in path: the card's current read, no extra re-read before paying,
     // so a citizenship buy looks and times exactly as before (plan OP-3).
+    if (runAccountId !== deps.currentAccountId())
+      return end(productId, "error");
     const offer = derivePurchaseOffer(
       productId,
       source.snapshot(),
@@ -239,10 +252,61 @@ export function createPurchaseCoordinator(
         return end(productId, "error");
     }
 
+    if (PRODUCT_DEFINITIONS[productId].kind === "durable_item") {
+      const reconciled = await deps.reconcileNow(RECONCILE_TIMEOUT_MS);
+      if (
+        reconciled === "pending_ungranted" ||
+        reconciled === "failed" ||
+        reconciled === "timeout"
+      ) {
+        deps.logEvent(
+          deps.productAnalytics(productId).blockedEarlierPurchasePending,
+        );
+        return end(productId, "earlier_purchase_pending");
+      }
+      try {
+        await source.reread({ showChecking: true });
+      } catch {
+        return end(productId, "profile_unavailable");
+      }
+      const freshOffer = derivePurchaseOffer(
+        productId,
+        source.snapshot(),
+        deps.catalogPrice(productId),
+      );
+      if (runAccountId !== deps.currentAccountId())
+        return end(productId, "error");
+      if (freshOffer.kind === "read_failed")
+        return end(productId, "profile_unavailable");
+      if (freshOffer.kind === "owned") return alreadyOwned(productId);
+      if (freshOffer.kind === "held_elsewhere") return heldElsewhere(productId);
+      if (freshOffer.kind === "cannot_verify")
+        return end(productId, "cannot_verify");
+      if (freshOffer.kind !== "buy" || isSurfaceClosedDuringRun)
+        return end(productId, "error");
+    }
+
     setState(productId, "paying");
-    const result = await deps.runProductPurchase(productId);
-    if (result === "granted") {
-      return grant(productId, source);
+    const result =
+      PRODUCT_DEFINITIONS[productId].kind === "durable_item"
+        ? await deps.runProductPurchase(productId, {
+            mayOpenPaymentWindow: () =>
+              runAccountId === deps.currentAccountId() &&
+              !isSurfaceClosedDuringRun &&
+              deps.catalogPrice(productId) !== null,
+          })
+        : await deps.runProductPurchase(productId);
+    if (typeof result === "object") {
+      return grant(productId, source, result.accountId);
+    }
+    if (runAccountId !== deps.currentAccountId())
+      return end(productId, "error");
+    if (
+      result === "already_owned" &&
+      PRODUCT_DEFINITIONS[productId].kind === "durable_item"
+    ) {
+      await source.reread({ showChecking: true });
+      return alreadyOwned(productId);
     }
     return end(productId, result === "not_opened" ? "error" : result);
   };
@@ -307,9 +371,11 @@ export function createPurchaseCoordinator(
     }
     deps.logEvent(analytics.loginSucceeded);
     const loggedInAt = deps.now();
+    runAccountId = deps.currentAccountId();
     const flow: GuestFlow = {
       productId,
       loggedInAt,
+      accountId: runAccountId,
       prepare: prepareAfterLogin().catch((error): PrepareResult => {
         console.warn("Preparing a purchase after login failed:", error);
         return "not_ready";
@@ -339,6 +405,8 @@ export function createPurchaseCoordinator(
     const analytics = deps.productAnalytics(productId);
 
     const prepared = await withinDeadline(flow.prepare, deadlineAt);
+    if (flow.accountId !== deps.currentAccountId())
+      return end(productId, "error");
     if (prepared === TIMED_OUT) {
       return needsTap(productId);
     }
@@ -359,10 +427,14 @@ export function createPurchaseCoordinator(
       return needsTap(productId);
     }
     if (deadlineAt === null) {
-      // Only the server's own "not granted" blocks a tap; a re-check that
-      // cannot answer lets the player pay, as before (review R1, owner ruling).
+      // Citizenship preserves the original retry policy. For durable goods,
+      // an unanswered reconciliation can hide a paid but ungranted item.
       const rechecked = await deps.reconcileNow(RECONCILE_TIMEOUT_MS);
-      if (rechecked === "pending_ungranted") {
+      if (
+        rechecked === "pending_ungranted" ||
+        (PRODUCT_DEFINITIONS[productId].kind === "durable_item" &&
+          (rechecked === "failed" || rechecked === "timeout"))
+      ) {
         deps.logEvent(analytics.blockedEarlierPurchasePending);
         return end(productId, "earlier_purchase_pending");
       }
@@ -375,6 +447,8 @@ export function createPurchaseCoordinator(
     if (read === TIMED_OUT || isSurfaceClosedDuringRun) {
       return needsTap(productId);
     }
+    if (runAccountId !== deps.currentAccountId())
+      return end(productId, "error");
     const offer = derivePurchaseOffer(
       productId,
       source.snapshot(),
@@ -411,12 +485,16 @@ export function createPurchaseCoordinator(
     setState(productId, "paying");
     const result = await deps.runProductPurchase(productId, {
       mayOpenPaymentWindow: () =>
+        flow.accountId === deps.currentAccountId() &&
         !isSurfaceClosedDuringRun &&
-        (deadlineAt === null || deps.now() < deadlineAt),
+        (deadlineAt === null || deps.now() < deadlineAt) &&
+        deps.catalogPrice(productId) !== null,
     });
+    if (typeof result === "object")
+      return grant(productId, source, result.accountId);
+    if (flow.accountId !== deps.currentAccountId())
+      return end(productId, "error");
     switch (result) {
-      case "granted":
-        return grant(productId, source);
       case "not_opened":
         return needsTap(productId);
       case "already_owned":
@@ -447,6 +525,11 @@ export function createPurchaseCoordinator(
             deps.catalogPrice(productId),
           );
     if (source !== null && offer?.kind === "guest") {
+      if (
+        offer.price === null &&
+        PRODUCT_DEFINITIONS[productId].kind === "durable_item"
+      )
+        return end(productId, "error");
       return runGuestLogin(productId, source, offer.canLogIn);
     }
     setState(productId, "preparing");
@@ -463,7 +546,7 @@ export function createPurchaseCoordinator(
     flow.cancelHandOffTimer?.();
     guestFlow = null;
     setState(flow.productId, "idle");
-    deps.requestLoginRestart();
+    if (flow.accountId === deps.currentAccountId()) deps.requestLoginRestart();
   };
 
   // Spec §4.3 step 12: a guest flow that ended unbought still owes the player
@@ -476,7 +559,11 @@ export function createPurchaseCoordinator(
     if (flow === null || flow.productId !== productId) {
       return;
     }
-    if (result === "granted" || result === "profile_unavailable") {
+    if (
+      flow.accountId !== deps.currentAccountId() ||
+      result === "granted" ||
+      result === "profile_unavailable"
+    ) {
       guestFlow = null;
       return;
     }
@@ -498,10 +585,22 @@ export function createPurchaseCoordinator(
       productId,
       tapElementId,
     }): Promise<PurchaseRequestResult> {
-      if (isInFlight) {
+      if (
+        guestFlow !== null &&
+        guestFlow.accountId !== deps.currentAccountId() &&
+        !isInFlight
+      ) {
+        guestFlow.cancelHandOffTimer?.();
+        guestFlow = null;
+      }
+      if (
+        isInFlight ||
+        (guestFlow !== null && guestFlow.productId !== productId)
+      ) {
         return "busy";
       }
       isInFlight = true;
+      runAccountId = deps.currentAccountId();
       inFlightProductId = productId;
       isSurfaceClosedDuringRun = false;
       let result: RunResult;
@@ -520,7 +619,10 @@ export function createPurchaseCoordinator(
     },
 
     currentState(productId: PaymentProductId): PurchaseFlowState {
-      return states.get(productId) ?? "idle";
+      const entry = states.get(productId);
+      return entry?.accountId === deps.currentAccountId()
+        ? entry.state
+        : "idle";
     },
 
     surfaceClosed(productId: PaymentProductId): void {
@@ -540,7 +642,7 @@ export function createPurchaseCoordinator(
         return;
       }
       // A re-opened surface starts clean.
-      if ((states.get(productId) ?? "idle") !== "idle") {
+      if (states.get(productId)?.state !== "idle") {
         setState(productId, "idle");
       }
     },

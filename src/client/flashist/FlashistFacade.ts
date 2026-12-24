@@ -266,6 +266,134 @@ export const flashistConstants = {
     PURCHASE_BLOCKED_OTHER_PROFILE_CITIZENSHIP:
       "Purchase:Blocked:OtherProfile:Citizenship",
 
+    PATTERN_STARTED_DIAGONAL: "Purchase:Started:TerritoryPatternDiagonal",
+    PATTERN_COMPLETED_DIAGONAL: "Purchase:Completed:TerritoryPatternDiagonal",
+    PATTERN_ABANDONED_DIAGONAL: "Purchase:Abandoned:TerritoryPatternDiagonal",
+    PATTERN_LOGIN_REQUESTED_DIAGONAL:
+      "Purchase:Login:Requested:TerritoryPatternDiagonal",
+    PATTERN_LOGIN_SUCCEEDED_DIAGONAL:
+      "Purchase:Login:Succeeded:TerritoryPatternDiagonal",
+    PATTERN_LOGIN_CANCELLED_DIAGONAL:
+      "Purchase:Login:Cancelled:TerritoryPatternDiagonal",
+    PATTERN_LOGIN_PROFILE_FAILED_DIAGONAL:
+      "Purchase:Login:ProfileFailed:TerritoryPatternDiagonal",
+    PATTERN_CONTINUE_READY_DIAGONAL:
+      "Purchase:Continue:Ready:TerritoryPatternDiagonal",
+    PATTERN_CONTINUE_NEEDS_TAP_DIAGONAL:
+      "Purchase:Continue:NeedsTap:TerritoryPatternDiagonal",
+    PATTERN_BLOCKED_ALREADY_OWNED_DIAGONAL:
+      "Purchase:Blocked:AlreadyOwned:TerritoryPatternDiagonal",
+    PATTERN_BLOCKED_EARLIER_PURCHASE_PENDING_DIAGONAL:
+      "Purchase:Blocked:EarlierPurchasePending:TerritoryPatternDiagonal",
+    PATTERN_BLOCKED_CANNOT_VERIFY_DIAGONAL:
+      "Purchase:Blocked:CannotVerify:TerritoryPatternDiagonal",
+    PATTERN_HELD_ON_OTHER_PROFILE_DIAGONAL:
+      "Purchase:HeldOnOtherProfile:TerritoryPatternDiagonal",
+    PATTERN_BLOCKED_OTHER_PROFILE_DIAGONAL:
+      "Purchase:Blocked:OtherProfile:TerritoryPatternDiagonal",
+    PATTERN_RESTART_SHOWN_DIAGONAL:
+      "Purchase:RestartPrompt:Shown:TerritoryPatternDiagonal",
+    PATTERN_RESTART_RESTART_DIAGONAL:
+      "Purchase:RestartPrompt:Restart:TerritoryPatternDiagonal",
+    PATTERN_RESTART_LATER_DIAGONAL:
+      "Purchase:RestartPrompt:Later:TerritoryPatternDiagonal",
+    PATTERN_OFFER_SHOWN_DIAGONAL:
+      "Purchase:Offer:Shown:TerritoryPatternDiagonal",
+    PATTERN_PAYMENT_RETURNED_DIAGONAL:
+      "Purchase:Payment:Returned:TerritoryPatternDiagonal",
+    PATTERN_RECOVERED_DIAGONAL:
+      "Purchase:Grant:Recovered:TerritoryPatternDiagonal",
+    PATTERN_SELECTED_DIAGONAL: "Pattern:Selected:TerritoryPatternDiagonal",
+    PATTERN_APPLIED_DIAGONAL: "Pattern:Applied:TerritoryPatternDiagonal",
+    PATTERN_STARTED_MOUNTAIN_RIDGE:
+      "Purchase:Started:TerritoryPatternMountainRidge",
+    PATTERN_COMPLETED_MOUNTAIN_RIDGE:
+      "Purchase:Completed:TerritoryPatternMountainRidge",
+    PATTERN_ABANDONED_MOUNTAIN_RIDGE:
+      "Purchase:Abandoned:TerritoryPatternMountainRidge",
+    PATTERN_LOGIN_REQUESTED_MOUNTAIN_RIDGE:
+      "Purchase:Login:Requested:TerritoryPatternMountainRidge",
+    PATTERN_LOGIN_SUCCEEDED_MOUNTAIN_RIDGE:
+      "Purchase:Login:Succeeded:TerritoryPatternMountainRidge",
+    PATTERN_LOGIN_CANCELLED_MOUNTAIN_RIDGE:
+      "Purchase:Login:Cancelled:TerritoryPatternMountainRidge",
+    PATTERN_LOGIN_PROFILE_FAILED_MOUNTAIN_RIDGE:
+      "Purchase:Login:ProfileFailed:TerritoryPatternMountainRidge",
+    PATTERN_CONTINUE_READY_MOUNTAIN_RIDGE:
+      "Purchase:Continue:Ready:TerritoryPatternMountainRidge",
+    PATTERN_CONTINUE_NEEDS_TAP_MOUNTAIN_RIDGE:
+      "Purchase:Continue:NeedsTap:TerritoryPatternMountainRidge",
+    PATTERN_BLOCKED_ALREADY_OWNED_MOUNTAIN_RIDGE:
+      "Purchase:Blocked:AlreadyOwned:TerritoryPatternMountainRidge",
+    PATTERN_BLOCKED_EARLIER_PURCHASE_PENDING_MOUNTAIN_RIDGE:
+      "Purchase:Blocked:EarlierPurchasePending:TerritoryPatternMountainRidge",
+    PATTERN_BLOCKED_CANNOT_VERIFY_MOUNTAIN_RIDGE:
+      "Purchase:Blocked:CannotVerify:TerritoryPatternMountainRidge",
+    PATTERN_HELD_ON_OTHER_PROFILE_MOUNTAIN_RIDGE:
+      "Purchase:HeldOnOtherProfile:TerritoryPatternMountainRidge",
+    PATTERN_BLOCKED_OTHER_PROFILE_MOUNTAIN_RIDGE:
+      "Purchase:Blocked:OtherProfile:TerritoryPatternMountainRidge",
+    PATTERN_RESTART_SHOWN_MOUNTAIN_RIDGE:
+      "Purchase:RestartPrompt:Shown:TerritoryPatternMountainRidge",
+    PATTERN_RESTART_RESTART_MOUNTAIN_RIDGE:
+      "Purchase:RestartPrompt:Restart:TerritoryPatternMountainRidge",
+    PATTERN_RESTART_LATER_MOUNTAIN_RIDGE:
+      "Purchase:RestartPrompt:Later:TerritoryPatternMountainRidge",
+    PATTERN_OFFER_SHOWN_MOUNTAIN_RIDGE:
+      "Purchase:Offer:Shown:TerritoryPatternMountainRidge",
+    PATTERN_PAYMENT_RETURNED_MOUNTAIN_RIDGE:
+      "Purchase:Payment:Returned:TerritoryPatternMountainRidge",
+    PATTERN_RECOVERED_MOUNTAIN_RIDGE:
+      "Purchase:Grant:Recovered:TerritoryPatternMountainRidge",
+    PATTERN_SELECTED_MOUNTAIN_RIDGE:
+      "Pattern:Selected:TerritoryPatternMountainRidge",
+    PATTERN_APPLIED_MOUNTAIN_RIDGE:
+      "Pattern:Applied:TerritoryPatternMountainRidge",
+    PATTERN_STARTED_CIRCUIT_BOARD:
+      "Purchase:Started:TerritoryPatternCircuitBoard",
+    PATTERN_COMPLETED_CIRCUIT_BOARD:
+      "Purchase:Completed:TerritoryPatternCircuitBoard",
+    PATTERN_ABANDONED_CIRCUIT_BOARD:
+      "Purchase:Abandoned:TerritoryPatternCircuitBoard",
+    PATTERN_LOGIN_REQUESTED_CIRCUIT_BOARD:
+      "Purchase:Login:Requested:TerritoryPatternCircuitBoard",
+    PATTERN_LOGIN_SUCCEEDED_CIRCUIT_BOARD:
+      "Purchase:Login:Succeeded:TerritoryPatternCircuitBoard",
+    PATTERN_LOGIN_CANCELLED_CIRCUIT_BOARD:
+      "Purchase:Login:Cancelled:TerritoryPatternCircuitBoard",
+    PATTERN_LOGIN_PROFILE_FAILED_CIRCUIT_BOARD:
+      "Purchase:Login:ProfileFailed:TerritoryPatternCircuitBoard",
+    PATTERN_CONTINUE_READY_CIRCUIT_BOARD:
+      "Purchase:Continue:Ready:TerritoryPatternCircuitBoard",
+    PATTERN_CONTINUE_NEEDS_TAP_CIRCUIT_BOARD:
+      "Purchase:Continue:NeedsTap:TerritoryPatternCircuitBoard",
+    PATTERN_BLOCKED_ALREADY_OWNED_CIRCUIT_BOARD:
+      "Purchase:Blocked:AlreadyOwned:TerritoryPatternCircuitBoard",
+    PATTERN_BLOCKED_EARLIER_PURCHASE_PENDING_CIRCUIT_BOARD:
+      "Purchase:Blocked:EarlierPurchasePending:TerritoryPatternCircuitBoard",
+    PATTERN_BLOCKED_CANNOT_VERIFY_CIRCUIT_BOARD:
+      "Purchase:Blocked:CannotVerify:TerritoryPatternCircuitBoard",
+    PATTERN_HELD_ON_OTHER_PROFILE_CIRCUIT_BOARD:
+      "Purchase:HeldOnOtherProfile:TerritoryPatternCircuitBoard",
+    PATTERN_BLOCKED_OTHER_PROFILE_CIRCUIT_BOARD:
+      "Purchase:Blocked:OtherProfile:TerritoryPatternCircuitBoard",
+    PATTERN_RESTART_SHOWN_CIRCUIT_BOARD:
+      "Purchase:RestartPrompt:Shown:TerritoryPatternCircuitBoard",
+    PATTERN_RESTART_RESTART_CIRCUIT_BOARD:
+      "Purchase:RestartPrompt:Restart:TerritoryPatternCircuitBoard",
+    PATTERN_RESTART_LATER_CIRCUIT_BOARD:
+      "Purchase:RestartPrompt:Later:TerritoryPatternCircuitBoard",
+    PATTERN_OFFER_SHOWN_CIRCUIT_BOARD:
+      "Purchase:Offer:Shown:TerritoryPatternCircuitBoard",
+    PATTERN_PAYMENT_RETURNED_CIRCUIT_BOARD:
+      "Purchase:Payment:Returned:TerritoryPatternCircuitBoard",
+    PATTERN_RECOVERED_CIRCUIT_BOARD:
+      "Purchase:Grant:Recovered:TerritoryPatternCircuitBoard",
+    PATTERN_SELECTED_CIRCUIT_BOARD:
+      "Pattern:Selected:TerritoryPatternCircuitBoard",
+    PATTERN_APPLIED_CIRCUIT_BOARD:
+      "Pattern:Applied:TerritoryPatternCircuitBoard",
+
     // Ad impressions (task 0020). Fired on a real impression (onClose
     // wasShown === true), not per attempt; no tier dimension — the tiered
     // variants are task 0299. No banner events: our code never shows one.
@@ -534,6 +662,8 @@ export const flashistConstants = {
     VK_LINK_ENABLED_VALUE: "enabled",
     CITIZENSHIP_UI_FLAG_NAME: "citizenship_ui",
     CITIZENSHIP_UI_ENABLED_VALUE: "enabled",
+    TERRITORY_PATTERNS_PURCHASE_UI_FLAG_NAME: "territory_patterns_purchase_ui",
+    TERRITORY_PATTERNS_PURCHASE_UI_ENABLED_VALUE: "enabled",
     // Shows the private-lobby row to NON-testers (task 0354); testers see it by
     // the tester marker below, with no flag. Starts unset: the owner sets it in
     // the console only once the release gate in 0354's brief is met. Visibility
@@ -1822,6 +1952,16 @@ export class FlashistFacade {
     );
   }
 
+  public isTerritoryPatternsPurchaseUiEnabledSync(): boolean {
+    // Paid offers require the actual remote flag even in dev.
+    return (
+      this.yandexExperimentFlags?.[
+        flashistConstants.experiments.TERRITORY_PATTERNS_PURCHASE_UI_FLAG_NAME
+      ] ===
+      flashistConstants.experiments.TERRITORY_PATTERNS_PURCHASE_UI_ENABLED_VALUE
+    );
+  }
+
   /**
    * Layer 1 AND layer 2 — the single combined read behind every citizenship
    * surface (task 0236). `&&` short-circuits, so while the local launch flag is
@@ -1879,6 +2019,41 @@ export class FlashistFacade {
   // experiment flags: never throws, never blocks boot, degrades to an
   // empty/unavailable catalog outside Yandex or on any failure.
   private paymentsObject: any | null = null;
+  private paymentsAccountId: string | null = null;
+  private paymentsGeneration = 0;
+  private paymentsRefreshGeneration = 0;
+
+  public paymentsContext(): {
+    accountId: string | null;
+    generation: number;
+  } | null {
+    const accountId = this.currentYandexAccountId();
+    if (
+      !this.paymentsObject ||
+      this.paymentsCatalogStatus !== "ready" ||
+      ((this.paymentsAccountId ?? null) !== null &&
+        this.paymentsAccountId !== accountId)
+    ) {
+      return null;
+    }
+    // The accepted guest/unknown-object fallback may be used after login, but
+    // must not follow another known account switch.
+    if (accountId !== null && (this.paymentsAccountId ?? null) === null)
+      this.paymentsAccountId = accountId;
+    return { accountId, generation: this.paymentsGeneration ?? 0 };
+  }
+
+  public isPaymentsContextCurrent(context: {
+    accountId: string | null;
+    generation: number;
+  }): boolean {
+    const current = this.paymentsContext();
+    return (
+      current !== null &&
+      current.accountId === context.accountId &&
+      current.generation === context.generation
+    );
+  }
   private paymentsCatalog: IProduct[] = [];
   private paymentsCatalogById = new Map<string, IProduct>();
   private paymentsCatalogStatus: PaymentsCatalogStatus = "idle";
@@ -2017,10 +2192,13 @@ export class FlashistFacade {
 
   private async fetchPaymentsCatalog(): Promise<void> {
     try {
-      this.paymentsObject = await this.yandexGamesSDK.getPayments({
-        signed: true,
-      });
-      this.applyPaymentsCatalog(await this.paymentsObject.getCatalog());
+      const accountId = this.currentYandexAccountId();
+      const payments = await this.yandexGamesSDK.getPayments({ signed: true });
+      const catalog = await payments.getCatalog();
+      this.paymentsObject = payments;
+      this.paymentsAccountId = accountId;
+      this.paymentsGeneration = (this.paymentsGeneration ?? 0) + 1;
+      this.applyPaymentsCatalog(catalog);
       this.setPaymentsCatalogStatus("ready");
       // Session-start reconciliation (Yandex moderation compliance): catch
       // purchases whose /complete never landed. Fire-and-forget, gated inside
@@ -2059,6 +2237,9 @@ export class FlashistFacade {
     if (this.paymentsCatalogStatus !== "ready" || !this.yandexGamesSDK) {
       return false;
     }
+    const accountId = this.currentYandexAccountId();
+    const generation = (this.paymentsRefreshGeneration =
+      (this.paymentsRefreshGeneration ?? 0) + 1);
     const refreshed = (async () => {
       const payments = await this.yandexGamesSDK.getPayments({ signed: true });
       const catalog: unknown = await payments.getCatalog();
@@ -2072,10 +2253,16 @@ export class FlashistFacade {
     });
     try {
       const result = await Promise.race([refreshed, timedOut]);
-      if (result === null) {
+      if (
+        result === null ||
+        accountId !== this.currentYandexAccountId() ||
+        generation !== this.paymentsRefreshGeneration
+      ) {
         return false;
       }
       this.paymentsObject = result.payments;
+      this.paymentsAccountId = accountId;
+      this.paymentsGeneration = (this.paymentsGeneration ?? 0) + 1;
       this.applyPaymentsCatalog(result.catalog);
       return true;
     } catch {
@@ -2088,13 +2275,11 @@ export class FlashistFacade {
 
   /** Sync catalog checks — false/null unless the catalog is 'ready'. */
   public hasCatalogProduct(id: string): boolean {
-    return (
-      this.paymentsCatalogStatus === "ready" && this.paymentsCatalogById.has(id)
-    );
+    return this.paymentsContext() !== null && this.paymentsCatalogById.has(id);
   }
 
   public getCatalogProduct(id: string): IProduct | null {
-    if (this.paymentsCatalogStatus !== "ready") {
+    if (this.paymentsContext() === null) {
       return null;
     }
     return this.paymentsCatalogById.get(id) ?? null;
@@ -2110,7 +2295,7 @@ export class FlashistFacade {
     id: string,
     developerPayload: string,
   ): Promise<{ signature: string }> {
-    if (this.paymentsCatalogStatus !== "ready" || !this.paymentsObject) {
+    if (this.paymentsContext() === null) {
       throw new Error("payments_not_ready");
     }
     return await this.paymentsObject.purchase({ id, developerPayload });
@@ -2131,7 +2316,7 @@ export class FlashistFacade {
    * (task 0495): a purchase flow must not go on by itself after a failure.
    */
   public async getSignedPurchasesResult(): Promise<SignedPurchasesResult> {
-    if (this.paymentsCatalogStatus !== "ready" || !this.paymentsObject) {
+    if (this.paymentsContext() === null) {
       return { kind: "failed" };
     }
     try {
@@ -2154,7 +2339,7 @@ export class FlashistFacade {
    * object; rejections propagate to the caller (reconciliation catches each).
    */
   public async consumePurchase(purchaseToken: string): Promise<void> {
-    if (!this.paymentsObject) {
+    if (this.paymentsContext() === null) {
       return;
     }
     await this.paymentsObject.consumePurchase(purchaseToken);
@@ -2664,6 +2849,16 @@ export class FlashistFacade {
     return result;
   }
 
+  public currentYandexAccountId(): string | null {
+    try {
+      return this.isYandexLoggedIn()
+        ? (this.yandexSdkPlayerObject?.getUniqueID() ?? null)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   public async getYandexUniqueId(): Promise<string | null> {
     await this.yandexSdkInitPlayerPromise.catch(() => {});
 
@@ -2695,7 +2890,8 @@ export class FlashistFacade {
    */
   private isInterstitialSuppressedForPaidCitizen(): boolean {
     return (
-      this.isCitizenshipSurfacesEnabledSync() && isCurrentPlayerPaidCitizen()
+      this.isCitizenshipSurfacesEnabledSync() &&
+      isCurrentPlayerPaidCitizen(this.currentYandexAccountId())
     );
   }
 

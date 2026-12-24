@@ -54,8 +54,28 @@ describe("PaymentsContract schemas", () => {
       );
     });
 
+    it.each([
+      "territory_pattern_diagonal",
+      "territory_pattern_mountain_ridge",
+      "territory_pattern_circuit_board",
+    ] as const)(
+      "recognizes %s as a durable item with sale enabled",
+      (productId) => {
+        expect(
+          PurchaseIntentRequestSchema.safeParse({ productId }).success,
+        ).toBe(true);
+        expect(PRODUCT_DEFINITIONS[productId]).toEqual({
+          kind: "durable_item",
+          saleEnabled: true,
+        });
+      },
+    );
+
     it("citizenship is of kind citizenship", () => {
-      expect(PRODUCT_DEFINITIONS.citizenship).toEqual({ kind: "citizenship" });
+      expect(PRODUCT_DEFINITIONS.citizenship).toEqual({
+        kind: "citizenship",
+        saleEnabled: true,
+      });
     });
   });
 
@@ -72,9 +92,9 @@ describe("PaymentsContract schemas", () => {
     it.each([...PAYMENT_PRODUCT_IDS])(
       "sellable product %s is classified, and permanent",
       (productId) => {
-        expect(isPermanentProductKind(PRODUCT_DEFINITIONS[productId].kind)).toBe(
-          true,
-        );
+        expect(
+          isPermanentProductKind(PRODUCT_DEFINITIONS[productId].kind),
+        ).toBe(true);
       },
     );
   });
@@ -242,6 +262,22 @@ describe("PaymentsContract schemas", () => {
       expect(parsed.data).not.toHaveProperty("grantedTokens");
       expect(parsed.data).not.toHaveProperty("consumeTokens");
       expect(parsed.data).not.toHaveProperty("heldElsewhere");
+    });
+
+    it("accepts registered freshly granted product ids only", () => {
+      const productId = "territory_pattern_diagonal";
+      expect(
+        PurchaseReconcileResponseSchema.parse({
+          processedTokens: [],
+          grantedProductIds: [productId],
+        }).grantedProductIds,
+      ).toEqual([productId]);
+      expect(
+        PurchaseReconcileResponseSchema.safeParse({
+          processedTokens: [],
+          grantedProductIds: ["unknown"],
+        }).success,
+      ).toBe(false);
     });
 
     it("keeps grantedTokens, consumeTokens and heldElsewhere when present", () => {

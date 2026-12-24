@@ -1,12 +1,12 @@
 // Route tests for the personal inbox (task 0012) over a mocked InboxRepo —
 // same harness as Routes.test.ts / PaymentsRoutes.test.ts.
 
-import request from "supertest";
 import {
   createApp,
   type InboxRepo,
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const TOKEN = "test-internal-token";
@@ -86,7 +86,9 @@ describe("inbox routes", () => {
   describe("GET /v1/messages", () => {
     // Task 0271, owner ruling D4: no token is "not logged in".
     test("401 session_invalid without a token", async () => {
-      const res = await request(appWith()).get("/v1/messages");
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent.get("/v1/messages"),
+      );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
     });
@@ -95,9 +97,9 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         listMessages: jest.fn().mockResolvedValue({ status: "not_citizen" }),
       });
-      const res = await request(appWith(inbox))
-        .get("/v1/messages")
-        .set("Authorization", CALLER);
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.get("/v1/messages").set("Authorization", CALLER),
+      );
       expect(res.status).toBe(403);
       expect(res.body).toEqual({ error: "not_citizen" });
       expect(inbox.listMessages).toHaveBeenCalledWith(PLAYER_ID);
@@ -108,8 +110,8 @@ describe("inbox routes", () => {
     test("401 for a legacy yandexPlayerId query — never reads messages, never looks the identity up", async () => {
       const inbox = mockInbox();
       const repo = mockRepo();
-      const res = await request(appWith(inbox, repo)).get(
-        "/v1/messages?yandexPlayerId=y1",
+      const res = await withSupertest(appWith(inbox, repo), async (agent) =>
+        agent.get("/v1/messages?yandexPlayerId=y1"),
       );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
@@ -130,9 +132,9 @@ describe("inbox routes", () => {
           ],
         }),
       });
-      const res = await request(appWith(inbox))
-        .get("/v1/messages")
-        .set("Authorization", CALLER);
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.get("/v1/messages").set("Authorization", CALLER),
+      );
       expect(res.status).toBe(200);
       expect(res.body.messages.map((m: { id: number }) => m.id)).toEqual([
         3, 2, 1,
@@ -153,9 +155,9 @@ describe("inbox routes", () => {
           listMessages: jest.fn().mockResolvedValue({ status: "ok", messages }),
         });
       const get = (inbox: InboxRepo) =>
-        request(appWith(inbox))
-          .get("/v1/messages")
-          .set("Authorization", CALLER);
+        withSupertest(appWith(inbox), async (agent) =>
+          agent.get("/v1/messages").set("Authorization", CALLER),
+        );
 
       test("a stored citizenship_paid is served as citizenship_granted", async () => {
         const res = await get(listOf([message(7, null, "citizenship_paid")]));
@@ -205,9 +207,11 @@ describe("inbox routes", () => {
           listMessages: jest.fn().mockResolvedValue({ status: "ok", messages }),
         });
       const getAs = (inbox: InboxRepo, verified: boolean) =>
-        request(appWith(inbox))
-          .get("/v1/messages")
-          .set("Authorization", bearerFor(PLAYER_ID, { verified }));
+        withSupertest(appWith(inbox), async (agent) =>
+          agent
+            .get("/v1/messages")
+            .set("Authorization", bearerFor(PLAYER_ID, { verified })),
+        );
       const earnedThenPaid = () => [
         message(9, null, "citizenship_paid"),
         message(8, null, "name_change_approved"),
@@ -222,9 +226,11 @@ describe("inbox routes", () => {
 
       test("unverified → exactly the S1 list (deep-equal, same byte length)", async () => {
         const unverified = await getAs(listOf(earnedThenPaid()), false);
-        const s1 = await request(appWith(listOf(earnedThenPaid())))
-          .get("/v1/messages")
-          .set("Authorization", CALLER);
+        const s1 = await withSupertest(
+          appWith(listOf(earnedThenPaid())),
+          async (agent) =>
+            agent.get("/v1/messages").set("Authorization", CALLER),
+        );
         expect(unverified.body).toEqual(s1.body);
         expect(unverified.body.messages).toEqual([
           message(8, null, "name_change_approved"),
@@ -271,28 +277,32 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         listMessages: jest.fn().mockRejectedValue(new Error("db down")),
       });
-      const res = await request(appWith(inbox))
-        .get("/v1/messages")
-        .set("Authorization", CALLER);
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.get("/v1/messages").set("Authorization", CALLER),
+      );
       expect(res.status).toBe(500);
       expect(res.body).toEqual({ error: "internal_error" });
     });
 
     test("carries CORS headers so the game origin can read it", async () => {
-      const res = await request(appWith())
-        .get("/v1/messages")
-        .set("Authorization", CALLER)
-        .set("Origin", "https://geoconflict.ru");
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent
+          .get("/v1/messages")
+          .set("Authorization", CALLER)
+          .set("Origin", "https://geoconflict.ru"),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-methods"]).toBe("GET, PATCH");
     });
 
     test("OPTIONS preflight answers 204 with CORS headers before touching the repo", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .options("/v1/messages/read")
-        .set("Origin", "https://geoconflict.ru")
-        .set("Access-Control-Request-Method", "PATCH");
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .options("/v1/messages/read")
+          .set("Origin", "https://geoconflict.ru")
+          .set("Access-Control-Request-Method", "PATCH"),
+      );
       expect(res.status).toBe(204);
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-headers"]).toBe(
@@ -303,9 +313,9 @@ describe("inbox routes", () => {
     });
 
     test("503 inbox_unavailable when no inbox repo is wired", async () => {
-      const res = await request(appWith(null))
-        .get("/v1/messages")
-        .set("Authorization", CALLER);
+      const res = await withSupertest(appWith(null), async (agent) =>
+        agent.get("/v1/messages").set("Authorization", CALLER),
+      );
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ error: "inbox_unavailable" });
       // Still readable cross-origin (the browser must see the 503).
@@ -329,10 +339,9 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         listMessages: jest.fn().mockResolvedValue(visibleList()),
       });
-      const res = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({});
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.patch("/v1/messages/read").set("Authorization", CALLER).send({}),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ updated: 2 });
       expect(inbox.listMessages).toHaveBeenCalledWith(PLAYER_ID);
@@ -346,10 +355,12 @@ describe("inbox routes", () => {
         listMessages: jest.fn().mockResolvedValue(visibleList()),
         markRead: jest.fn().mockResolvedValue({ status: "ok", updated: 1 }),
       });
-      const res = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({ ids: [2] });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .patch("/v1/messages/read")
+          .set("Authorization", CALLER)
+          .send({ ids: [2] }),
+      );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ updated: 1 });
       expect(inbox.markRead).toHaveBeenCalledTimes(1);
@@ -358,14 +369,16 @@ describe("inbox routes", () => {
 
     test("400 on a malformed body (empty ids); 401 with no token (task 0271, D4)", async () => {
       const inbox = mockInbox();
-      const empty = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({ ids: [] });
+      const empty = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .patch("/v1/messages/read")
+          .set("Authorization", CALLER)
+          .send({ ids: [] }),
+      );
       expect(empty.status).toBe(400);
-      const noId = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .send({ ids: [1] });
+      const noId = await withSupertest(appWith(inbox), async (agent) =>
+        agent.patch("/v1/messages/read").send({ ids: [1] }),
+      );
       expect(noId.status).toBe(401);
       expect(noId.body).toEqual({ error: "session_invalid" });
       expect(inbox.markRead).not.toHaveBeenCalled();
@@ -375,10 +388,9 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         listMessages: jest.fn().mockResolvedValue({ status: "not_citizen" }),
       });
-      const res = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({});
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.patch("/v1/messages/read").set("Authorization", CALLER).send({}),
+      );
       expect(res.status).toBe(403);
       expect(res.body).toEqual({ error: "not_citizen" });
       expect(inbox.markRead).not.toHaveBeenCalled();
@@ -388,10 +400,9 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         markRead: jest.fn().mockResolvedValue({ status: "not_citizen" }),
       });
-      const res = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({});
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.patch("/v1/messages/read").set("Authorization", CALLER).send({}),
+      );
       expect(res.status).toBe(403);
     });
 
@@ -399,9 +410,9 @@ describe("inbox routes", () => {
     test("401 for a legacy yandexPlayerId body, without touching either repo", async () => {
       const inbox = mockInbox();
       const repo = mockRepo();
-      const res = await request(appWith(inbox, repo))
-        .patch("/v1/messages/read")
-        .send({ yandexPlayerId: "y1" });
+      const res = await withSupertest(appWith(inbox, repo), async (agent) =>
+        agent.patch("/v1/messages/read").send({ yandexPlayerId: "y1" }),
+      );
       expect(res.status).toBe(401);
       expect(res.body).toEqual({ error: "session_invalid" });
       expect(inbox.markRead).not.toHaveBeenCalled();
@@ -413,21 +424,22 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         markRead: jest.fn().mockRejectedValue(new Error("db down")),
       });
-      const res = await request(appWith(inbox))
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({});
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent.patch("/v1/messages/read").set("Authorization", CALLER).send({}),
+      );
       expect(res.status).toBe(500);
-      const listFails = await request(
+      const listFails = await withSupertest(
         appWith(
           mockInbox({
             listMessages: jest.fn().mockRejectedValue(new Error("db down")),
           }),
         ),
-      )
-        .patch("/v1/messages/read")
-        .set("Authorization", CALLER)
-        .send({});
+        async (agent) =>
+          agent
+            .patch("/v1/messages/read")
+            .set("Authorization", CALLER)
+            .send({}),
+      );
       expect(listFails.status).toBe(500);
     });
 
@@ -436,11 +448,11 @@ describe("inbox routes", () => {
     // one purchase. An in-memory inbox, so `updated` is a real count.
     describe("attempted leak: hidden citizenship messages (task 0250 S1, R2)", () => {
       type Stored = ReturnType<typeof message>;
-      function fakeInbox(stored: Stored[]): InboxRepo {
+      function fakeInbox(stored: Stored[], listed = stored): InboxRepo {
         return mockInbox({
           listMessages: jest.fn().mockImplementation(async () => ({
             status: "ok",
-            messages: stored.map((row) => ({ ...row })),
+            messages: listed.map((row) => ({ ...row })),
           })),
           markRead: jest
             .fn()
@@ -468,10 +480,12 @@ describe("inbox routes", () => {
         message(1, READ, "citizenship_earned"),
       ];
       const patch = (inbox: InboxRepo, body: object) =>
-        request(appWith(inbox))
-          .patch("/v1/messages/read")
-          .set("Authorization", CALLER)
-          .send(body);
+        withSupertest(appWith(inbox), async (agent) =>
+          agent
+            .patch("/v1/messages/read")
+            .set("Authorization", CALLER)
+            .send(body),
+        );
 
       test("mark-all answers the same for earned-only and earned-then-paid, and still marks the hidden row", async () => {
         const hiddenRows = earnedThenPaid();
@@ -492,6 +506,32 @@ describe("inbox routes", () => {
         expect(paid.body).toEqual(earned.body);
         expect(paid.body).toEqual({ updated: 0 });
         expect(hiddenRows[0].readAt).toBeNull();
+      });
+
+      test("an item receipt omitted from the list cannot be confirmed by guessing its ID", async () => {
+        const visible = message(1, null, "name_change_approved");
+        const hidden = message(2, null, "territory_pattern_diagonal");
+        const stored = [hidden, visible];
+        const inbox = fakeInbox(stored, [visible]);
+        const absent = await patch(inbox, { ids: [3] });
+        const guessed = await patch(inbox, { ids: [2] });
+        expect(absent.status).toBe(200);
+        expect(guessed.body).toEqual(absent.body);
+        expect(guessed.body).toEqual({ updated: 0 });
+        expect(hidden.readAt).toBeNull();
+        const mixed = await patch(inbox, { ids: [1, 2, 3] });
+        expect(mixed.body).toEqual({ updated: 1 });
+        expect(inbox.markRead).toHaveBeenLastCalledWith(PLAYER_ID, [1]);
+        expect(visible.readAt).not.toBeNull();
+        expect(hidden.readAt).toBeNull();
+        const owner = await withSupertest(appWith(inbox), async (agent) =>
+          agent
+            .patch("/v1/messages/read")
+            .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
+            .send({ ids: [2] }),
+        );
+        expect(owner.body).toEqual({ updated: 1 });
+        expect(hidden.readAt).not.toBeNull();
       });
 
       test("the visible message is still counted, the same for both", async () => {
@@ -517,10 +557,12 @@ describe("inbox routes", () => {
       // counts every one of its own unread rows, with the same query pattern.
       describe("verified caller (task 0250 S3b)", () => {
         const patchVerified = (inbox: InboxRepo, body: object) =>
-          request(appWith(inbox))
-            .patch("/v1/messages/read")
-            .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
-            .send(body);
+          withSupertest(appWith(inbox), async (agent) =>
+            agent
+              .patch("/v1/messages/read")
+              .set("Authorization", bearerFor(PLAYER_ID, { verified: true }))
+              .send(body),
+          );
 
         test("earned-then-paid: both citizenship rows are visible and mark-all counts both", async () => {
           const rows = [
@@ -561,66 +603,78 @@ describe("inbox routes", () => {
   describe("POST /internal/v1/messages/send", () => {
     test("401 without a token", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .send({ playerId: PLAYER_ID, title: "T", body: "B" });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .send({ playerId: PLAYER_ID, title: "T", body: "B" }),
+      );
       expect(res.status).toBe(401);
       expect(inbox.sendMessage).not.toHaveBeenCalled();
     });
 
     test("400 when addressed by a Yandex id instead of the internal playerId", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ yandexPlayerId: "y1", title: "T", body: "B" });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ yandexPlayerId: "y1", title: "T", body: "B" }),
+      );
       expect(res.status).toBe(400);
       expect(inbox.sendMessage).not.toHaveBeenCalled();
     });
 
     test("400 when playerId is not uuid-shaped (a clean 400, not a pg 22P02 → 500)", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: "not-a-uuid", title: "T", body: "B" });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: "not-a-uuid", title: "T", body: "B" }),
+      );
       expect(res.status).toBe(400);
       expect(inbox.sendMessage).not.toHaveBeenCalled();
     });
 
     test("400 when neither a template nor title+body is given", async () => {
-      const res = await request(appWith())
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, title: "only a title" });
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, title: "only a title" }),
+      );
       expect(res.status).toBe(400);
     });
 
     test("400 when a template send ALSO carries literal text (XOR — review R2)", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          templateKey: "citizenship_paid",
-          title: "Welcome",
-          body: "…",
-        });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: PLAYER_ID,
+            templateKey: "citizenship_paid",
+            title: "Welcome",
+            body: "…",
+          }),
+      );
       expect(res.status).toBe(400);
       expect(inbox.sendMessage).not.toHaveBeenCalled();
     });
 
     test("400 when a template send is missing a required param (review R4)", async () => {
       const inbox = mockInbox();
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          templateKey: "name_change_rejected",
-          templateParams: { name: "Alpha" },
-        });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: PLAYER_ID,
+            templateKey: "name_change_rejected",
+            templateParams: { name: "Alpha" },
+          }),
+      );
       expect(res.status).toBe(400);
       expect(inbox.sendMessage).not.toHaveBeenCalled();
     });
@@ -629,27 +683,31 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         sendMessage: jest.fn().mockResolvedValue({ status: "no_profile" }),
       });
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: "11111111-2222-3333-4444-555555555555",
-          templateKey: "citizenship_paid",
-        });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: "11111111-2222-3333-4444-555555555555",
+            templateKey: "citizenship_paid",
+          }),
+      );
       expect(res.status).toBe(404);
       expect(res.body).toEqual({ error: "no_profile" });
     });
 
     test("200 { id } on a template send and on a literal send", async () => {
       const inbox = mockInbox();
-      const template = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          templateKey: "name_change_approved",
-          templateParams: { name: "Alpha" },
-        });
+      const template = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: PLAYER_ID,
+            templateKey: "name_change_approved",
+            templateParams: { name: "Alpha" },
+          }),
+      );
       expect(template.status).toBe(200);
       expect(template.body).toEqual({ id: 9 });
       expect(inbox.sendMessage).toHaveBeenCalledWith({
@@ -658,10 +716,12 @@ describe("inbox routes", () => {
         templateParams: { name: "Alpha" },
       });
 
-      const literal = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, title: "Hello", body: "Welcome." });
+      const literal = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, title: "Hello", body: "Welcome." }),
+      );
       expect(literal.status).toBe(200);
       expect(inbox.sendMessage).toHaveBeenLastCalledWith({
         playerId: PLAYER_ID,
@@ -674,27 +734,33 @@ describe("inbox routes", () => {
       const inbox = mockInbox({
         sendMessage: jest.fn().mockRejectedValue(new Error("db down")),
       });
-      const res = await request(appWith(inbox))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, title: "T", body: "B" });
+      const res = await withSupertest(appWith(inbox), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, title: "T", body: "B" }),
+      );
       expect(res.status).toBe(500);
     });
 
     test("503 inbox_unavailable when no inbox repo is wired (after auth)", async () => {
-      const res = await request(appWith(null))
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, title: "T", body: "B" });
+      const res = await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, title: "T", body: "B" }),
+      );
       expect(res.status).toBe(503);
     });
 
     test("internal send carries NO CORS header", async () => {
-      const res = await request(appWith())
-        .post("/internal/v1/messages/send")
-        .set("authorization", `Bearer ${TOKEN}`)
-        .set("Origin", "https://geoconflict.ru")
-        .send({ playerId: PLAYER_ID, title: "T", body: "B" });
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/internal/v1/messages/send")
+          .set("authorization", `Bearer ${TOKEN}`)
+          .set("Origin", "https://geoconflict.ru")
+          .send({ playerId: PLAYER_ID, title: "T", body: "B" }),
+      );
       expect(res.status).toBe(200);
       expect(res.headers["access-control-allow-origin"]).toBeUndefined();
     });

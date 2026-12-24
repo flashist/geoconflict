@@ -165,6 +165,12 @@ describe("deriveOfferForKind — durable item (spec §5 order)", () => {
     }
   });
 
+  it("a grant wins even while guest profile refresh is pending", () => {
+    expect(
+      item(snapshot({ profile: null, grantedThisPage: new Set([ITEM]) })),
+    ).toEqual({ kind: "owned" });
+  });
+
   it("a different product granted this page does not make this one owned", () => {
     expect(item(snapshot({ grantedThisPage: new Set([OTHER_ITEM]) }))).toEqual({
       kind: "buy",
@@ -179,9 +185,17 @@ describe("deriveOfferForKind — durable item (spec §5 order)", () => {
     });
   });
 
+  it("ignores an ownership list on an unverified citizen snapshot", () => {
+    expect(
+      item(
+        snapshot({ profile: { ...EARNED_UNVERIFIED, entitlements: [ITEM] } }),
+      ),
+    ).toEqual({ kind: "cannot_verify" });
+  });
+
   describe("ownership list known", () => {
     it.each([
-      ["a non-citizen", NON_CITIZEN],
+      ["a verified non-citizen", { ...NON_CITIZEN, isVerifiedRead: true }],
       ["an earned verified citizen", EARNED_VERIFIED],
       ["a paid citizen", PAID_CITIZEN],
     ] as const)("%s who owns it: owned", (_label, profile) => {
@@ -191,7 +205,7 @@ describe("deriveOfferForKind — durable item (spec §5 order)", () => {
     });
 
     it.each([
-      ["a non-citizen", NON_CITIZEN],
+      ["a verified non-citizen", { ...NON_CITIZEN, isVerifiedRead: true }],
       ["an earned verified citizen", EARNED_VERIFIED],
       ["a paid citizen", PAID_CITIZEN],
     ] as const)("%s who does not own it: buy", (_label, profile) => {
@@ -281,7 +295,11 @@ describe("derivePurchaseOffer — held elsewhere", () => {
     expect(
       item(
         snapshot({
-          profile: { ...NON_CITIZEN, entitlements: [ITEM] },
+          profile: {
+            ...NON_CITIZEN,
+            isVerifiedRead: true,
+            entitlements: [ITEM],
+          },
           heldElsewhere: heldItem,
         }),
       ),

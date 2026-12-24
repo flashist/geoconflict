@@ -91,6 +91,8 @@ import {
   FlashistFacade,
 } from "./flashist/FlashistFacade";
 import { logOtelWarn } from "./OtelBrowserInit";
+import { paidPatternProduct } from "./Cosmetics";
+import { getProductClientConfig } from "./ProductClientConfig";
 
 export interface LobbyConfig {
   serverConfig: ServerConfig;
@@ -1034,6 +1036,19 @@ export class ClientGameRunner {
 
     this.hasReportedSpawnConfirmed = true;
     logMatchSpawnedConfirmedAnalytics(matchStartTimeMs);
+    const pattern = player?.cosmetics?.pattern;
+    if (
+      pattern &&
+      this.gameView.config().userSettings().territoryPatterns() &&
+      !this.lobby.gameRecord &&
+      !this.lobby.isReconnect
+    ) {
+      const productId = paidPatternProduct(pattern.name);
+      if (productId !== null) {
+        const analytics = getProductClientConfig(productId).patternAnalytics;
+        if (analytics) flashist_logEventAnalytics(analytics.applied);
+      }
+    }
   }
 
   private tryAutoSpawn(): void {

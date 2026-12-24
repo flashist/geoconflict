@@ -85,14 +85,21 @@ export function derivePaidCitizenship(
 }
 
 let currentPaidCitizenship = false;
+let paidAccountId: string | null = null;
 
-export function publishPaidCitizenship(isPaidCitizen: boolean): void {
+export function publishPaidCitizenship(
+  isPaidCitizen: boolean,
+  accountId: string | null,
+): void {
   currentPaidCitizenship = isPaidCitizen;
+  paidAccountId = accountId;
 }
 
 /** The one reader of the paid answer. false = not paid, or unknown. */
-export function isCurrentPlayerPaidCitizen(): boolean {
-  return currentPaidCitizenship;
+export function isCurrentPlayerPaidCitizen(accountId: string | null): boolean {
+  return (
+    accountId !== null && accountId === paidAccountId && currentPaidCitizenship
+  );
 }
 
 /**
@@ -168,6 +175,7 @@ export function resetCitizenshipStatusForTests(): void {
   currentStatus = "unknown";
   listeners.clear();
   currentPaidCitizenship = false;
+  paidAccountId = null;
   currentVerificationStatus = "unknown";
   verificationStatusListeners.clear();
 }

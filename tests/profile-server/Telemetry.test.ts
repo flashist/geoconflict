@@ -76,6 +76,12 @@ const ALLOWED_ATTRIBUTE_KEYS: Record<string, readonly string[]> = {
     "paid_before",
     "receipt",
   ],
+  "geoconflict.profile.payments.item_grant_attempts": [
+    "product_id",
+    "source",
+    "receipt",
+    "transaction",
+  ],
   "geoconflict.profile.db.pool.waiting": [],
   "geoconflict.profile.players.total": [],
   "geoconflict.profile.process.cpu.usage": [],
@@ -369,12 +375,19 @@ describe("createProfileMetrics", () => {
       paid_before: "unpaid",
       flags_after: "paid_citizen",
     });
+    handle.metrics.itemGrantAttempt?.({
+      product_id: "territory_pattern_diagonal",
+      source: "reconcile",
+      receipt: "fresh",
+      transaction: "committed",
+    });
     const collected = await harness.collect();
     for (const suffix of [
       "responses",
       "projections",
       "payments.complete.requests",
       "payments.grant_attempts",
+      "payments.item_grant_attempts",
     ]) {
       const metric = find(collected, `geoconflict.profile.${suffix}`);
       expect(metric.unit).toBe("1");

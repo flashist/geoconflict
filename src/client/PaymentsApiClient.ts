@@ -62,8 +62,8 @@ async function postJson(
 }
 
 export type CreateIntentResult =
-  | { kind: "ok"; intentId: string }
-  | { kind: "already_owned" }
+  | { kind: "ok"; intentId: string; accountId: string }
+  | { kind: "already_owned"; accountId: string }
   | { kind: "failed" };
 
 export type ReconcileResult =
@@ -72,6 +72,7 @@ export type ReconcileResult =
       processedTokens: string[];
       /** null = a box older than task 0506, which cannot say what was fresh. */
       grantedTokens: string[] | null;
+      grantedProductIds?: PaymentProductId[];
       consumeTokens: string[];
       heldElsewhere: PaymentProductId[];
       failedCount: number;
@@ -110,12 +111,16 @@ export async function createPurchaseIntent(
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     return isAlreadyOwnedBody(json)
-      ? { kind: "already_owned" }
+      ? { kind: "already_owned", accountId: result.accountId }
       : { kind: "failed" };
   }
   const parsed = PurchaseIntentResponseSchema.safeParse(json);
   return parsed.success
-    ? { kind: "ok", intentId: parsed.data.intentId }
+    ? {
+        kind: "ok",
+        intentId: parsed.data.intentId,
+        accountId: result.accountId,
+      }
     : { kind: "failed" };
 }
 
@@ -154,7 +159,7 @@ export async function reconcilePurchases(
 ): Promise<ReconcileResult> {
   const json = await postJson(
     "/v1/payments/yandex/reconcile",
-    { signature },
+    { signature, supportsTerritoryPatterns: true },
     sessionToken === null ? {} : { Authorization: `Bearer ${sessionToken}` },
   );
   const parsed = PurchaseReconcileResponseSchema.safeParse(json);
@@ -163,6 +168,9 @@ export async function reconcilePurchases(
         kind: "ok",
         processedTokens: parsed.data.processedTokens,
         grantedTokens: parsed.data.grantedTokens ?? null,
+        ...(parsed.data.grantedProductIds === undefined
+          ? {}
+          : { grantedProductIds: parsed.data.grantedProductIds }),
         consumeTokens: parsed.data.consumeTokens ?? [],
         heldElsewhere: parsed.data.heldElsewhere ?? [],
         failedCount: parsed.data.failedCount ?? 0,

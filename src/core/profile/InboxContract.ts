@@ -41,6 +41,9 @@ export const INBOX_TEMPLATE_KEYS = [
   "name_change_rejected",
   "name_change_cleared",
   "citizenship_granted",
+  "territory_pattern_diagonal",
+  "territory_pattern_mountain_ridge",
+  "territory_pattern_circuit_board",
 ] as const;
 export const InboxTemplateKeySchema = z.enum(INBOX_TEMPLATE_KEYS);
 export type InboxTemplateKey = z.infer<typeof InboxTemplateKeySchema>;
@@ -70,6 +73,9 @@ export const INBOX_TEMPLATE_REQUIRED_PARAMS: Record<
   name_change_rejected: ["name", "reason"],
   name_change_cleared: ["name", "reason"],
   citizenship_granted: [],
+  territory_pattern_diagonal: [],
+  territory_pattern_mountain_ridge: [],
+  territory_pattern_circuit_board: [],
 };
 
 /** Required params of `key` that `params` does not supply (empty string counts as missing). */

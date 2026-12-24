@@ -21,7 +21,6 @@
 // app, asserted across every internal route at once, and it kept clear of task 0274's
 // parallel edits to Routes.test.ts.
 
-import request from "supertest";
 import { ALERT_WEBHOOK_PATH } from "../../src/profile-server/AlertRelay";
 import {
   createApp,
@@ -30,6 +29,7 @@ import {
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
 import type { ProfileMetrics } from "../../src/profile-server/Telemetry";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG } from "./support/sessionToken";
 
 const RELAY_SECRET = "test-relay-secret";
@@ -217,10 +217,12 @@ describe("internal path case variants (task 0276)", () => {
       "%s is 404 and never runs the handler",
       async (prefix) => {
         const { app, deps } = build();
-        const res = await request(app)
-          .post(`${prefix}${route.suffix}`)
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(route.body as object);
+        const res = await withSupertest(app, async (agent) =>
+          agent
+            .post(`${prefix}${route.suffix}`)
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send(route.body as object),
+        );
         expect(res.status).toBe(404);
         expect(route.spy(deps)).not.toHaveBeenCalled();
       },
@@ -230,10 +232,12 @@ describe("internal path case variants (task 0276)", () => {
     // is simply broken and 404s everything.
     test(`exact lowercase still reaches the handler (${route.spyName} is called)`, async () => {
       const { app, deps } = build();
-      const res = await request(app)
-        .post(`/internal${route.suffix}`)
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send(route.body as object);
+      const res = await withSupertest(app, async (agent) =>
+        agent
+          .post(`/internal${route.suffix}`)
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send(route.body as object),
+      );
       expect(res.status).not.toBe(404);
       expect(route.spy(deps)).toHaveBeenCalled();
     });
@@ -248,17 +252,23 @@ describe("internal path case variants (task 0276)", () => {
 describe("public route casing is now exact (task 0276, owner-approved)", () => {
   test("GET /health is still 200", async () => {
     const { app } = build();
-    expect((await request(app).get("/health")).status).toBe(200);
+    expect(
+      (await withSupertest(app, async (agent) => agent.get("/health"))).status,
+    ).toBe(200);
   });
 
   test("GET /ready is still 200", async () => {
     const { app } = build();
-    expect((await request(app).get("/ready")).status).toBe(200);
+    expect(
+      (await withSupertest(app, async (agent) => agent.get("/ready"))).status,
+    ).toBe(200);
   });
 
   test("POST /v1/login is unchanged (a malformed body is still its own 400)", async () => {
     const { app } = build();
-    const res = await request(app).post("/v1/login").send({});
+    const res = await withSupertest(app, async (agent) =>
+      agent.post("/v1/login").send({}),
+    );
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "bad_request" });
   });
@@ -272,8 +282,8 @@ describe("public route casing is now exact (task 0276, owner-approved)", () => {
     const { app } = build();
     const res =
       method === "GET"
-        ? await request(app).get(path)
-        : await request(app).post(path).send({});
+        ? await withSupertest(app, async (agent) => agent.get(path))
+        : await withSupertest(app, async (agent) => agent.post(path).send({}));
     expect(res.status).toBe(404);
   });
 });

@@ -19,6 +19,7 @@ import { profileFetch } from "./ProfileSession";
 export { CITIZENSHIP_XP_THRESHOLD } from "../core/profile/Citizenship";
 
 export type PlayerProfileView = {
+  accountId: string | null;
   displayName: string;
   xp: number;
   isCitizen: boolean;
@@ -116,6 +117,7 @@ export async function loadPlayerProfileView(): Promise<PlayerProfileView | null>
     .getCurPlayerName()
     .catch(() => "");
   const zeroState: PlayerProfileView = {
+    accountId: null,
     displayName,
     xp: 0,
     isCitizen: false,
@@ -132,22 +134,25 @@ export async function loadPlayerProfileView(): Promise<PlayerProfileView | null>
     return zeroState;
   }
 
+  zeroState.accountId = yandexPlayerId;
+
   // The profile server is a distinct backend (profileApiUrl), NOT the game API in
   // jwt.ts. profileFetch owns resolving it and the session: an unconfigured API, a
   // guest and a failed login all come back as a non-response, which degrades to the
   // zero-state (the "every authorized failure path → zero-state" contract above).
-  const profile = await fetchPublicProfile();
-  if (profile === null) {
+  const fetched = await fetchPublicProfile();
+  if (fetched === null) {
     return zeroState;
   }
 
+  const { profile, accountId } = fetched;
   // The server sends the paid keys ONLY in the verified owner view (task 0250
   // S3b), so their presence is the marker. Detection runs for that view only: an
   // unverified response carries `citizenship_earned_at: null` by design (S1,
   // owner ruling D4), so it touches no storage and cannot arm the transition.
   const isOwnerView = profile.is_paid_citizen !== undefined;
   if (isOwnerView) {
-    reportEarnedCitizenshipTransition(yandexPlayerId, {
+    reportEarnedCitizenshipTransition(accountId, {
       earnedAt: profile.citizenship_earned_at,
       isPaidCitizen: profile.is_paid_citizen === true,
       purchasedAt: profile.citizenship_purchased_at ?? null,
@@ -155,6 +160,7 @@ export async function loadPlayerProfileView(): Promise<PlayerProfileView | null>
   }
 
   return {
+    accountId,
     displayName: profile.display_name ?? displayName,
     xp: profile.xp,
     isCitizen: profile.is_citizen,
@@ -259,7 +265,10 @@ function earnedBeforePurchase(facts: CitizenshipFacts): boolean {
  * that fails schema validation); the caller maps that to the logged-in
  * zero-state. Never throws to the card.
  */
-async function fetchPublicProfile(): Promise<PublicPlayerProfile | null> {
+async function fetchPublicProfile(): Promise<{
+  profile: PublicPlayerProfile;
+  accountId: string;
+} | null> {
   const result = await profileFetch("/v1/profile", {
     timeoutMs: PROFILE_FETCH_TIMEOUT_MS,
   });
@@ -268,5 +277,7 @@ async function fetchPublicProfile(): Promise<PublicPlayerProfile | null> {
   }
   const body: unknown = await result.response.json().catch(() => null);
   const parsed = PublicPlayerProfileSchema.safeParse(body);
-  return parsed.success ? parsed.data : null;
+  return parsed.success
+    ? { profile: parsed.data, accountId: result.accountId }
+    : null;
 }

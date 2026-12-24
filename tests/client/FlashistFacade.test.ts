@@ -14,6 +14,14 @@ import {
   reloadWithoutHash,
 } from "../../src/client/flashist/FlashistFacade";
 import { schedulePaymentsReconciliation } from "../../src/client/PaymentsReconciliation";
+import {
+  canShowPatternOffers,
+  getProductCatalogPrice,
+} from "../../src/client/ProductClientConfig";
+import {
+  PAYMENT_PRODUCT_IDS,
+  PRODUCT_DEFINITIONS,
+} from "../../src/core/profile/PaymentsContract";
 import { AFTER_LONG_SESSION_REFRESH_KEY } from "../../src/client/PlatformDegradedAnalytics";
 import {
   isPlatformDialogOpen,
@@ -396,6 +404,32 @@ describe("FlashistFacade.refreshPaymentsAfterLogin (task 0495)", () => {
     ).resolves.toEqual({ signature: "boot" });
   });
 
+  it("rejects a refresh started for A when the known account becomes B", async () => {
+    const getPayments = jest.fn();
+    const facade = await readyFacade(getPayments);
+    const account = jest
+      .spyOn(facade, "currentYandexAccountId")
+      .mockReturnValue("A");
+    expect(facade.getCatalogProduct("citizenship")).not.toBeNull();
+    let answer!: (value: unknown) => void;
+    getPayments.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const refresh = facade.refreshPaymentsAfterLogin(5_000);
+    account.mockReturnValue("B");
+    answer({ getCatalog: async () => [NEW_PRODUCT] });
+    await expect(refresh).resolves.toBe(false);
+    expect(facade.getCatalogProduct("citizenship")).toBeNull();
+    await expect(
+      facade.purchaseCatalogItem("citizenship", "intent"),
+    ).rejects.toThrow("payments_not_ready");
+    await expect(facade.getSignedPurchasesResult()).resolves.toEqual({
+      kind: "failed",
+    });
+  });
+
   it("does nothing and resolves false unless the catalog is ready and the SDK is present", async () => {
     const getPayments = jest.fn();
     const notReady = makePaymentsFacade({
@@ -707,6 +741,110 @@ describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/03
       hasLoggedExperimentEvents: true,
     }) as FlashistFacade;
   }
+
+  it.each([undefined, null, "disabled", "Enabled", "", true, 1, "enabled"])(
+    "territory purchase flag %p is exact and has no dev bypass",
+    (value) => {
+      process.env.GAME_ENV = "dev";
+      const facade = makeCheckFacade({ territory_patterns_purchase_ui: value });
+      expect(facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(
+        value === "enabled",
+      );
+      expect(
+        makeCheckFacade(undefined).isTerritoryPatternsPurchaseUiEnabledSync(),
+      ).toBe(false);
+    },
+  );
+
+  it.each([null, "true", "1"])(
+    "the remote purchase cohort follows the official marker %p",
+    async (marker) => {
+      if (marker !== null) localStorage.setItem(TESTER_KEY, marker);
+      const getFlags = jest.fn(
+        async (options?: {
+          clientFeatures: { name: string; value: string }[];
+        }) => ({
+          territory_patterns_purchase_ui: options?.clientFeatures.some(
+            ({ name, value }) => name === "tester" && value === "1",
+          )
+            ? "enabled"
+            : "disabled",
+        }),
+      );
+      const facade = makeFlagsFacade(getFlags);
+      await fetchFlags(facade);
+      expect(facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(
+        marker === "1",
+      );
+    },
+  );
+
+  it("keeps purchase UI off after a failed SDK flag read even for a tester in dev", async () => {
+    localStorage.setItem(TESTER_KEY, "1");
+    process.env.GAME_ENV = "dev";
+    const facade = makeFlagsFacade(
+      jest.fn().mockRejectedValue(new Error("offline")),
+    );
+    await fetchFlags(facade);
+    expect(facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(false);
+  });
+
+  it("exposes prices only for eligible pattern offers; citizenship is independent", () => {
+    const facade = makeCheckFacade({
+      territory_patterns_purchase_ui: "enabled",
+    });
+    Object.assign(facade, {
+      yaGamesAvailable: true,
+      yandexSdkPlayerObject: {},
+      citizenshipSurfacesSnapshot: true,
+    });
+    jest.spyOn(FlashistFacade, "instance", "get").mockReturnValue(facade);
+    const catalog = jest
+      .spyOn(facade, "getCatalogProduct")
+      .mockImplementation((id) => ({
+        ...CITIZENSHIP_PRODUCT,
+        id,
+        price: "499 YAN",
+      }));
+    expect(canShowPatternOffers()).toBe(true);
+    for (const id of PAYMENT_PRODUCT_IDS) {
+      expect(getProductCatalogPrice(id)).toBe("499 YAN");
+    }
+    const flag = jest.spyOn(facade, "isTerritoryPatternsPurchaseUiEnabledSync");
+    flag.mockReturnValue(false);
+    expect(canShowPatternOffers()).toBe(false);
+    for (const id of PAYMENT_PRODUCT_IDS.filter((id) => id !== "citizenship")) {
+      expect(getProductCatalogPrice(id)).toBeNull();
+    }
+    expect(getProductCatalogPrice("citizenship")).toBe("499 YAN");
+    flag.mockReturnValue(true);
+    const citizenship = jest
+      .spyOn(facade, "isCitizenshipSurfacesEnabledSync")
+      .mockReturnValue(false);
+    expect(canShowPatternOffers()).toBe(false);
+    citizenship.mockReturnValue(true);
+    const degraded = jest
+      .spyOn(facade, "isYandexDegraded")
+      .mockReturnValue(true);
+    expect(canShowPatternOffers()).toBe(false);
+    degraded.mockReturnValue(false);
+    facade.yaGamesAvailable = false;
+    expect(canShowPatternOffers()).toBe(false);
+    facade.yaGamesAvailable = true;
+    jest.replaceProperty(
+      PRODUCT_DEFINITIONS.territory_pattern_diagonal,
+      "saleEnabled",
+      false,
+    );
+    expect(getProductCatalogPrice("territory_pattern_diagonal")).toBeNull();
+    expect(getProductCatalogPrice("territory_pattern_mountain_ridge")).toBe(
+      "499 YAN",
+    );
+    catalog.mockReturnValue(null);
+    expect(
+      getProductCatalogPrice("territory_pattern_circuit_board"),
+    ).toBeNull();
+  });
 
   it('isTesterMarkerSet is true only when the marker is exactly "1"', () => {
     expect(isTesterMarkerSet()).toBe(false);

@@ -1,13 +1,13 @@
 // Route tests for citizen name changes (task 0067) over a mocked NameChangeRepo —
 // same harness as InboxRoutes.test.ts / PaymentsRoutes.test.ts.
 
-import request from "supertest";
 import {
   createApp,
   type NameChangeRepo,
   type ProfileRepo,
 } from "../../src/profile-server/Routes";
 import { NameChangeRepository } from "../../src/profile-server/NameChangeRepository";
+import { withSupertest } from "../util/withSupertest";
 import { TEST_SESSION_CONFIG, bearerFor } from "./support/sessionToken";
 
 const TOKEN = "test-internal-token";
@@ -87,24 +87,30 @@ describe("name-change routes", () => {
 
   describe("POST /v1/profile/name-change-request", () => {
     it("400s on a malformed body; 401s with no token (task 0271, D4)", async () => {
-      await request(appWith())
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(400, { error: "bad_request" });
-      await request(appWith())
-        .post("/v1/profile/name-change-request")
-        .send({ requestedName: "NewName" })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({})
+          .expect(400, { error: "bad_request" }),
+      );
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .send({ requestedName: "NewName" })
+          .expect(401, { error: "session_invalid" }),
+      );
     });
 
     it("passes the request through and 200s", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "NewName" })
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({ requestedName: "NewName" })
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.requestNameChange).toHaveBeenCalledWith(
         PLAYER_ID,
         "NewName",
@@ -115,10 +121,12 @@ describe("name-change routes", () => {
     // caller — it used to resolve one and answer 403 for an unknown id.
     it("401s a legacy yandexPlayerId body without reaching the repository", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-request")
-        .send({ yandexPlayerId: PLAYER, requestedName: "NewName" })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .send({ yandexPlayerId: PLAYER, requestedName: "NewName" })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(nameChange.requestNameChange).not.toHaveBeenCalled();
     });
 
@@ -130,11 +138,13 @@ describe("name-change routes", () => {
           .fn()
           .mockResolvedValue({ status: "not_citizen" }),
       });
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "NewName" })
-        .expect(403, { error: "not_citizen" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({ requestedName: "NewName" })
+          .expect(403, { error: "not_citizen" }),
+      );
     });
 
     it("400s an invalid name AND names the broken rule", async () => {
@@ -143,11 +153,13 @@ describe("name-change routes", () => {
           .fn()
           .mockResolvedValue({ status: "invalid", violation: "too_short" }),
       });
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "ab" })
-        .expect(400, { error: "invalid", violation: "too_short" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({ requestedName: "ab" })
+          .expect(400, { error: "invalid", violation: "too_short" }),
+      );
     });
 
     // Task 0307: the same outcomes through the REAL repository — its trim and
@@ -167,11 +179,18 @@ describe("name-change routes", () => {
           query,
         };
       }
-      const post = (repo: NameChangeRepository, requestedName: string) =>
-        request(appWith(repo))
-          .post("/v1/profile/name-change-request")
-          .set("Authorization", CALLER)
-          .send({ requestedName });
+      const post = (
+        repo: NameChangeRepository,
+        requestedName: string,
+        expected: object,
+      ) =>
+        withSupertest(appWith(repo), async (agent) =>
+          agent
+            .post("/v1/profile/name-change-request")
+            .set("Authorization", CALLER)
+            .send({ requestedName })
+            .expect(400, expected),
+        );
 
       it.each([
         ["<script>", "<script>alert(1)</script>"],
@@ -180,7 +199,7 @@ describe("name-change routes", () => {
         "400s %s as invalid_chars, reaching no other SQL",
         async (_l, name) => {
           const { repo, query } = realNameChange();
-          await post(repo, name).expect(400, {
+          await post(repo, name, {
             error: "invalid",
             violation: "invalid_chars",
           });
@@ -190,13 +209,13 @@ describe("name-change routes", () => {
 
       it("400s the empty name as bad_request, before the repository", async () => {
         const { repo, query } = realNameChange();
-        await post(repo, "").expect(400, { error: "bad_request" });
+        await post(repo, "", { error: "bad_request" });
         expect(query).not.toHaveBeenCalled();
       });
 
       it("400s an all-space name as too_short (the server trims first)", async () => {
         const { repo } = realNameChange();
-        await post(repo, "     ").expect(400, {
+        await post(repo, "     ", {
           error: "invalid",
           violation: "too_short",
         });
@@ -204,7 +223,7 @@ describe("name-change routes", () => {
     });
 
     it("409s a taken name and a second concurrent request", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             requestNameChange: jest
@@ -212,13 +231,15 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "name_taken" }),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "Ivan" })
-        .expect(409, { error: "name_taken" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-request")
+            .set("Authorization", CALLER)
+            .send({ requestedName: "Ivan" })
+            .expect(409, { error: "name_taken" }),
+      );
 
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             requestNameChange: jest
@@ -226,36 +247,42 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "pending_exists" }),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "Other" })
-        .expect(409, { error: "pending_exists" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-request")
+            .set("Authorization", CALLER)
+            .send({ requestedName: "Other" })
+            .expect(409, { error: "pending_exists" }),
+      );
     });
 
     it("500s (without leaking) when the repository throws", async () => {
       const nameChange = mockNameChange({
         requestNameChange: jest.fn().mockRejectedValue(new Error("boom")),
       });
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "NewName" })
-        .expect(500, { error: "internal_error" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({ requestedName: "NewName" })
+          .expect(500, { error: "internal_error" }),
+      );
     });
 
     it("fails CLOSED with 503 when the feature is unwired", async () => {
-      await request(appWith(null))
-        .post("/v1/profile/name-change-request")
-        .set("Authorization", CALLER)
-        .send({ requestedName: "NewName" })
-        .expect(503, { error: "name_change_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-request")
+          .set("Authorization", CALLER)
+          .send({ requestedName: "NewName" })
+          .expect(503, { error: "name_change_unavailable" }),
+      );
     });
 
     it("answers the CORS preflight with 204 + headers", async () => {
-      const res = await request(appWith())
-        .options("/v1/profile/name-change-request")
-        .expect(204);
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent.options("/v1/profile/name-change-request").expect(204),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
       expect(res.headers["access-control-allow-methods"]).toContain("POST");
     });
@@ -266,34 +293,40 @@ describe("name-change routes", () => {
   describe("POST /v1/profile/name-change-cancel", () => {
     it("withdraws the caller's own pending request", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .set("Authorization", CALLER)
+          .send({})
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.cancelNameChange).toHaveBeenCalledWith(PLAYER_ID);
     });
 
     // Task 0273 (S4): a legacy id in the body no longer names a caller.
     it("401s a legacy yandexPlayerId body without reaching the repository", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-cancel")
-        .send({ yandexPlayerId: PLAYER })
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .send({ yandexPlayerId: PLAYER })
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(nameChange.cancelNameChange).not.toHaveBeenCalled();
     });
 
     // Task 0271, owner ruling D4: no token is "not logged in".
     it("401s without a token", async () => {
-      await request(appWith())
-        .post("/v1/profile/name-change-cancel")
-        .send({})
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .send({})
+          .expect(401, { error: "session_invalid" }),
+      );
     });
 
     it("403s a non-citizen and 404s when there is nothing pending", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             cancelNameChange: jest
@@ -301,13 +334,15 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "not_citizen" }),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(403, { error: "not_citizen" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-cancel")
+            .set("Authorization", CALLER)
+            .send({})
+            .expect(403, { error: "not_citizen" }),
+      );
 
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             cancelNameChange: jest
@@ -315,19 +350,23 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "no_pending" }),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(404, { error: "no_pending" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-cancel")
+            .set("Authorization", CALLER)
+            .send({})
+            .expect(404, { error: "no_pending" }),
+      );
     });
 
     it("fails CLOSED with 503 when the feature is unwired", async () => {
-      await request(appWith(null))
-        .post("/v1/profile/name-change-cancel")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(503, { error: "name_change_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-cancel")
+          .set("Authorization", CALLER)
+          .send({})
+          .expect(503, { error: "name_change_unavailable" }),
+      );
     });
   });
 
@@ -335,36 +374,42 @@ describe("name-change routes", () => {
   describe("POST /v1/profile/name-change-dismiss", () => {
     it("hides the caller's own declined request and 200s", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .set("Authorization", CALLER)
+          .send({})
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.dismissRejection).toHaveBeenCalledWith(PLAYER_ID);
     });
 
     it("400s a non-object body before the repository", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .set("Content-Type", "application/json")
-        .send("[1]")
-        .expect(400, { error: "bad_request" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .set("Authorization", CALLER)
+          .set("Content-Type", "application/json")
+          .send("[1]")
+          .expect(400, { error: "bad_request" }),
+      );
       expect(nameChange.dismissRejection).not.toHaveBeenCalled();
     });
 
     it("401s without a token, without reaching the repository", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/v1/profile/name-change-dismiss")
-        .send({})
-        .expect(401, { error: "session_invalid" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .send({})
+          .expect(401, { error: "session_invalid" }),
+      );
       expect(nameChange.dismissRejection).not.toHaveBeenCalled();
     });
 
     it("403s a non-citizen", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             dismissRejection: jest
@@ -372,79 +417,93 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "not_citizen" }),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(403, { error: "not_citizen" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-dismiss")
+            .set("Authorization", CALLER)
+            .send({})
+            .expect(403, { error: "not_citizen" }),
+      );
     });
 
     it("503s with no usable session secret", async () => {
       const nameChange = mockNameChange();
-      await request(
+      await withSupertest(
         createApp(mockRepo(), undefined, undefined, nameChange, undefined),
-      )
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(503, { error: "session_unavailable" });
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-dismiss")
+            .set("Authorization", CALLER)
+            .send({})
+            .expect(503, { error: "session_unavailable" }),
+      );
       expect(nameChange.dismissRejection).not.toHaveBeenCalled();
     });
 
     it("500s (without leaking) when the repository throws", async () => {
-      const res = await request(
+      const res = await withSupertest(
         appWith(
           mockNameChange({
             dismissRejection: jest.fn().mockRejectedValue(new Error("db down")),
           }),
         ),
-      )
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(500);
+        async (agent) =>
+          agent
+            .post("/v1/profile/name-change-dismiss")
+            .set("Authorization", CALLER)
+            .send({})
+            .expect(500),
+      );
       expect(res.body).toEqual({ error: "internal_error" });
     });
 
     it("fails CLOSED with 503 when the feature is unwired", async () => {
-      await request(appWith(null))
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({})
-        .expect(503, { error: "name_change_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .set("Authorization", CALLER)
+          .send({})
+          .expect(503, { error: "name_change_unavailable" }),
+      );
     });
 
     it("answers the CORS preflight with 204 + headers, and sets CORS on the answer", async () => {
-      const preflight = await request(appWith())
-        .options("/v1/profile/name-change-dismiss")
-        .expect(204);
+      const preflight = await withSupertest(appWith(), async (agent) =>
+        agent.options("/v1/profile/name-change-dismiss").expect(204),
+      );
       expect(preflight.headers["access-control-allow-origin"]).toBe("*");
       expect(preflight.headers["access-control-allow-methods"]).toContain(
         "POST",
       );
-      const res = await request(appWith())
-        .post("/v1/profile/name-change-dismiss")
-        .set("Authorization", CALLER)
-        .send({});
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/v1/profile/name-change-dismiss")
+          .set("Authorization", CALLER)
+          .send({}),
+      );
       expect(res.headers["access-control-allow-origin"]).toBe("*");
     });
   });
 
   describe("POST /internal/v1/name-change/decide", () => {
     it("401s without the internal token — it is NOT player-reachable", async () => {
-      await request(appWith())
-        .post("/internal/v1/name-change/decide")
-        .send({ playerId: PLAYER_ID, decision: "approve" })
-        .expect(401);
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .send({ playerId: PLAYER_ID, decision: "approve" })
+          .expect(401),
+      );
     });
 
     it("approves with a valid token", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "approve" })
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, decision: "approve" })
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.decideNameChange).toHaveBeenCalledWith(
         PLAYER_ID,
         "approve",
@@ -457,15 +516,17 @@ describe("name-change routes", () => {
 
     it("forwards expectedName when the operator sends it", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          decision: "approve",
-          expectedName: "NewName",
-        })
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: PLAYER_ID,
+            decision: "approve",
+            expectedName: "NewName",
+          })
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.decideNameChange).toHaveBeenCalledWith(
         PLAYER_ID,
         "approve",
@@ -478,7 +539,7 @@ describe("name-change routes", () => {
     // request → cancel → re-request cycle swaps the name under a notification
     // the operator already holds.
     it("409s a name_mismatch and hands back the name that IS pending", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             decideNameChange: jest.fn().mockResolvedValue({
@@ -487,28 +548,35 @@ describe("name-change routes", () => {
             }),
           }),
         ),
-      )
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          decision: "approve",
-          expectedName: "StaleName",
-        })
-        .expect(409, { error: "name_mismatch", pending_name: "SwappedName" });
+        async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({
+              playerId: PLAYER_ID,
+              decision: "approve",
+              expectedName: "StaleName",
+            })
+            .expect(409, {
+              error: "name_mismatch",
+              pending_name: "SwappedName",
+            }),
+      );
     });
 
     it("rejects WITH a reason", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({
-          playerId: PLAYER_ID,
-          decision: "reject",
-          reason: "impersonation",
-        })
-        .expect(200, { status: "ok" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({
+            playerId: PLAYER_ID,
+            decision: "reject",
+            reason: "impersonation",
+          })
+          .expect(200, { status: "ok" }),
+      );
       expect(nameChange.decideNameChange).toHaveBeenCalledWith(
         PLAYER_ID,
         "reject",
@@ -526,39 +594,47 @@ describe("name-change routes", () => {
         { playerId: PLAYER_ID, decision: "reject", reason: "" },
         { playerId: PLAYER_ID, decision: "reject", reason: "   " },
       ]) {
-        await request(appWith())
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(body)
-          .expect(400, { error: "bad_request" });
+        await withSupertest(appWith(), async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send(body)
+            .expect(400, { error: "bad_request" }),
+        );
       }
     });
 
     it("400s a decision addressed by a Yandex id instead of the internal playerId", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ yandexPlayerId: PLAYER, decision: "approve" })
-        .expect(400, { error: "bad_request" });
-      await request(appWith(nameChange))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: "not-a-uuid", decision: "approve" })
-        .expect(400, { error: "bad_request" });
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ yandexPlayerId: PLAYER, decision: "approve" })
+          .expect(400, { error: "bad_request" }),
+      );
+      await withSupertest(appWith(nameChange), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: "not-a-uuid", decision: "approve" })
+          .expect(400, { error: "bad_request" }),
+      );
       expect(nameChange.decideNameChange).not.toHaveBeenCalled();
     });
 
     it("400s an unknown decision verb", async () => {
-      await request(appWith())
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "maybe" })
-        .expect(400, { error: "bad_request" });
+      await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, decision: "maybe" })
+          .expect(400, { error: "bad_request" }),
+      );
     });
 
     it("404s when there is no pending request", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             decideNameChange: jest
@@ -566,15 +642,17 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "no_pending" }),
           }),
         ),
-      )
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "approve" })
-        .expect(404, { error: "no_pending" });
+        async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({ playerId: PLAYER_ID, decision: "approve" })
+            .expect(404, { error: "no_pending" }),
+      );
     });
 
     it("409s the approve-time uniqueness race instead of 500ing", async () => {
-      await request(
+      await withSupertest(
         appWith(
           mockNameChange({
             decideNameChange: jest
@@ -582,11 +660,13 @@ describe("name-change routes", () => {
               .mockResolvedValue({ status: "name_taken" }),
           }),
         ),
-      )
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "approve" })
-        .expect(409, { error: "name_taken" });
+        async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({ playerId: PLAYER_ID, decision: "approve" })
+            .expect(409, { error: "name_taken" }),
+      );
     });
 
     // ── Task 0314, owner ruling Q2: the operator's "clear" ──
@@ -600,11 +680,13 @@ describe("name-change routes", () => {
 
       it("clears through clearDisplayName (never decideNameChange) and 200s", async () => {
         const nameChange = mockNameChange();
-        await request(appWith(nameChange))
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(CLEAR)
-          .expect(200, { status: "ok" });
+        await withSupertest(appWith(nameChange), async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send(CLEAR)
+            .expect(200, { status: "ok" }),
+        );
         expect(nameChange.clearDisplayName).toHaveBeenCalledWith(
           PLAYER_ID,
           "OldName",
@@ -614,7 +696,7 @@ describe("name-change routes", () => {
       });
 
       it("404s no_custom_name when there is no name to remove", async () => {
-        await request(
+        await withSupertest(
           appWith(
             mockNameChange({
               clearDisplayName: jest
@@ -622,15 +704,17 @@ describe("name-change routes", () => {
                 .mockResolvedValue({ status: "no_custom_name" }),
             }),
           ),
-        )
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(CLEAR)
-          .expect(404, { error: "no_custom_name" });
+          async (agent) =>
+            agent
+              .post("/internal/v1/name-change/decide")
+              .set("Authorization", `Bearer ${TOKEN}`)
+              .send(CLEAR)
+              .expect(404, { error: "no_custom_name" }),
+        );
       });
 
       it("409s name_mismatch and hands back the CURRENT name", async () => {
-        await request(
+        await withSupertest(
           appWith(
             mockNameChange({
               clearDisplayName: jest.fn().mockResolvedValue({
@@ -639,11 +723,16 @@ describe("name-change routes", () => {
               }),
             }),
           ),
-        )
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(CLEAR)
-          .expect(409, { error: "name_mismatch", current_name: "RealName" });
+          async (agent) =>
+            agent
+              .post("/internal/v1/name-change/decide")
+              .set("Authorization", `Bearer ${TOKEN}`)
+              .send(CLEAR)
+              .expect(409, {
+                error: "name_mismatch",
+                current_name: "RealName",
+              }),
+        );
       });
 
       it("400s a clear with a missing or blank reason, or without expectedName", async () => {
@@ -654,26 +743,27 @@ describe("name-change routes", () => {
           { ...CLEAR, reason: "   " },
           { ...CLEAR, expectedName: undefined },
         ]) {
-          await request(appWith(nameChange))
-            .post("/internal/v1/name-change/decide")
-            .set("Authorization", `Bearer ${TOKEN}`)
-            .send(body)
-            .expect(400, { error: "bad_request" });
+          await withSupertest(appWith(nameChange), async (agent) =>
+            agent
+              .post("/internal/v1/name-change/decide")
+              .set("Authorization", `Bearer ${TOKEN}`)
+              .send(body)
+              .expect(400, { error: "bad_request" }),
+          );
         }
         expect(nameChange.clearDisplayName).not.toHaveBeenCalled();
       });
 
       it("401s without the internal token", async () => {
         const nameChange = mockNameChange();
-        await request(appWith(nameChange))
-          .post("/internal/v1/name-change/decide")
-          .send(CLEAR)
-          .expect(401);
+        await withSupertest(appWith(nameChange), async (agent) =>
+          agent.post("/internal/v1/name-change/decide").send(CLEAR).expect(401),
+        );
         expect(nameChange.clearDisplayName).not.toHaveBeenCalled();
       });
 
       it("500s (without leaking) when the repository throws", async () => {
-        const res = await request(
+        const res = await withSupertest(
           appWith(
             mockNameChange({
               clearDisplayName: jest
@@ -681,53 +771,65 @@ describe("name-change routes", () => {
                 .mockRejectedValue(new Error("db down")),
             }),
           ),
-        )
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(CLEAR)
-          .expect(500);
+          async (agent) =>
+            agent
+              .post("/internal/v1/name-change/decide")
+              .set("Authorization", `Bearer ${TOKEN}`)
+              .send(CLEAR)
+              .expect(500),
+        );
         expect(res.body).toEqual({ error: "internal_error" });
       });
 
       it("fails CLOSED with 503 when the feature is unwired", async () => {
-        await request(appWith(null))
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send(CLEAR)
-          .expect(503, { error: "name_change_unavailable" });
+        await withSupertest(appWith(null), async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send(CLEAR)
+            .expect(503, { error: "name_change_unavailable" }),
+        );
       });
 
       it("leaves approve and reject answers unchanged — expectedName still OPTIONAL for them", async () => {
         const nameChange = mockNameChange();
-        await request(appWith(nameChange))
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send({ playerId: PLAYER_ID, decision: "approve" })
-          .expect(200, { status: "ok" });
-        await request(appWith(nameChange))
-          .post("/internal/v1/name-change/decide")
-          .set("Authorization", `Bearer ${TOKEN}`)
-          .send({ playerId: PLAYER_ID, decision: "reject", reason: "r" })
-          .expect(200, { status: "ok" });
+        await withSupertest(appWith(nameChange), async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({ playerId: PLAYER_ID, decision: "approve" })
+            .expect(200, { status: "ok" }),
+        );
+        await withSupertest(appWith(nameChange), async (agent) =>
+          agent
+            .post("/internal/v1/name-change/decide")
+            .set("Authorization", `Bearer ${TOKEN}`)
+            .send({ playerId: PLAYER_ID, decision: "reject", reason: "r" })
+            .expect(200, { status: "ok" }),
+        );
         expect(nameChange.decideNameChange).toHaveBeenCalledTimes(2);
         expect(nameChange.clearDisplayName).not.toHaveBeenCalled();
       });
     });
 
     it("sets NO CORS header — internal routes are never browser-reachable", async () => {
-      const res = await request(appWith())
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "approve" });
+      const res = await withSupertest(appWith(), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, decision: "approve" }),
+      );
       expect(res.headers["access-control-allow-origin"]).toBeUndefined();
     });
 
     it("fails CLOSED with 503 when the feature is unwired", async () => {
-      await request(appWith(null))
-        .post("/internal/v1/name-change/decide")
-        .set("Authorization", `Bearer ${TOKEN}`)
-        .send({ playerId: PLAYER_ID, decision: "approve" })
-        .expect(503, { error: "name_change_unavailable" });
+      await withSupertest(appWith(null), async (agent) =>
+        agent
+          .post("/internal/v1/name-change/decide")
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .send({ playerId: PLAYER_ID, decision: "approve" })
+          .expect(503, { error: "name_change_unavailable" }),
+      );
     });
   });
 
@@ -742,26 +844,27 @@ describe("name-change routes", () => {
         mockNameChange({ getLatestState: jest.fn().mockResolvedValue(state) }),
         PROFILE_ROW,
       );
-      const res = await request(app)
-        .get("/v1/profile")
-        .set("Authorization", CALLER)
-        .expect(200);
+      const res = await withSupertest(app, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", CALLER).expect(200),
+      );
       expect(res.body.name_change).toEqual(state);
     });
 
     it("OMITS the key entirely when there is no request", async () => {
-      const res = await request(appWith(mockNameChange(), PROFILE_ROW))
-        .get("/v1/profile")
-        .set("Authorization", CALLER)
-        .expect(200);
+      const res = await withSupertest(
+        appWith(mockNameChange(), PROFILE_ROW),
+        async (agent) =>
+          agent.get("/v1/profile").set("Authorization", CALLER).expect(200),
+      );
       expect(res.body).not.toHaveProperty("name_change");
     });
 
     it("still strips paid state — the projection's other guarantees are intact", async () => {
-      const res = await request(appWith(mockNameChange(), PROFILE_ROW))
-        .get("/v1/profile")
-        .set("Authorization", CALLER)
-        .expect(200);
+      const res = await withSupertest(
+        appWith(mockNameChange(), PROFILE_ROW),
+        async (agent) =>
+          agent.get("/v1/profile").set("Authorization", CALLER).expect(200),
+      );
       expect(res.body).not.toHaveProperty("is_paid_citizen");
       expect(res.body).not.toHaveProperty("citizenship_purchased_at");
       expect(res.body).not.toHaveProperty("persistent_id");
@@ -776,10 +879,9 @@ describe("name-change routes", () => {
         }),
         PROFILE_ROW,
       );
-      const res = await request(app)
-        .get("/v1/profile")
-        .set("Authorization", CALLER)
-        .expect(200);
+      const res = await withSupertest(app, async (agent) =>
+        agent.get("/v1/profile").set("Authorization", CALLER).expect(200),
+      );
       expect(res.body).not.toHaveProperty("name_change");
       // A citizen reads exactly 100 to an unverified caller (task 0250 S1,
       // owner ruling Q-A); the row holds 1000.
@@ -788,10 +890,9 @@ describe("name-change routes", () => {
 
     it("does not query name-change state for a profile that does not exist", async () => {
       const nameChange = mockNameChange();
-      await request(appWith(nameChange, null))
-        .get("/v1/profile")
-        .set("Authorization", CALLER)
-        .expect(404);
+      await withSupertest(appWith(nameChange, null), async (agent) =>
+        agent.get("/v1/profile").set("Authorization", CALLER).expect(404),
+      );
       expect(nameChange.getLatestState).not.toHaveBeenCalled();
     });
   });
