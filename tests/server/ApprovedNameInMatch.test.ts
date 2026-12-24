@@ -366,24 +366,27 @@ describe("approved name in multiplayer matches (task 0322)", () => {
 
   describe("reconnect", () => {
     /** First resolve answers with the name; every later one hangs, so only the carry can supply it. */
-    function nameThenHang(): jest.Mock {
+    function nameThenHang(name = APPROVED): jest.Mock {
       return jest
         .fn()
-        .mockResolvedValueOnce(resolved(APPROVED))
+        .mockResolvedValueOnce(resolved(name))
         .mockReturnValue(new Promise(() => {}));
     }
 
-    test("the same id keeps the approved name across a reconnect", async () => {
-      const server = makeGameServer(stubProfileApiClient(nameThenHang()));
-      server.addClient(makeClient(new MockWebSocket()), 0);
-      await flushMicrotasks();
+    test.each([APPROVED, "пизда"])(
+      "the same id keeps %s across a reconnect",
+      async (name) => {
+        const server = makeGameServer(stubProfileApiClient(nameThenHang(name)));
+        server.addClient(makeClient(new MockWebSocket()), 0);
+        await flushMicrotasks();
 
-      const clientB = makeClient(new MockWebSocket());
-      server.addClient(clientB, 0);
+        const clientB = makeClient(new MockWebSocket());
+        server.addClient(clientB, 0);
 
-      expect(clientB.approvedName).toBe(APPROVED);
-      expect(server.gameInfo().clients?.[0].username).toBe(APPROVED);
-    });
+        expect(clientB.approvedName).toBe(name);
+        expect(server.gameInfo().clients?.[0].username).toBe(name);
+      },
+    );
 
     test.each([
       ["a different id", "yx-2"],
@@ -500,6 +503,7 @@ describe("approved name in multiplayer matches (task 0322)", () => {
 
   test("start() never aborts on a swapped name: Cyrillic, [TAG], _, inner spaces, max length", async () => {
     const names = [
+      "пизда",
       "Иван Петров",
       "[TAG] Player",
       "Under_Score",

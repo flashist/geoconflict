@@ -6,6 +6,7 @@
 // every name; these drive the layer with a name that sanitizer would have
 // removed, to prove the layer no longer depends on it.
 import { NameLayer } from "../../../src/client/graphics/layers/NameLayer";
+import { fixProfaneUsername } from "../../../src/core/validations/username";
 
 const HOSTILE = '<img src=x onerror="window.__pwned=1"><b>Bold</b>';
 
@@ -72,6 +73,26 @@ function makeLayer() {
 describe("NameLayer — a name is text, not HTML (task 0307, F1)", () => {
   afterEach(() => {
     delete (window as unknown as { __pwned?: number }).__pwned;
+  });
+
+  it.each([
+    ["пизда", "StayClassy"],
+    ["подстрахуй", "подстрахуй"],
+  ])("draws the other player's match name for %s", (name, expected) => {
+    const { layer } = makeLayer();
+    const player = fakePlayer({
+      name: () => fixProfaneUsername(name),
+      cosmetics: {},
+      troops: () => 10,
+    });
+    const element = (
+      layer as unknown as {
+        createPlayerElement(p: unknown): HTMLDivElement;
+      }
+    ).createPlayerElement(player);
+    expect(element.querySelector(".player-name-span")!.textContent).toBe(
+      expected,
+    );
   });
 
   it("creates the name span with the raw text and no HTML elements", () => {

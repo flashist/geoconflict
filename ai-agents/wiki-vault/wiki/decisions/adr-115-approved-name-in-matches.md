@@ -112,7 +112,11 @@ is **closeout of this ADR, not a new defect.**
 
 **2026-12-19 MSK follow-up (0531, unranked Backlog):** investigate the existing English `obscenity` matcher and stand-in mechanism for a configurable stop list affecting other players’ in-match displayed names. The owner wants own-name entry, self-view, nickname change/save, stored name and ordinary join unaffected by the list, with independent validation and moderation retained. Replacement, list contents and exact matching semantics remain open. Investigation only; ADR-115's accepted decisions and residuals stand. Source: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Context` and `What to build`; [[decisions/sprint-backlog]].
 
+[[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК). Решение Марка через Lead, `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Moved from Backlog`.
+
 ## Related
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
 
 - [[decisions/adr-103-identity-trust-seam]] — the seam this ADR extends to a third user
 - [[decisions/adr-113-internal-player-id]] — the internal player id the resolve returns

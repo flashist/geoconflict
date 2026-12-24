@@ -15,11 +15,10 @@ The owner approved the first two placements below. Source — `ai-agents/sprints
 |---|---|---|
 | `0527` · P1 | In progress | Collect the daily readings for 19–25 December 2026 UTC and assess the week using the criteria from [[tasks/profile-privacy-grant-metrics-verification]]. |
 | `0497` · P2 | Blocked | [[tasks/entitlements-privacy-live-check]] moved from Sprint 10 P1 and still waits for the result of `0527`. |
-| `0528` · P3 | Backlog — waiting on 0527 final assessment | Make Uptrace Profile monitors #13–16 independent of the server version after `0527` records its final assessment, regardless of verdict. |
 | `0009` · P4 | Done (agent-closed — not owner-verified) | Local findings accepted by Q4; current runtime, legacy traffic/egress and recipient geography UNKNOWN. No current production proof or additional residual gate. See [[tasks/upstream-api-and-pattern-entitlements]]. |
 | `0008` · P5 | Done (agent-closed — not owner-verified) | Owner-approved local fail-closed implementation, 15 s grace / 5 s retry / 3 s timeout, default until valid catalogue, last-good retention and per-worker logging. Review Ready to merge, zero defects; no production deployment or validation. [[tasks/privilege-refresher-fail-closed-migration]]. |
 | `0011` · P6 | Done (agent-closed — not owner-verified) | Owner-approved local picker/preview/rendering, trusted selection, license/credits, EN/RU notice and legacy gutter decoupling; three free rules enabled and three paid candidates disabled at 0011 completion. [[tasks/territory-patterns]]. |
-| `0529` · P7 | 🚧 Blocked — runtime purchase UI gate implemented, awaiting main-server deployment, console configuration and purchaser verification | Three durable products at 499 Yan each; shared paid sale/access switches enabled locally, runtime purchase offers default off. Owner reports catalog entries and two existing test accounts; SDK/catalog confirmation pending. Round 4 closed-out. [[tasks/territory-patterns-yandex-iap]]. |
+| `0529` · P7 | 🚧 Blocked — runtime purchase UI gate implemented, tester flag confirmed in v27, awaiting 0527 assessment, authorized combined release and renewed verification on the new version | Three durable products at 499 Yan each; shared paid sale/access switches enabled locally, runtime purchase offers default off. Owner reports catalog entries and two existing test accounts; SDK/catalog confirmation pending. Round 4 closed-out. Сверить опубликованные правила и ответы SDK обеим группам с v27. [[tasks/territory-patterns-yandex-iap]]. |
 | `0530` · P8 | Done (agent-closed — not owner-verified) | Owner-approved local trusted Profile exact-pattern admission, minimal private backend decision; fallback preserves play. Round 3 Ready to merge, R1–R3 resolved. Six candidates disabled at 0530 completion. No production proof, build or deploy. [[tasks/multiplayer-pattern-ownership]]. |
 | `0532` · P9 | Done (agent-closed — not owner-verified) | Full unit suite and two local matches passed on the reviewed candidate. Owner accepted the Mac substitute and transient paint differences. Relevant 23 December amendment revalidation passed within 0529; prior residuals carry forward. [[tasks/territory-patterns-pre-release-verification]]. |
 
@@ -62,12 +61,25 @@ See `ai-agents/sprints/sprint-11.md` under `Addendum — 0532 verification compl
 
 **2026-12-23 MSK — P7 rollout amendment verified locally.** Mark chose the main game server instead of dev, using the established Yandex runtime UI flag, and approved the amendment («Да, реализовать по этому плану»). `territory_patterns_purchase_ui` accepts only `enabled`; default off including missing, invalid, failed SDK reads and dev. Browser marker `tester=1` is the intended remote cohort condition. The three shared sale/access entries are true locally. Free/default use, verified owners and signed receipt recovery remain available independently of the UI gate. Owner reports all three catalog products and two existing test accounts; actual catalog/SDK confirmation pending. Full unit 247/247 suites, 5,705 passed, one Docker skip; TypeScript, scoped ESLint, production build, 15/15 synthetic browser scenarios and relevant 0532 revalidation passed. Round 4 review closed-out with zero new defects (primary 901/901 focused tests, independent 15/15 fixture groups; model diversity unknown). Current PostgreSQL unavailable; prior 92/92 predates the amendment. Rendering matches the previous enabled fixture; prior accepted weak-device and paint residuals carry forward, with no fresh match/device/paint run. P9 stays Done (agent-closed — not owner-verified). P7 stays Blocked pending remote flag configuration, separately authorized main Profile/game deployment and actual purchaser/deployed privacy and ownership checks after the 0527 observation. Public activation still separately authorized. Sources: `ai-agents/sprints/sprint-11.md` — P7 status row; `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md` — `locally verified rollout amendment complete`; sibling `plan.md`, `worklog.md` and `review.md` — the amendment and Round 4 closeout. See [[tasks/territory-patterns-yandex-iap]] and [[systems/shared-purchase-flow]].
 
+**24.12.2026 МСК.** P10 0547 фиксирует решения Марка, P11 0548 — исходный реестр. P12–P16. 0549–0553 закрыты локально (agent-closed — not owner-verified). Проверки общего выпуска 0529+0548–0553 и вывод правил переданы в [[tasks/verify-combined-release-and-retire-yandex-flags]] (Sprint 12 P1, backlog). Выпуск не подтверждён. Предрелизная часть идёт по готовности до старта Sprint 12. Итог 0527 обязателен перед выпуском. У 0528 и 0529 собственные критерии закрытия.
+
+**Решение Марка через Lead, 24.12.2026 МСК.** Sprint 11 закрыть только после общего выпуска 0529+0548–0553 и всех оставшихся проверок спринта, включая итог 0527, проверку 0497 и повторную проверку 0529 на новой версии. Итог 0527 сам по себе не засчитывает 0497. При нехватке доказательств по 0497 требуется решение Марка. Sprint 11 не ждёт закрытия 0555.
+
+Марк перенёс [[tasks/standardize-uptrace-profile-monitors]] (0528) из Sprint 11 P3 в [[decisions/sprint-12]] P2, Backlog. 0528 стартует только после общего выпуска 0529+0548–0553 и записи итога 0527 с любым вердиктом. 0555 самостоятельно проверяет замену #16 до выпуска и переключает сигнал только после отдельного разрешения Марка. По шагу 4 проверяет доставку и передаёт результат в 0528. Источник — `ai-agents/sprints/sprint-11.md`, `Уточнение условий старта 0528 и закрытия Sprint 11`.
+
+**24.12.2026 МСК.** Марк через Lead перенёс [[tasks/investigate-in-match-display-name-stop-list]] (0531) с доски Backlog в Sprint 11 P17. Статус Backlog до согласования плана. Исследование отдельно от выпуска, без зависимостей и блокировок. Источник — `ai-agents/sprints/sprint-11.md`, `Addendum — 0531 moved from Backlog`.
+
 ## Consequences
 The earliest final assessment is 26 December 2026 at 00:00 UTC (03:00 MSK). These board updates report work in progress and contain no observation results, full-day aggregates or PASS. The transfer keeps the existing dates. It grants no extension or waiver. P1 records insertion order and the board still flags its merit ranking for owner confirmation.
 
-Waiting preserves the weekly observation. `0528` leaves `0497` blocked on verification. P3 records insertion order. The board recommends placing `0528` directly after `0527`, pending owner confirmation.
+**19 December — original placement.** `0528` was in Backlog at P3 by insertion order. The board recommended placing it directly after `0527`, pending owner confirmation. Waiting preserves the weekly observation. `0497` remains blocked on verification.
 
 ## Related
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
+
+- [[tasks/standardize-uptrace-profile-monitors]] — перенос из P3
+- [[decisions/sprint-12]] — новое место 0528
 
 - [[tasks/multiplayer-pattern-ownership]] — P8 local completion and review
 
@@ -82,3 +94,4 @@ Waiting preserves the weekly observation. `0528` leaves `0497` blocked on verifi
 - [[tasks/durable-items-entitlements]]
 - [[decisions/licensing-compliance]]
 - [[systems/yandex-games-platform-rules]]
+- [[tasks/verify-combined-release-and-retire-yandex-flags]] — Проверки общего выпуска и сверка правил.

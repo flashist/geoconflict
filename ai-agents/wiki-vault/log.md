@@ -5312,3 +5312,36 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 - Ingested: `ai-agents/tasks/done/0547-review-feature-flags-and-game-defaults/brief.md` → created [[wiki/tasks/review-feature-flags-and-game-defaults]].
 - Ingested: `ai-agents/tasks/done/0547-review-feature-flags-and-game-defaults/report.md` → updated [[wiki/tasks/review-feature-flags-and-game-defaults]], [[wiki/tasks/centralize-game-feature-flags]], [[wiki/tasks/territory-patterns-yandex-iap]].
 - Two sources processed, one page created, two updated. Future decisions only. Added reciprocal links and the v27 qualification for 0529. Watermark retained.
+
+## 2026-12-24 — ingest
+- Ingested: `ai-agents/tasks/done/0549-make-citizenship-and-private-lobbies-permanent/brief.md` → created [[wiki/tasks/make-citizenship-and-private-lobbies-permanent]], updated [[wiki/tasks/territory-patterns-yandex-iap]].
+- Ingested: `ai-agents/tasks/done/0550-make-rewarded-match-xp-offer-permanent/brief.md` → created [[wiki/tasks/make-rewarded-match-xp-offer-permanent]].
+- Ingested: `ai-agents/tasks/done/0551-prevent-permanent-purchase-consumption/brief.md` → created [[wiki/tasks/prevent-permanent-purchase-consumption]].
+- Ingested: `ai-agents/tasks/done/0552-remove-profile-login-creation-switch/brief.md` → created [[wiki/tasks/remove-profile-login-creation-switch]].
+- Ingested: `ai-agents/tasks/done/0553-retire-obsolete-yandex-game-flags/brief.md` → created [[wiki/tasks/retire-obsolete-yandex-game-flags]].
+- Ingested: `ai-agents/tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md` → created [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]], updated [[wiki/tasks/review-feature-flags-and-game-defaults]], [[wiki/tasks/centralize-game-feature-flags]], [[wiki/tasks/territory-patterns-yandex-iap]], [[wiki/decisions/sprint-11]], [[wiki/systems/flashist-init]].
+- Six sources processed, six pages created, five updated. Local closure only. Remaining checks transferred to 0555. Release unconfirmed. Watermark retained.
+
+## 2026-12-24 — ingest
+- Ingested: `ai-agents/tasks/backlog/0528-standardize-uptrace-profile-monitors/brief.md` → created [[wiki/tasks/standardize-uptrace-profile-monitors]], updated [[wiki/tasks/profile-privacy-grant-metrics-verification]], [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]].
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-11]], [[wiki/decisions/product-strategy]].
+- Ingested: `ai-agents/sprints/sprint-12.md` → created [[wiki/decisions/sprint-12]]. Updated index for 0528 only.
+
+## 2026-12-24 — ingest
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-11]], [[wiki/decisions/product-strategy]], [[wiki/tasks/profile-privacy-grant-metrics-verification]].
+- Ingested: `ai-agents/sprints/sprint-12.md` → updated [[wiki/decisions/sprint-12]].
+- Ingested: `ai-agents/tasks/backlog/0528-standardize-uptrace-profile-monitors/brief.md` → updated [[wiki/tasks/standardize-uptrace-profile-monitors]].
+- Ingested: `ai-agents/tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md` → updated [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]].
+- Решение Марка через Lead от 24.12.2026 МСК. Уточнены условия закрытия Sprint 11, старта 0528 и переключения #16 в 0555. Обновлён index.md.
+
+## 2026-12-24 — ingest
+- Ingested: `ai-agents/tasks/cancelled/0554-investigate-private-match-start-after-citizenship-change/brief.md` → updated [[wiki/decisions/cancelled-tasks]].
+- Ingested: `ai-agents/tasks/done/0549-make-citizenship-and-private-lobbies-permanent/brief.md` → updated [[wiki/tasks/make-citizenship-and-private-lobbies-permanent]].
+- Ingested: `ai-agents/tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md` → updated [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]].
+- Отмена исследования 0554 по решению Марка через Lead. Проверки 0555 сохранены. Обновлён index.md.
+
+## 2026-12-24 — ingest
+- Ingested: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` → created [[wiki/tasks/investigate-in-match-display-name-stop-list]], updated [[wiki/systems/player-infrastructure]], [[wiki/decisions/adr-115-approved-name-in-matches]], [[wiki/tasks/approved-name-in-multiplayer-matches]].
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-11]].
+- Ingested: `ai-agents/sprints/backlog.md` → updated [[wiki/decisions/sprint-backlog]].
+- 0531 — перенос в Sprint 11 P17, Backlog по решению Марка через Lead. Обновлён index.md.

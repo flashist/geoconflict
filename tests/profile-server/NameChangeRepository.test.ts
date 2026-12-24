@@ -1906,31 +1906,35 @@ describe("rude-name filter warning (task 0322)", () => {
     expect(wouldMatchFilterHideName("Привет 123")).toBe(false);
   });
 
-  it("the per-request message carries the warning for a filter-matched name", async () => {
-    const db = fakePool([
-      ["SELECT is_citizen", CITIZEN],
-      ["lower(display_name)", NAME_FREE],
-      ["INSERT INTO player_name_history", () => ({ rows: [{ id: 3 }] })],
-    ]);
-    const repo = new NameChangeRepository(db.pool, inbox, TELEGRAM);
-    // The player's own reply carries nothing about the filter — no probing it.
-    expect(await repo.requestNameChange(PLAYER_ID, FILTERED)).toEqual({
-      status: "ok",
-      id: 3,
-    });
-    const text = telegramSend.mock.calls[0][1] as string;
-    expect(text).toContain(FILTER_WARNING);
-    expect(text).toContain("Consider rejecting.");
-    const warningLine = text
-      .split("\n")
-      .find((line) => line.includes(FILTER_WARNING));
-    expect(warningLine).toBeDefined();
-    // Never the matched term, never the stand-in name, on the warning line.
-    expect(warningLine).not.toContain(FILTERED);
-    for (const standIn of STAND_INS) {
-      expect(text).not.toContain(standIn);
-    }
-  });
+  it.each([FILTERED, "пизда"])(
+    "the per-request message carries the warning for %s",
+    async (name) => {
+      const db = fakePool([
+        ["SELECT is_citizen", CITIZEN],
+        ["lower(display_name)", NAME_FREE],
+        ["INSERT INTO player_name_history", () => ({ rows: [{ id: 3 }] })],
+      ]);
+      const repo = new NameChangeRepository(db.pool, inbox, TELEGRAM);
+      // The player's own reply carries nothing about the filter — no probing it.
+      expect(await repo.requestNameChange(PLAYER_ID, name)).toEqual({
+        status: "ok",
+        id: 3,
+      });
+      const text = telegramSend.mock.calls[0][1] as string;
+      expect(text).toContain(name);
+      expect(text).toContain(FILTER_WARNING);
+      expect(text).toContain("Consider rejecting.");
+      const warningLine = text
+        .split("\n")
+        .find((line) => line.includes(FILTER_WARNING));
+      expect(warningLine).toBeDefined();
+      // Never the matched term, never the stand-in name, on the warning line.
+      expect(warningLine).not.toContain(name);
+      for (const standIn of STAND_INS) {
+        expect(text).not.toContain(standIn);
+      }
+    },
+  );
 
   it("no warning line for a clean name", async () => {
     const db = fakePool([

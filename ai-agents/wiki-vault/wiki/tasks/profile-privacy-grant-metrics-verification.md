@@ -28,6 +28,8 @@ The `0525` release record supplies profile `0.0.167-profile.2` for this check. P
 
 Assess server emission, privacy, citizenship and collection health separately. Keep §5.1 `UNPROVEN`. Shared-channel delivery alone does not establish firing and recovery for each production rule. Technical Verify and independent review remain pending. Refer insufficient evidence to the owner.
 
+**24.12.2026 МСК.** [[tasks/standardize-uptrace-profile-monitors]] (0528) перенесена в Sprint 12 P2, Backlog. 0528 стартует только после общего выпуска 0529+0548–0553 и записи итога 0527 с любым вердиктом. Итог 0527 сам по себе не засчитывает 0497.
+
 ## Related
 - [[tasks/deploy-new-version-to-game-server-and-profile-servers]] — `0525` profile release handoff
 - [[tasks/profile-privacy-grant-telemetry]] — 0522 build

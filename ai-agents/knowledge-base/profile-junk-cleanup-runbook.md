@@ -1,7 +1,7 @@
 # Profile box — junk player cleanup runbook (task 0274)
 
 **Operator-run. Nothing here is scheduled, and nothing here should ever be scheduled.**
-This deletes player rows. For 0552, use the [monitoring transition and rollback plan](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md) before cleanup. Until that release, follow the procedure for the installed version.
+This deletes player rows. For 0552, use the [monitoring transition and rollback plan](../tasks/done/0552-remove-profile-login-creation-switch/monitoring.md) before cleanup. Until that release, follow the procedure for the installed version.
 
 > Sibling runbook: `profile-backup-restore-runbook.md` (backup, restore, key custody). This
 > is deliberately a separate file — these are different jobs with different risks.

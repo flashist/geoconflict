@@ -102,6 +102,14 @@ beforeEach(() => {
 });
 
 describe("UsernameInput (task 0307)", () => {
+  it("accepts and saves a name that other players see replaced", async () => {
+    const el = await mount("Stored_Name");
+    await type(el, "пизда");
+    expect(el.getCurrentUsername()).toBe("пизда");
+    expect(localStorage.getItem("username")).toBe("пизда");
+    expect(JoinUsernameSchema.parse(el.getCurrentUsername())).toBe("пизда");
+  });
+
   it("uses the real en text for the hint", () => {
     expect(en.username.rules_hint).toBe(
       "{min}–{max} characters: letters, numbers, spaces, _ and [ ].",

@@ -8,7 +8,6 @@
 |---|---|---|---|
 | 🔄 In progress | P1 | Verify 0523 weekly results *(19–25 December UTC daily readings and final assessment. Blocks 0497 in Sprint 11.)* | [`0527-verify-0523-weekly-results`](../tasks/backlog/0527-verify-0523-weekly-results/brief.md) |
 | 🚧 Blocked — waiting on server-metrics verification in 0527 (Sprint 11) | P2 | **Verify 0496 live: the entitlements migration applied and ownership stays private after the B4 deploy (B4v)** | [`0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy`](../tasks/backlog/0497-verify-0496-live-entitlements-migration-applied-and-ownership-stays-private-after-the-b4-deploy/brief.md) |
-| 🔲 Backlog | P3 | Standardize Uptrace Profile monitors #13–16 across releases *(after the 0527 assessment, any verdict)* | [`0528-standardize-uptrace-profile-monitors`](../tasks/backlog/0528-standardize-uptrace-profile-monitors/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P4 | Self-host the upstream OpenFront API dependency (findings phase) — **pull ahead of any cosmetics monetization work** | [`0009-self-host-upstream-openfront-api-dependency`](../tasks/done/0009-self-host-upstream-openfront-api-dependency/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P5 | Migrate `PrivilegeRefresher` to fail-closed | [`0008-privilege-refresher-fail-closed-migration`](../tasks/done/0008-privilege-refresher-fail-closed-migration/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P6 | Re-enable territory patterns (Task 9a) | [`0011-re-enable-territory-patterns`](../tasks/done/0011-re-enable-territory-patterns/brief.md) |
@@ -17,11 +16,12 @@
 | ✅ Done (agent-closed — not owner-verified) | P9 | Verify territory patterns in multiplayer and on weak physical hardware before release | [`0532-verify-territory-patterns-before-release`](../tasks/done/0532-verify-territory-patterns-before-release/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P10 | Ревью feature flags и "внедрение" их в игру по-умолчанию | [`0547-review-feature-flags-and-game-defaults`](../tasks/done/0547-review-feature-flags-and-game-defaults/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P11 | Централизовать игровые переключатели и описать их текущее поведение | [`0548-centralize-game-feature-flags`](../tasks/done/0548-centralize-game-feature-flags/brief.md) |
-| 🔄 In progress | P12 | Сделать гражданство и вкладку приватных лобби постоянными в клиенте | [`0549-make-citizenship-and-private-lobbies-permanent`](../tasks/backlog/0549-make-citizenship-and-private-lobbies-permanent/brief.md) |
-| 🔄 In progress | P13 | Сделать предложение видео за двойной XP постоянным в клиенте | [`0550-make-rewarded-match-xp-offer-permanent`](../tasks/backlog/0550-make-rewarded-match-xp-offer-permanent/brief.md) |
-| 🔄 In progress | P14 | Исключить погашение постоянных покупок в Profile Server | [`0551-prevent-permanent-purchase-consumption`](../tasks/backlog/0551-prevent-permanent-purchase-consumption/brief.md) |
-| 🔄 In progress | P15 | Убрать паузу создания профиля при входе и обновить эксплуатацию | [`0552-remove-profile-login-creation-switch`](../tasks/backlog/0552-remove-profile-login-creation-switch/brief.md) |
-| 🔄 In progress | P16 | Сверить и вывести из обращения старые ключи Яндекс Игр | [`0553-retire-obsolete-yandex-game-flags`](../tasks/backlog/0553-retire-obsolete-yandex-game-flags/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P12 | Сделать гражданство и вкладку приватных лобби постоянными в клиенте *(локально, остаток → 0555)* | [`0549-make-citizenship-and-private-lobbies-permanent`](../tasks/done/0549-make-citizenship-and-private-lobbies-permanent/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P13 | Сделать предложение видео за двойной XP постоянным в клиенте *(локально, остаток → 0555)* | [`0550-make-rewarded-match-xp-offer-permanent`](../tasks/done/0550-make-rewarded-match-xp-offer-permanent/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P14 | Исключить погашение постоянных покупок в Profile Server *(локально, остаток → 0555)* | [`0551-prevent-permanent-purchase-consumption`](../tasks/done/0551-prevent-permanent-purchase-consumption/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P15 | Убрать паузу создания профиля при входе и обновить эксплуатацию *(локально, остаток → 0555)* | [`0552-remove-profile-login-creation-switch`](../tasks/done/0552-remove-profile-login-creation-switch/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P16 | Сверить и вывести из обращения старые ключи Яндекс Игр *(локально, остаток → 0555)* | [`0553-retire-obsolete-yandex-game-flags`](../tasks/done/0553-retire-obsolete-yandex-game-flags/brief.md) |
+| 🔄 In progress | P17 | Русские стоп-слова для ников других игроков в матче и предупреждения модератору *(отдельно от релиза)* | [`0531-investigate-in-match-display-name-stop-list`](../tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md) |
 
 ## Addendum — task 0527 added out of band (2026-12-19)
 
@@ -187,8 +187,39 @@ Mark confirmed the placement of 0547 with Lead on 2026-12-24 MSK — «Оста�
 
 ## Актуальный план выпуска — 24.12.2026 МСК
 
+**Решение Марка через Lead, 24.12.2026 МСК.** «Закрой эти задачи, добавь в следующий спринт задачу по проверке». После записи In progress выше закрыта только локальная реализация 0549–0553. [Общий прогон Lead](../tasks/done/0553-retire-obsolete-yandex-game-flags/worklog.md) на отдельном кандидате дал 246/246 наборов, 5 623 теста и 109/109 проверок PostgreSQL. Результат на проде не подтверждён.
+
+Все незавершённые этапы плана ниже переданы в [0555](../tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md) (Sprint 12, Backlog). Предрелизные проверки идут по готовности до старта Sprint 12. В 0555 самостоятельно подготовить замену #16 и собрать данные 0529, проверить точную версию, откат, мониторинг и работу после выпуска, затем сверить ключи и при отдельном разрешении вывести лишние правила. 0528 и 0529 закрываются независимо от 0555.
+
 Марк через Lead, 24.12.2026 МСК — «я не хочу создавать отдельную ветку, всё будет в текущей ветке и будет обновлено на сервак вместе с другими изменениями». Начат перенос общего проверенного кандидата 0548–0553 в основную рабочую ветку `fkit-codex-2` поверх `e0e74817`, без отдельной ветки и без коммита. По указанию Марка прежние два выпуска Profile 0551 и 0552 заменены общим выпуском 0529+0548–0553. Выпуск требует отдельного согласования. Внешних операций по этому решению не проводили.
 
-Порядок проверок сохраняется. 0549 → 0550 → каналы связи → 0551 → 0552 → 0553. Два снимка 0551 и 0552 остаются для изолированных проверок. На точной версии повторить применимые проверки 0532 и полный прогон unit. После финального итога 0527 за 19–25 декабря UTC сверить фактическую прежнюю версию Profile, сохранить её для отката с отключённым погашением постоянных покупок и отдельно проверить паузу создания профилей при входе. При активной паузе или неизвестном режиме остановиться. По [плану мониторинга 0552](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md) до выпуска перевести #16 с удаляемой метрики `geoconflict.profile.login.create_enabled` на другой проверенный сигнал и проверить доставку. Мониторинг пока без изменений.
+Порядок проверок сохраняется. 0549 → 0550 → каналы связи → 0551 → 0552 → 0553. Два снимка 0551 и 0552 остаются для изолированных проверок. На точной версии повторить применимые проверки 0532 и полный прогон unit. После финального итога 0527 за 19–25 декабря UTC сверить фактическую прежнюю версию Profile, сохранить её для отката с отключённым погашением постоянных покупок и отдельно проверить паузу создания профилей при входе. При активной паузе или неизвестном режиме остановиться. По [плану мониторинга 0552](../tasks/done/0552-remove-profile-login-creation-switch/monitoring.md) по шагу 4 задачи 0555 после отдельного разрешения Марка до выпуска перевести #16 с удаляемой метрики `geoconflict.profile.login.create_enabled` на другой проверенный сигнал и проверить доставку. Мониторинг пока без изменений.
 
 После отдельно разрешённого выпуска на новой версии повторно проверить 0529 в тестовом режиме. Сверить SDK обеих групп с v27, каталог, цену и валюту (цель 499 Yan), тестовую покупку, выдачу, приватность, восстановление и применение. При открытом вопросе остановиться. Удалять флаги 0553 в консоли только после проверки общего выпуска, ухода старых клиентов и завершения зависимостей аналитики. Доступ к удалённым системам, выпуск, проверки на проде, настройки, мониторинг, аналитика, консоль, публикация, удаление правил, реальные покупки и публичная продажа требуют отдельных разрешений Марка.
+
+## Addendum — 0528 moved (24.12.2026 MSK)
+
+24.12.2026 МСК Марк через Lead решил перенести 0528 из Sprint 11 P3 в Sprint 12 P2. «Перенеси задачу в следующий спринт». [0528](../tasks/backlog/0528-standardize-uptrace-profile-monitors/brief.md) остаётся в Backlog и ждёт записанного итога 0527 с любым вердиктом. Согласование #16 по плану 0555 проходит до общего выпуска, даже если Sprint 12 ещё не начат.
+
+## Уточнение условий старта 0528 и закрытия Sprint 11 — 24.12.2026 МСК
+
+Марк через Lead, 24.12.2026 МСК — «Перенеси 0528 в следующий спринт (мы сделаем её после обновления сервера), а текущий спринт закончим, когда обновим сервер и проверим все задачи из текущего спринта, которые ждут этого».
+
+Sprint 11 закрыть только после обновления серверов в общем выпуске 0529+0548–0553 и завершения всех оставшихся проверок спринта, включая итог 0527, проверку 0497 и повторную проверку 0529 на новой версии. Итог 0527 сам по себе не засчитывает 0497. При нехватке доказательств по 0497 требуется решение Марка.
+
+0528 стартует только после общего выпуска и записи итога 0527 с любым вердиктом. 0555 самостоятельно до старта Sprint 12 ведёт подготовку, по шагу 4 и плану 0552 проверяет замену #16 и после отдельного разрешения переключает сигнал до выпуска. Итог передаёт в 0528 для последующей унификации #13–16.
+
+## Addendum — 0531 moved from Backlog (24.12.2026 MSK)
+
+Марк через Lead, 24.12.2026 МСК — «Давай займёмся задачей 0531 - скажи мне какие там сейчас стоп-слова и как работает логика, переведи задачу в текущий спринт».
+
+[0531](../tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md) перенесли в Sprint 11 со статусом 🔲 Backlog. На этом этапе план исследования ждал согласования.
+
+⚠️ Priority 17 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below `0527`**, because Mark requested the filter investigation now and planning can proceed alongside daily monitoring while the release checks wait.
+
+### Расширение 0531 после исследования — 24.12.2026 МСК
+
+Марк через Lead поручил «Можешь подготовить список стоп-слов для русского языка и добавить его в игру?» Работа по 0531 разрешена сейчас. Подготовить список и расширить общий фильтр для отображения ников других игроков в матче и предупреждения модератору. Сохранить английский фильтр, собственное отображение, ввод и сохранение ника. Без новых интерфейсов, изменений лобби и проверки прав. Выпуск вне задачи.
+
+P17, 🔄 In progress. Зависимостей и блокировок нет. 24.12.2026 fkit-coder начал реализацию 0531 по прямому запросу Марка через Lead. Марк поручил команде выбрать слова. Покажем ему итоговый список и правила срабатывания фильтра для проверки. Согласовывать каждое слово до реализации не требуется.

@@ -822,9 +822,8 @@ export function describeRequestedNameForModerator(requestedName: string): {
  *
  * A yes/no ONLY, for the operator: it never says which word matched and never shows
  * the stand-in name, and it is never part of the player's own request reply (so the
- * request route cannot be used to probe the filter). Nothing logs it. The filter
- * checks ENGLISH words only — a Russian insult is not caught; the moderator's own
- * reading is still the real check.
+ * request route cannot be used to probe the filter). Nothing logs it. The
+ * moderator's own reading is still the real check.
  */
 export function wouldMatchFilterHideName(requestedName: string): boolean {
   return isProfaneUsername(requestedName);

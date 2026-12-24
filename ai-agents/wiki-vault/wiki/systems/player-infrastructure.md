@@ -34,9 +34,13 @@ Sources: `ai-agents/knowledge-base/reports/2026-12-19-0009-upstream-api-and-patt
 - The server join schema is looser than the client username validator. T5/T6 profile writes should reuse the deterministic game-side sanitization boundary rather than invent a second name normalizer.
 - The 2026-08-09 conditional acceptance of `FailOpenPrivilegeChecker` expired on paid citizenship. 0008 locally Done (agent-closed — not owner-verified): per-worker 15 s grace, 5 s retries, 3 s timeout; default appearance until valid catalogue (including grace), last-good retention and explicit warning/recovery logs. Catalogue availability and verified ownership are separate conditions; ordinary join and confirmed ownership preserved. See [[tasks/privilege-refresher-fail-closed-migration]] and ADR-102 dated amendment for implementation and verification limits. No production validation or activation. Profile crediting and payment endpoints must fail closed.
 - **Name display investigation 0531 (2026-12-19 MSK, unranked Backlog):** `src/core/GameRunner.ts` uses `sanitize(p.username)` for self and `fixProfaneUsername(sanitize(p.username))` for others. `src/core/validations/profanity.ts` shares the English `obscenity` matcher with the moderator warning; `src/core/validations/username.ts` chooses an existing stand-in by hash. `usernameRules.ts` keeps profanity outside input/change validation. Investigate all in-match surfaces and reuse for a configurable stop list; the owner requires own-name entry, self-view, nickname change/save, stored name and ordinary join unaffected by the list. Replacement, list contents and matching semantics await owner decision. Existing independent moderation/validation still applies. Source: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Starting evidence` and `What to build`. See [[decisions/adr-115-approved-name-in-matches]] and [[decisions/sprint-backlog]].
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК). Решение Марка через Lead, `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Moved from Backlog`.
 - Re-enabling flags is a product/legal decision, not an asset-copy fix.
 
 ## Related
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
 
 - [[tasks/multiplayer-pattern-ownership]] — local trusted pattern admission
 

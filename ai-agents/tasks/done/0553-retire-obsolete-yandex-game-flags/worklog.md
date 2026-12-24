@@ -1,6 +1,6 @@
 # 0553 · 24.12.2026 МСК · локальная подготовка
 
-Проверены исходники `src/` по тегу `0.0.168` (`b23f7b12`) и субботнему кандидату `e0e74817`. В обеих ревизиях объявления в `src/client/flashist/FlashistFacade.ts`. Для базы 0548 использован [журнал](../../done/0548-centralize-game-feature-flags/worklog.md), для v27 — [0547](../../done/0547-review-feature-flags-and-game-defaults/brief.md) и [0529](../0529-enable-yandex-iap-for-territory-patterns/brief.md#L18). Значения v27 относятся к снимку настроек. Публикация, полнота правил, ответы SDK и показы по группам неизвестны.
+Проверены исходники `src/` по тегу `0.0.168` (`b23f7b12`) и субботнему кандидату `e0e74817`. В обеих ревизиях объявления в `src/client/flashist/FlashistFacade.ts`. Для базы 0548 использован [журнал](../../done/0548-centralize-game-feature-flags/worklog.md), для v27 — [0547](../../done/0547-review-feature-flags-and-game-defaults/brief.md) и [0529](../../backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md#L18). Значения v27 относятся к снимку настроек. Публикация, полнота правил, ответы SDK и показы по группам неизвестны.
 
 | Ключ | 0.0.168 · строки | e0e74817 · строки | v27 | Решение до финальной сверки |
 |---|---|---|---|---|

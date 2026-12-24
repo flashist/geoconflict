@@ -12,8 +12,6 @@
 // `./username` re-exports `isProfaneUsername` and keeps `fixProfaneUsername`
 // (which needs `simpleHash`). Both callers share ONE matcher.
 //
-// It checks the ENGLISH dataset only: a Russian insult is not caught. The
-// moderator's own reading of the name is still the real check.
 
 import {
   RegExpMatcher,
@@ -34,7 +32,62 @@ const matcher = new RegExpMatcher({
   ...resolveLeetSpeakTransformer(),
 });
 
+// Match complete letter runs so that, for example, «страхуй» passes.
+// Keep common inflections explicit, especially for the short stem «еб».
+const russianStopWords = [
+  // The owner added «украина» and «ukraine» as whole words only (0531).
+  /^украина$/,
+  /^ху(?:й|я|ю|ем|е|и|ев|ями|йло|ила|ище)$/,
+  /^ху(?:й?н(?:я|и|ю|ей|е)|евый|евая|ево|евые|евший)$/,
+  /^(?:на|по|ни|до|за|о)ху(?:й|я|еть|ел|ела|ело|ели|евший|ен(?:о|ый|ая|ое|ые))$/,
+  /^хуесос(?:а|у|ы|ов|ом|ам|ами)?$/,
+  /^(?:хуйпизда|пиздахуй)$/,
+  /^пизд(?:а|ы|у|е|ой|ец|ецу|ецом|еца|еж|ить|ит|ил|ила|или|юк|юки|абол|обол|атый|атая|атое|атые|ато)$/,
+  /^распиздяй(?:ка|ки|ство)?$/,
+  /^(?:за|от|на|вы|про)пизд(?:ить|ил|ила|или|ит|ел|ела|ели)$/,
+  /^бля(?:дь|ть|ди|дью|дей|дина|ины|ин|ство|дский|дская|дское|дские)?$/,
+  /^(?:за|вы|на|от|по|про|разъ|съ|у|до|пере|подъ|въ)?еб(?:ать|ал|ала|ало|али|ет|ешь|ут|ем|и|ись|аться|ался|алась|ались|ется|утся|нул|нула|нули|нуть|нулся|нулась|нулись)?$/,
+  /^(?:за|вы|на|от|по|про|разъ|съ|у|до)?ебан(?:ый|ая|ые|ое|утый|утая|утые|ат)?$/,
+  /^еб(?:ло|лище|лан|ланы|ланка|учий|учая|учее|учие|ля|ник|ок|ки|ка)$/,
+  /^(?:у|вы|на|за|про|разъ|съ)еб(?:ок|ки|ка|у|ись|ался|алась|ались)$/,
+  /^(?:долбо|мозго|ху)еб(?:ы|а|ом)?$/,
+  /^сук(?:а|и|у|ой|ам|ами|ах|ин|ина|ино|иного)$/,
+  /^суч(?:ка|ки|ку|кой|ек|ара|ары|онок)$/,
+  /^пид(?:ор|ар|ер|орас|арас|ераст|орок|орюга|рила|рило)(?:а|у|ы|ов|ом|ам|ами)?$/,
+  /^мудак(?:а|у|и|ов|ом|ам|ами)?$/,
+  /^мудил(?:а|ы|у|ой|е)$/,
+  /^гандон(?:а|у|ы|ов|ом|ам|ами)?$/,
+  /^ублюд(?:ок|ка|ку|ком|ки|ков|кам|ками)$/,
+  /^шлюх(?:а|и|у|ой|ам|ами|ах)$/,
+];
+
+const lookalikes: Record<string, string> = {
+  a: "а",
+  c: "с",
+  e: "е",
+  k: "к",
+  o: "о",
+  p: "р",
+  x: "х",
+  y: "у",
+};
+
+function matchesRussianWord(word: string): boolean {
+  if (!/[а-яё]/.test(word)) return false;
+  const normalized = word
+    .replace(/[acekopxy]/g, (letter) => lookalikes[letter])
+    .replace(/ё/g, "е")
+    .replace(/(.)\1+/gu, "$1");
+  return russianStopWords.some((pattern) => pattern.test(normalized));
+}
+
 /** Whether the match's rude-name filter would replace this name for other players. */
 export function isProfaneUsername(username: string): boolean {
-  return matcher.hasMatch(username);
+  return (
+    matcher.hasMatch(username) ||
+    username
+      .toLowerCase()
+      .split(/[^\p{L}\p{M}]+/u)
+      .some((word) => word === "ukraine" || matchesRussianWord(word))
+  );
 }

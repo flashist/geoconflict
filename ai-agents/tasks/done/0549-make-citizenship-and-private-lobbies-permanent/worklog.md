@@ -13,7 +13,7 @@ fkit-query, [[tasks/centralize-game-feature-flags]], [[tasks/review-feature-flag
 - Повторный Jest без HTTP, 81 из 81, 2077 из 2077. Права, покупки, восстановление, гражданство, реклама, лобби, поздняя авторизация, отказ и тайм-аут SDK, события Experiment без адресатов. Сборки и полный прогон у Lead.
 - Временная диагностика на локальных заглушках, 45 из 45 с повтором базовых сценариев. Dev/prod, с маркером и без, отсутствие, disabled, неверный тип, точное enabled для tester, один getFlags, поздний ответ после дедлайна старта до тайм-аута запроса.
 - **Пробел пункта 2 брифа.** В prod и preprod после получения citizen=true и смены ответа профиля на false вызов creatorMayStartPrivateLobby вернул true без нового запроса. GameServer.ts:1134 и 1791–1795, Worker.ts:353. Сохранена логика базы. Lead требуется решение о свежей проверке при старте. Смена статуса на клиенте блокирует нажатие Create.
-- Марк через Lead — «Сохранить текущую политику и создать отдельную задачу на проверку». Создана [0554](../0554-investigate-private-match-start-after-citizenship-change/brief.md) в Backlog.
+- Марк через Lead — «Сохранить текущую политику и создать отдельную задачу на проверку». Создана [0554](../../cancelled/0554-investigate-private-match-start-after-citizenship-change/brief.md) в Backlog.
 
 ## Файлы 0549
 

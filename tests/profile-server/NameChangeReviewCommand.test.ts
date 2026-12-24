@@ -389,21 +389,25 @@ describe("runNameChangeReview — names", () => {
     expect(h.bodies()[0].expectedName).toBe(name);
   });
 
-  it("warns only for a name the match's rude-name filter would hide", async () => {
-    const warning = "rude-name filter would hide this name";
-    const flagged = harness({
-      queue: [row("1", PLAYER_A, "bitch")],
-      answers: ["q"],
-    });
-    await flagged.run();
-    expect(flagged.out.join("\n")).toContain(warning);
-    const clean = harness({
-      queue: [row("1", PLAYER_A, "Ivan")],
-      answers: ["q"],
-    });
-    await clean.run();
-    expect(clean.out.join("\n")).not.toContain(warning);
-  });
+  it.each(["bitch", "пизда"])(
+    "warns for %s but not for a clean name",
+    async (name) => {
+      const warning = "rude-name filter would hide this name";
+      const flagged = harness({
+        queue: [row("1", PLAYER_A, name)],
+        answers: ["q"],
+      });
+      await flagged.run();
+      expect(flagged.out.join("\n")).toContain(warning);
+      expect(flagged.out.join("\n")).toContain(name);
+      const clean = harness({
+        queue: [row("1", PLAYER_A, "Ivan")],
+        answers: ["q"],
+      });
+      await clean.run();
+      expect(clean.out.join("\n")).not.toContain(warning);
+    },
+  );
 });
 
 // ── Reject ──────────────────────────────────────────────────────────────────

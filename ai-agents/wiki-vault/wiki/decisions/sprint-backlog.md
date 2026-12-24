@@ -3,6 +3,8 @@
 **Date**: 2026-06-03
 **Status**: accepted
 
+> **24.12.2026 МСК.** Марк через Lead перенёс [[tasks/investigate-in-match-display-name-stop-list]] (0531) в [[decisions/sprint-11]] P17. Строка `0531-investigate-in-match-display-name-stop-list` в `ai-agents/sprints/backlog.md` отмечена Moved. Статус задачи — Backlog до согласования плана.
+
 > **2026-12-19 MSK — current board delta:** `ai-agents/sprints/backlog.md` has **188 rows, 129 open (128 Backlog, 1 Blocked), 47 Moved, 8 Done and 4 Cancelled**. 0009, 0008 and 0011 moved pointers now target archived briefs; 0008 Sprint 11 P5 is locally Done (agent-closed — not owner-verified), no production validation/deployment. 0011 is locally Done (agent-closed — not owner-verified); 0529 Backlog is eligible for local work, and 0532 Backlog P9 gates public free and paid pattern activation. Source: Sprint 11 board `Addendum — 0011 local completion`. 0010 stays on Backlog with the 0009 findings prerequisite satisfied; other flag gates, 0481 and independent 0527 observation stand. Earlier snapshots below are historical. See [[decisions/sprint-11]] and [[tasks/upstream-api-and-pattern-entitlements]].
 >
 > **New unranked Backlog 0531:** investigate a configurable stop list for other players’ in-match displayed names. Existing local path uses `GameRunner` (`fixProfaneUsername(sanitize(p.username))` for others) and the English `obscenity` matcher in `src/core/validations/profanity.ts`; self-view uses `sanitize` only. The owner wants display filtering with own-name entry, self-view, change/save, stored name and ordinary join unaffected by the list. Investigation only, including display surfaces, reuse and moderator warnings; replacement, list contents and matching syntax await owner decision. No dependencies or blockers. Source: board row `0531-investigate-in-match-display-name-stop-list` and `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Context` and `What to build`. See [[decisions/adr-115-approved-name-in-matches]] and [[systems/player-infrastructure]].
@@ -1020,6 +1022,8 @@ The sec12/sec13 deploy-security items came from profile-deploy hardening reviews
   ✅ **Recommended first step, and it GATES the rest: sample 30–50 bare refs at random and measure the real error rate** — at 2 % this is cleanup, at 30 % a live hazard. Report **wrong-file** and **unresolvable** counts **separately and first**. 📌 Because the convention bans *new* bare refs, the set should **stop growing**, so ✅ **"do nothing, deliberately" is a live, defensible option that does not get worse with time** — recorded as genuinely live, not as a strawman. ⛔ **Not folded into `0004`** (different owner, different first step, its own gate), and ⛔ **the vault is excluded from its scope** — `fkit-wiki`'s surface, ADR-005.
 
 ## Related
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
 
 - [[tasks/tutorial-abandonment-platform-segmentation]] — task `0212`, the filed-but-unscheduled investigation into why the tutorial's completion rate reads 9.8 %, and the six code-read corrections that say the headline is probably overstated
 - [[decisions/product-strategy]] — retention-first roadmap and mobile DAU gate for deep mobile work

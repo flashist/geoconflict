@@ -111,6 +111,45 @@ describe("createGameRunner map source (task 0035)", () => {
     expect(runner.game.height()).toBe(source.map.metadata.height);
   });
 
+  test.each([
+    ["украина", "BeKindPlz"],
+    ["ukraine", "LearningManners"],
+    ["хуй", "LearningManners"],
+    ["пизда", "StayClassy"],
+    ["FUCK", "NeedHugs"],
+    ["подстрахуй", "подстрахуй"],
+  ])(
+    "views of %s use the local client ID and the original name hash",
+    async (username, otherName) => {
+      const start = {
+        ...gameStart,
+        players: [
+          { clientID: "client-1", username, isCitizen: false },
+          { clientID: "client-2", username, isCitizen: true },
+        ],
+      };
+      for (const viewer of ["client-1", "client-2", "spectator"]) {
+        const runner = await createGameRunner(
+          start,
+          viewer,
+          makeLoader(),
+          jest.fn(),
+          makeSource(),
+        );
+        expect(runner.game.allPlayers()).toHaveLength(2);
+        for (const player of runner.game.allPlayers()) {
+          const expected = player.clientID() === viewer ? username : otherName;
+          expect(player.name()).toBe(expected);
+          expect(player.displayName()).toBe(expected);
+        }
+      }
+      expect(start.players.map((p) => p.username)).toEqual([
+        username,
+        username,
+      ]);
+    },
+  );
+
   test("without a source, the worker downloads the map through its loader (fallback)", async () => {
     const loader = makeLoader();
 

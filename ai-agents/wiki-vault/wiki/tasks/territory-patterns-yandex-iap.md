@@ -1,7 +1,7 @@
 # 0529 — Enable Yandex IAP for territory patterns and verify purchaser activation
 
 **Source**: `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md`
-**Status**: in-progress *(🚧 Blocked — runtime purchase UI gate implemented, awaiting main-server deployment, console configuration and purchaser verification)*
+**Status**: in-progress *(🚧 Blocked — runtime purchase UI gate implemented, awaiting main-server deployment, SDK verification and purchaser verification)*
 **Sprint/Tag**: Sprint 11 P7 (append rank pending merit confirmation) / paid pattern products / task 0529
 
 ## Goal
@@ -21,6 +21,8 @@ Activate the owner-approved paid patterns `diagonal`, `mountain_ridge`, `circuit
 - Owner reports adding all three catalog products and having two existing test accounts. Actual SDK/catalog confirmation of exact IDs/descriptions, price/currency, approval and availability remains pending. Real Yandex test buy and actual pattern use visible to peers, same verified account on another device without repurchase, denial for other/unverified account, cancellation/failure, recovery/idempotence and verified owner-only entitlement list. Verify ad behavior and item analytics (new grant vs recovery). Record B4 migration/grant/privacy evidence and residual 0497 concern before public activation.
 
 ## Outcome
+
+**24.12.2026 · Общий выпуск.** [[tasks/verify-combined-release-and-retire-yandex-flags]] собирает свидетельства 0529 и повторную проверку на новой версии. 0529 сохраняет отдельные критерии покупки и применения. Снимок v27 требует сверки с опубликованными правилами и ответами SDK. Выпуск не подтверждён.
 
 **2026-12-24 MSK — current checkpoint.** The console step in the earlier status line is complete. The 0547 report under `## Границы сверки` records v27 with `territory_patterns_purchase_ui` set to `disabled` by default and `enabled` for `tester=1`. Publication and SDK delivery are unverified. P7 remains blocked pending the final 0527 assessment, authorized release and purchaser verification.
 
@@ -63,3 +65,5 @@ Source anchors: `brief.md` — `2026-12-19 MSK — local implementation complete
 - [[decisions/sprint-11]]
 - [[tasks/parked-paid-features-discussion]]
 - [[tasks/review-feature-flags-and-game-defaults]] — 0547 preserves the tester rule and all sale and access switches. The 24 December v27 snapshot supersedes the earlier pending console step. Publication, SDK delivery, the 0527 assessment, release and purchaser checks remain open.
+- [[tasks/verify-combined-release-and-retire-yandex-flags]] — Проверки общего выпуска и сверка правил.
+- [[tasks/make-citizenship-and-private-lobbies-permanent]] — Условия показа после удаления флага гражданства.

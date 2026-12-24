@@ -29,13 +29,15 @@ Slow-but-eventually-successful SDK init has a narrow recovery path: once `YaGame
 
 🔓 **Since task `0330` (built 2026-09-28, committed `68303d5`, not recorded as released) 📌 *2026-10-08 lint: released since — game `0.0.155`, 2026-09-29 (✔️ `68303d5` is an ancestor of tag `0.0.155`).*: a failed loader-script DOWNLOAD is retried.** Owner ruling D-1 on `0318` narrowed `0049`'s "no SDK retry" for downloads only. `src/client/SdkLoaderRetry.ts` re-inserts the loader after `onerror` at about +0.5 s and +1.5 s inside the 5 s deadline; if those fail the boot goes degraded at once (about 2 s — owner ruling D-A) and background retries continue at about +5 s / +15 s / +45 s, then stop (5 at most). Only after `onerror`, removing the failed tag first, so exactly one loader ever executes. A background success hands off to the existing late-recovery branch. The outcome is logged as `Session:SdkLoaderRetry:{Recovered|RecoveredLate|GaveUp}`. ⚠️ The inner SDK file failing after the loader's own 3 retries (trigger C) is **not** retried. See [[tasks/sdk-loader-download-retry]].
 
-🔔 **Since task `0329`, late recovery re-checks the citizenship card.** The facade exposes a once-only `whenPlatformRecoveredLate()` signal, fired after the late flags re-fetch and player recovery settle on a degraded boot; a card hidden by missing flags re-reads `citizenship_ui` and reveals only if it is really on (fail-closed kept), waiting until the player is back on the start screen. Proven by unit tests only. See [[tasks/citizenship-card-late-recovery-recheck]].
+🔔 **Before 0549, task `0329` added a late recovery check for the citizenship card.** The facade exposes a once-only `whenPlatformRecoveredLate()` signal, fired after the late flags re-fetch and player recovery settle on a degraded boot; a card hidden by missing flags re-reads `citizenship_ui` and reveals only if it is really on (fail-closed kept), waiting until the player is back on the start screen. Proven by unit tests only. See [[tasks/citizenship-card-late-recovery-recheck]].
 
 ### Experiment flags
 
 `loadExperimentFlags()` memoizes a bounded flag fetch only when the SDK exists. A no-SDK call is not treated as final, which allows late SDK recovery to fetch flags later. A hung `getFlags()` is raced against the platform deadline so later `checkExperimentFlag()` calls do not hang forever. `logExperimentEvents()` remains idempotent and logs `Experiment:{name}:{value}` only once flags exist.
 
 **0548 · 2026-12-24.** `src/core/configuration/GameFeatureFlags.ts` — `export const experiments =` supplies the eight keys to the facade. The five-second request timeout starts separately from the overall boot deadline. A missing SDK permits a later fetch. A failed or timed-out request stays cached. Six checks use the dev shortcut. Pattern offers require the loaded value even in dev, and message targeting reads a string excluded from analytics. The local citizenship switch is now true in code and still takes precedence when false. See [[tasks/centralize-game-feature-flags]].
+
+**24.12.2026 · Local candidate.** The 0548 behavior above is the baseline. Tasks 0549–0550 remove the visibility checks for `citizenship_ui`, `private_lobbies_all` and `rewarded_video` and the local card switch. The tester marker remains for SDK targeting. See [[tasks/verify-combined-release-and-retire-yandex-flags]] for pending checks.
 
 ### App chunk failure recovery
 
@@ -91,4 +93,5 @@ The dynamic import of `Main.ts` is a new network step. `Bootstrap.ts` retries a 
 - [[tasks/yandex-invite-copies-code]] — task `0380`: `FlashistFacade.copyText()` (SDK clipboard inside the click)
 - [[tasks/yandex-invite-sdk-link]] — task `0382`: `loadPortalGameUrl()`, `getInvitePayload()`, and a second payload read on late SDK recovery (`whenYandexSdkAvailable`)
 - [[tasks/one-player-message-popup]] — task `0507`, 2026-10-26: reuses the Yandex flags fetch for `player_message_targets` (no extra request); that flag is excluded from `Experiment:*` events
-- [[tasks/centralize-game-feature-flags]] — task 0548, the shared registry and the current flag checks.
+- [[tasks/centralize-game-feature-flags]] — task 0548, the shared registry and the 0548 flag checks.
+- [[tasks/verify-combined-release-and-retire-yandex-flags]] — Проверки общего выпуска и сверка правил.

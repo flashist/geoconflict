@@ -4,6 +4,8 @@
 **Status**: done (agent-closed — not owner-verified)
 **Sprint/Tag**: Sprint 11 P11 / game feature flags
 
+**Состояние после 0548 · 24.12.2026.** The catalog below records the 0548 baseline. Local changes 0549–0553 remove `citizenship_ui`, `private_lobbies_all`, `rewarded_video`, `CITIZENSHIP_CARD_ENABLED`, `CONSUME_PERMANENT_PURCHASES` and `PROFILE_LOGIN_CREATE_ENABLED`. The tester marker and pattern offer gate remain. See [[tasks/verify-combined-release-and-retire-yandex-flags]] for pending checks.
+
 ## Goal
 
 Give maintainers one place to find each switch, its default and its readers before retiring it. Preserve the existing decisions at each call site.
@@ -37,4 +39,5 @@ No live SDK, console, payment, ad, database, Docker or deployment verification. 
 ## Related
 
 - [[systems/flashist-init]] — SDK timing, flag reads and late recovery.
-- [[tasks/review-feature-flags-and-game-defaults]] — 0547 records Mark’s decisions for future versions. The 0548 catalog describes the current checks.
+- [[tasks/review-feature-flags-and-game-defaults]] — 0547 records Mark’s decisions for future versions. The 0548 catalog describes the baseline.
+- [[tasks/verify-combined-release-and-retire-yandex-flags]] — Проверки общего выпуска и сверка правил.

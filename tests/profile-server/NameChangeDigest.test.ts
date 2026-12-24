@@ -495,13 +495,14 @@ describe("formatPendingNameChangeList", () => {
 
   // Task 0322: the per-player notification cooldown means some requests never get
   // their own Telegram message, so the list must flag the rude-name filter too.
-  it("flags a name the match's rude-name filter would hide, and only that one", () => {
+  it.each(["bitch", "пизда"])("flags only %s in the pending list", (name) => {
     const list = rows(3).map((r, i) =>
-      i === 1 ? { ...r, new_display_name: "bitch" } : r,
+      i === 1 ? { ...r, new_display_name: name } : r,
     );
     const lines = formatPendingNameChangeList(3, AT, entries(list)).split("\n");
     expect(lines[1]).not.toContain("rude-name filter");
     expect(lines[2]).toMatch(/ ⚠️ rude-name filter$/);
+    expect(lines[2]).toContain(name);
     expect(lines[3]).not.toContain("rude-name filter");
   });
 

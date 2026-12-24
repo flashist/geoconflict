@@ -1,7 +1,7 @@
 # Weekend deploy-slot runbook — one window, eleven tasks, four deploys
 
 > **0552 release gate (local plan).** Historical W3 and later records describe earlier builds.
-> For 0552 use the [monitoring transition and rollback plan](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md).
+> For 0552 use the [monitoring transition and rollback plan](../tasks/done/0552-remove-profile-login-creation-switch/monitoring.md).
 > Confirm the verified 0551 release, separate approval, active replacement monitoring and a rehearsed rollback before deployment.
 > The old PAUSED/ENABLED parity row disappears. Check the build, login outcomes and creation counts.
 > A stale false cannot stop 0552. Preserve the previous configuration for rollback.

@@ -70,7 +70,11 @@ name reaches other players in multiplayer, with no client change.
 
 **2026-12-19 MSK follow-up:** `0531` on [[decisions/sprint-backlog]] is an unranked investigation of the existing other-player display filter and shared English matcher, including reuse for a configurable stop list and moderator warnings. Own-name entry, self-view, nickname change/save and stored name must be unaffected by the list. Replacement and list semantics await owner decision. Source: `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Context` and `What to build`.
 
+[[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК). Решение Марка через Lead, `ai-agents/tasks/backlog/0531-investigate-in-match-display-name-stop-list/brief.md` — `Moved from Backlog`.
+
 ## Related
+
+- [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
 
 - [[decisions/adr-115-approved-name-in-matches]] — the ADR this task carries (written by `fkit-architect`)
 - [[decisions/adr-103-identity-trust-seam]] — the funnel; ADR-115 widens its scope to a third user

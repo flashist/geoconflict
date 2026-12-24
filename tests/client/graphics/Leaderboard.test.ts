@@ -11,6 +11,7 @@ jest.mock("../../../src/client/CitizenBadge", () => ({
 
 import { PlayerType } from "../../../src/core/game/Game";
 import { Leaderboard } from "../../../src/client/graphics/layers/Leaderboard";
+import { fixProfaneUsername } from "../../../src/core/validations/username";
 
 // The mock mirrors `PlayerView.isOnSameTeam` (GameView.ts): it reads
 // `other.data.team`, so a null `other` throws `.data` on null exactly as the
@@ -49,6 +50,19 @@ function makeLeaderboard(game: unknown): Leaderboard {
 }
 
 describe("Leaderboard.updateLeaderboard", () => {
+  test("shows the local name and the other players' match names", () => {
+    const me = makePlayer("пизда", 10);
+    const other = makePlayer(fixProfaneUsername("пизда"), 5);
+    const clean = makePlayer(fixProfaneUsername("подстрахуй"), 3);
+    const leaderboard = makeLeaderboard(makeGame([me, other, clean], me));
+    leaderboard.tick();
+    expect(leaderboard.players.map((p) => p.name)).toEqual([
+      "пизда",
+      "StayClassy",
+      "подстрахуй",
+    ]);
+  });
+
   // Task 0032: myPlayer is null for a spectator or a missed spawn. The old
   // `player.isOnSameTeam(myPlayer!)` dereferenced null every 10 ticks.
   test("tick with no myPlayer does not throw and marks nobody as a teammate", () => {
