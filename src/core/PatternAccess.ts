@@ -1,3 +1,4 @@
+import { patternAccessEnabled } from "./configuration/GameFeatureFlags";
 import { z } from "zod";
 
 export const PatternNameSchema = z
@@ -25,22 +26,22 @@ export type PatternAccessPolicy = Readonly<
 
 // Pattern activation and sale availability have independent release gates.
 export const PATTERN_ACCESS_POLICY: PatternAccessPolicy = {
-  stripes_v: { kind: "free", enabled: true },
-  stripes_h: { kind: "free", enabled: true },
-  checkerboard: { kind: "free", enabled: true },
+  stripes_v: { kind: "free", enabled: patternAccessEnabled.stripes_v },
+  stripes_h: { kind: "free", enabled: patternAccessEnabled.stripes_h },
+  checkerboard: { kind: "free", enabled: patternAccessEnabled.checkerboard },
   diagonal: {
     kind: "paid",
-    enabled: true,
+    enabled: patternAccessEnabled.diagonal,
     productId: "territory_pattern_diagonal",
   },
   mountain_ridge: {
     kind: "paid",
-    enabled: true,
+    enabled: patternAccessEnabled.mountain_ridge,
     productId: "territory_pattern_mountain_ridge",
   },
   circuit_board: {
     kind: "paid",
-    enabled: true,
+    enabled: patternAccessEnabled.circuit_board,
     productId: "territory_pattern_circuit_board",
   },
 };

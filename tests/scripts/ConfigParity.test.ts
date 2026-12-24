@@ -2527,10 +2527,10 @@ describe("real tree", () => {
     expect(names(result.pipelines.client.info)).toEqual(["WEBSOCKET_URL"]);
   });
 
-  it("carries the phase-2 entries as inert — 0195's hand-off, 0220's Telegram trio, 0274's monitoring pair, 0064 Phase 2's and 0298's game value entries", () => {
+  it("carries the phase-2 entries as inert — 0195's hand-off, 0220's Telegram trio, 0274's OTLP endpoint, 0064 Phase 2's and 0298's game value entries", () => {
     // Deliberately pinned to the exact list: a phase-2 entry never suppresses a NAME finding,
     // so one appearing (or vanishing) here is a change someone must have meant. 0220 added the
-    // three Telegram variables and 0274 the OTLP endpoint + the login-creation switch —
+    // three Telegram variables and 0274 the OTLP endpoint —
     // all of whose VALUES are checked on the box. 0064 Phase 2 added the five game entries
     // (FEEDBACK_WEBHOOK_URL, STORAGE_*) that let scripts/check-config-values.mjs accept a
     // BLANK value, and 0298 a sixth (OTEL_AUTH_HEADER, owner ruling 2026-09-28 Q1); they are
@@ -2542,7 +2542,6 @@ describe("real tree", () => {
       "FEEDBACK_WEBHOOK_URL",
       "OTEL_AUTH_HEADER",
       "OTEL_EXPORTER_OTLP_ENDPOINT",
-      "PROFILE_LOGIN_CREATE_ENABLED",
       "STORAGE_ACCESS_KEY",
       "STORAGE_BUCKET",
       "STORAGE_ENDPOINT",

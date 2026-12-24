@@ -23,16 +23,11 @@ type AdCallbacks = {
 };
 
 // Bare prototype instance (the InterstitialAnalytics.test.ts pattern): the
-// constructor runs platform detection. The citizenship kill-switch snapshot is
-// set by hand.
-function makeFacade(
-  yandexGamesSDK: unknown,
-  citizenshipSurfacesSnapshot: boolean,
-): FlashistFacade {
+// constructor runs platform detection.
+function makeFacade(yandexGamesSDK: unknown): FlashistFacade {
   return Object.assign(Object.create(FlashistFacade.prototype), {
     yandexGamesSDK,
     currentYandexAccountId: () => "test-account",
-    citizenshipSurfacesSnapshot,
   }) as FlashistFacade;
 }
 
@@ -92,17 +87,17 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   it("shows ads after a known switch away from the read's paid account", async () => {
     publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
     jest.spyOn(facade, "currentYandexAccountId").mockReturnValue("B");
     await facade.showInterstitial();
     expect(sdk.adv.showFullscreenAdv).toHaveBeenCalledTimes(1);
     expect(suppressedCalls()).toHaveLength(0);
   });
 
-  it("paid + surfaces on: no ad requested, resolves false, one suppression event", async () => {
+  it("verified paid citizen: no ad requested, resolves false, one suppression event", async () => {
     publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
 
     await expect(facade.showInterstitial()).resolves.toBe(false);
 
@@ -118,7 +113,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
 
   it("fires one suppression event per suppressed request", async () => {
     publishPaidCitizenship(true, "test-account");
-    const facade = makeFacade(makeShowingSdk(), true);
+    const facade = makeFacade(makeShowingSdk());
 
     await facade.showInterstitial();
     await facade.showInterstitial();
@@ -126,19 +121,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
     expect(suppressedCalls()).toHaveLength(2);
   });
 
-  it("paid + surfaces off (kill switch): the ad is requested", async () => {
-    publishPaidCitizenship(true, "test-account");
-    const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, false);
-
-    await expect(facade.showInterstitial()).resolves.toBe(true);
-
-    expect(sdk.adv.showFullscreenAdv).toHaveBeenCalledTimes(1);
-    expect(suppressedCalls()).toHaveLength(0);
-    expect(shownCalls()).toHaveLength(1);
-  });
-
-  it("paid + snapshot never primed (bare facade): the ad is requested", async () => {
+  it("paid status without a current account does not suppress ads", async () => {
     publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
     const facade = Object.assign(Object.create(FlashistFacade.prototype), {
@@ -154,7 +137,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   it("not paid: the ad is requested", async () => {
     publishPaidCitizenship(false, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
 
     await expect(facade.showInterstitial()).resolves.toBe(true);
 
@@ -165,7 +148,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
 
   it("nothing published yet (unknown): the ad is requested", async () => {
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
 
     await expect(facade.showInterstitial()).resolves.toBe(true);
 
@@ -178,7 +161,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
     // (derivePaidCitizenship, covered in CitizenshipStatus.test.ts).
     publishPaidCitizenship(false, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
 
     await expect(facade.showInterstitial()).resolves.toBe(true);
 
@@ -188,7 +171,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
 
   it("no SDK + paid: resolves undefined, no suppression event", async () => {
     publishPaidCitizenship(true, "test-account");
-    const facade = makeFacade(undefined, true);
+    const facade = makeFacade(undefined);
 
     await expect(facade.showInterstitial()).resolves.toBeUndefined();
 
@@ -198,12 +181,10 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
   it("the check throwing fails open: the ad is requested", async () => {
     publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
-    jest
-      .spyOn(facade, "isCitizenshipSurfacesEnabledSync")
-      .mockImplementation(() => {
-        throw new Error("check failed");
-      });
+    const facade = makeFacade(sdk);
+    jest.spyOn(facade, "currentYandexAccountId").mockImplementation(() => {
+      throw new Error("check failed");
+    });
 
     await expect(facade.showInterstitial()).resolves.toBe(true);
 
@@ -222,7 +203,7 @@ describe("FlashistFacade.showInterstitial — paid-citizen gate (task 0248)", ()
     });
     publishPaidCitizenship(true, "test-account");
     const sdk = makeShowingSdk();
-    const facade = makeFacade(sdk, true);
+    const facade = makeFacade(sdk);
 
     const settled = await Promise.race([
       facade.showInterstitial(),

@@ -8,8 +8,6 @@ import { GameType } from "../../src/core/game/Game";
 
 function inputs(over: Partial<RewardedOfferInputs> = {}): RewardedOfferInputs {
   return {
-    isOfferFlagEnabled: true,
-    isCitizenshipSurfacesEnabled: true,
     isRewardedVideoAvailable: true,
     gameType: GameType.Public,
     isTutorial: false,
@@ -116,21 +114,16 @@ describe("deriveRewardedOffer", () => {
     );
   });
 
-  it("flag off, citizenship surfaces off or no SDK: hidden, and a citizen is not flagged", () => {
-    for (const over of [
-      { isOfferFlagEnabled: false },
-      { isCitizenshipSurfacesEnabled: false },
-      { isRewardedVideoAvailable: false },
-    ]) {
-      expect(deriveRewardedOffer(inputs(over))).toEqual({
-        offer: "hidden",
-        isSuppressedForCitizen: false,
-      });
-      expect(
-        deriveRewardedOffer(inputs({ ...over, citizenshipStatus: "citizen" }))
-          .isSuppressedForCitizen,
-      ).toBe(false);
-    }
+  it("no SDK: hidden, and a citizen is not flagged", () => {
+    const over = { isRewardedVideoAvailable: false };
+    expect(deriveRewardedOffer(inputs(over))).toEqual({
+      offer: "hidden",
+      isSuppressedForCitizen: false,
+    });
+    expect(
+      deriveRewardedOffer(inputs({ ...over, citizenshipStatus: "citizen" }))
+        .isSuppressedForCitizen,
+    ).toBe(false);
   });
 
   it("already claimed this match: hidden", () => {

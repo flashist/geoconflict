@@ -1,5 +1,12 @@
 # Alert delivery runbook — monitoring → operator Telegram topic
 
+> **0552 candidate only.** The metric inventory and drills below are historical. Before a
+> separate 0552 release, verify the [transition plan](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md)
+> against the active rules and panels. Rule #16 must move to a continuous independent signal
+> before the old gauge disappears. Check firing and recovery for growth, login errors and
+> missing metrics. A successful probe alone establishes reachability. For an active flood,
+> escalate for authorized rollback to 0551 and verify both creation sources.
+
 Task `0277`. Covers the alert relay on the profile/admin box, the forum-topic routing it shares with
 the name-change notifications, and the traps that make alerting fail **silently**.
 

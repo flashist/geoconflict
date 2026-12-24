@@ -18,7 +18,6 @@ import {
   TELEGRAM_CHANNEL_URL,
   VK_CHANNEL_URL,
 } from "./flashist/FlashistFacade";
-import { isPrivateLobbyRowEnabled } from "./PrivateLobbyAccess";
 import { getProductClientConfig } from "./ProductClientConfig";
 import { restartAfterProfileReadFailure } from "./ProfileReadRestart";
 import {
@@ -59,11 +58,6 @@ export class CitizenshipExplainerModal extends LitElement {
   @state()
   isVisible = false;
 
-  // Owner ruling Q3 (2026-10-06): only for a player who can see the Create
-  // Lobby button — the row's own rule, read once per show().
-  @state()
-  private showPrivateLobbyLine = false;
-
   // The error line under the popup's OWN Buy button, for its own tap only — a
   // stale card error never shows in a freshly opened popup.
   @state()
@@ -72,10 +66,6 @@ export class CitizenshipExplainerModal extends LitElement {
   // A "Log in and buy" was tapped in this showing of the popup.
   @state()
   private isGuestFlowFromThisPopup = false;
-
-  // Bumped by close(), so a show() still awaiting its checks does not open a
-  // popup that was closed meanwhile (e.g. by a match start).
-  private showGeneration = 0;
 
   // The game's dark scrollbar (task 0417's look; shared since task 0423 —
   // see DarkScrollbarStyles.ts for why it is copied into shadow roots).
@@ -292,35 +282,17 @@ export class CitizenshipExplainerModal extends LitElement {
     }
   };
 
-  /**
-   * Does nothing while the citizenship surfaces are off (kill switch, task
-   * 0236): a player who cannot see citizenship must never be told about it.
-   * `Citizenship:Explainer:Opened:*` fires only when the popup really opens.
-   */
+  private showGeneration = 0;
+
   async show(source: CitizenshipExplainerSource): Promise<void> {
     const generation = ++this.showGeneration;
-    let isSurfacesEnabled = false;
-    try {
-      isSurfacesEnabled =
-        await FlashistFacade.instance.isCitizenshipSurfacesEnabled();
-    } catch (error) {
-      // Fail closed: the popup stays shut.
-      console.warn("Citizenship explainer could not be opened:", error);
-    }
-    if (!isSurfacesEnabled || generation !== this.showGeneration) {
-      return;
-    }
-    const showPrivateLobbyLine = await isPrivateLobbyRowEnabled().catch(
-      () => false,
-    );
-    if (generation !== this.showGeneration) {
-      return;
-    }
-    this.showPrivateLobbyLine = showPrivateLobbyLine;
     this.purchaseError = false;
     this.isGuestFlowFromThisPopup = false;
     this.isVisible = true;
     this.requestUpdate();
+    // A match can close the popup before Lit renders it.
+    await this.updateComplete;
+    if (generation !== this.showGeneration) return;
     FlashistFacade.instance.logCitizenshipExplainerOpenedEvent(
       this.sourceSuffix(source),
     );
@@ -455,13 +427,9 @@ export class CitizenshipExplainerModal extends LitElement {
             <li>
               ${translateText("citizenship_explainer.benefit_name_change")}
             </li>
-            ${this.showPrivateLobbyLine
-              ? html`<li id="citizenship-explainer-benefit-private-lobby">
-                  ${translateText(
-                    "citizenship_explainer.benefit_private_lobby",
-                  )}
-                </li>`
-              : nothing}
+            <li id="citizenship-explainer-benefit-private-lobby">
+              ${translateText("citizenship_explainer.benefit_private_lobby")}
+            </li>
           </ul>
           <h4 id="citizenship-explainer-paid-only-title">
             ${translateText("citizenship_explainer.paid_only_title")}

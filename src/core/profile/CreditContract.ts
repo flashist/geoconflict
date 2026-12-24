@@ -62,7 +62,7 @@ export type CreditBatchResponse = z.infer<typeof CreditBatchResponseSchema>;
  * Find-or-create the player behind a platform identity (task 0272). The game server
  * calls this when it first learns a creditable identity — at join, on a late
  * `update_identity`, and on a reconnect — and credits by the returned `playerId`.
- * Always creates (source `game_server`), independent of any login-creation switch.
+ * The creation counter uses source `game_server`.
  * The id bound mirrors the credit item's so the same caller serializes a
  * consistent shape.
  */

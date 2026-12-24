@@ -268,7 +268,7 @@ describe("login failures — fail soft, one event each", () => {
       "Profile:Login:Failed:Unavailable",
     ],
     [
-      "503 creation_paused (S5)",
+      "503 creation_paused from a legacy server",
       503,
       { error: "creation_paused" },
       "Profile:Login:Failed:Unavailable",

@@ -49,9 +49,6 @@ function signFor(uniqueID: string): string {
 RUN("POST /v1/login (integration)", () => {
   let pool: Pool;
   let app: ReturnType<typeof createApp>;
-  // Task 0274: the SAME wiring with the creation switch OFF, so the switch is proved
-  // against a real database rather than a mocked repository.
-  let pausedApp: ReturnType<typeof createApp>;
   // Task 0340: the same wiring WITH a player-signature key, so a verified login is
   // proved end to end against a real database.
   let signingApp: ReturnType<typeof createApp>;
@@ -88,14 +85,6 @@ RUN("POST /v1/login (integration)", () => {
       undefined,
       undefined,
       { secret: SECRET },
-    );
-    pausedApp = createApp(
-      realProfileRepo(pool),
-      undefined,
-      undefined,
-      undefined,
-      { secret: SECRET },
-      { loginCreateEnabled: false },
     );
     signingApp = createApp(
       realProfileRepo(pool),
@@ -227,27 +216,18 @@ RUN("POST /v1/login (integration)", () => {
     expect(third.body.grantChecks).toEqual({ tenure: "done" });
   });
 
-  // ── The login-creation switch against a real database (task 0274, S5) ────────
-  describe("with login creation PAUSED", () => {
-    function pausedLogin(platformUserId: string) {
-      return withSupertest(pausedApp, async (agent) =>
-        agent
-          .post("/v1/login")
-          .send({ platform: "yandex_games", platformUserId }),
-      );
-    }
-
-    test("an existing player still logs in and gets a working token — pausing creation is not an outage", async () => {
+  describe("profile reuse", () => {
+    test("an existing player still logs in and gets a working token", async () => {
       const first = await login("zz0274-existing");
       expect(first.status).toBe(200);
       const before = await countPlayers();
 
-      const again = await pausedLogin("zz0274-existing");
+      const again = await login("zz0274-existing");
       expect(again.status).toBe(200);
       expect(again.body.created).toBe(false);
       expect(await countPlayers()).toBe(before);
 
-      const profile = await withSupertest(pausedApp, async (agent) =>
+      const profile = await withSupertest(app, async (agent) =>
         agent
           .get("/v1/profile")
           .set("Authorization", `Bearer ${again.body.session.token}`),
@@ -255,35 +235,37 @@ RUN("POST /v1/login (integration)", () => {
       expect(profile.status).toBe(200);
     });
 
-    test("an unknown id is 503 creation_paused and the player table does NOT grow", async () => {
+    test("a new id creates one player and one identity", async () => {
       const before = await countPlayers();
-      const res = await pausedLogin("zz0274-never-seen");
-      expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: "creation_paused" });
-      expect(await countPlayers()).toBe(before);
+      const res = await login("zz0274-never-seen");
+      expect(res.status).toBe(200);
+      expect(res.body.created).toBe(true);
+      expect(await countPlayers()).toBe(before + 1);
       const identities = await pool.query(
         `SELECT count(*)::int AS n FROM player_identities
          WHERE platform_user_id = $1`,
         ["zz0274-never-seen"],
       );
-      expect(identities.rows[0].n).toBe(0);
+      expect(identities.rows[0].n).toBe(1);
       expect(await countOrphanPlayers(pool)).toBe(0);
     });
 
-    test("a repeated refusal stays a refusal — nothing accumulates", async () => {
+    test("five logins for one id create exactly one player", async () => {
       const before = await countPlayers();
       for (let i = 0; i < 5; i++) {
-        expect((await pausedLogin("zz0274-flood")).status).toBe(503);
+        const res = await login("zz0274-flood");
+        expect(res.status).toBe(200);
+        expect(res.body.created).toBe(i === 0);
       }
-      expect(await countPlayers()).toBe(before);
+      expect(await countPlayers()).toBe(before + 1);
     });
 
-    test("the INTERNAL game-server resolve still creates while login is paused — a real match stays creditable", async () => {
+    test("internal resolve creates a player reused by login", async () => {
       const original = process.env.PROFILE_INTERNAL_TOKEN;
       process.env.PROFILE_INTERNAL_TOKEN = TOKEN;
       try {
         const before = await countPlayers();
-        const res = await withSupertest(pausedApp, async (agent) =>
+        const res = await withSupertest(app, async (agent) =>
           agent
             .post("/internal/v1/players/resolve")
             .set("Authorization", `Bearer ${TOKEN}`)
@@ -295,10 +277,9 @@ RUN("POST /v1/login (integration)", () => {
         expect(res.status).toBe(200);
         expect(await countPlayers()).toBe(before + 1);
         expect(await countOrphanPlayers(pool)).toBe(0);
-        // ...and that player can now log in even while creation is paused.
-        const login = await pausedLogin("zz0274-game-server");
-        expect(login.status).toBe(200);
-        expect(login.body.created).toBe(false);
+        const result = await login("zz0274-game-server");
+        expect(result.status).toBe(200);
+        expect(result.body.created).toBe(false);
       } finally {
         process.env.PROFILE_INTERNAL_TOKEN = original;
       }

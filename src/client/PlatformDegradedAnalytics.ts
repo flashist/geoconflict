@@ -1,6 +1,6 @@
 // Session:PlatformDegraded:{Cause} (task 0328): why the Yandex platform is
 // degraded (SDK, player or flags missing) on this page load, and whether the
-// load follows a match exit. Only missing flags hide the citizenship card. Pure helpers only — FlashistFacade records the state and logs the event.
+// load follows a match exit. Pure helpers only — FlashistFacade records the state and logs the event.
 
 /**
  * Closed list — the only strings ever appended to the event prefix. Checked in

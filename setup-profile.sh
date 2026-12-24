@@ -56,14 +56,6 @@
 #                                here. Persisted on the box; blank on a redeploy = reuse the
 #                                persisted value (0220). Empty = NO metrics, so NO alert can
 #                                ever fire (the value report says so).
-#   PROFILE_LOGIN_CREATE_ENABLED — 'false' pauses creating players at POST /v1/login; an
-#                                existing player still logs in, a new platform id gets 503
-#                                creation_paused (task 0274). Blank/unset/anything else =
-#                                ENABLED (owner ruling D3 — fail OPEN, so a typo can never be
-#                                a silent outage). Persisted on the box, so a redeploy during
-#                                an incident does not quietly resume creating players.
-#                                ⚠️ `docker compose restart` does NOT re-read env_file —
-#                                flipping it needs `up -d --force-recreate`.
 #
 # What this script does:
 #   1. Ensures a swapfile exists (low-RAM VPS OOM cushion)
@@ -776,14 +768,8 @@ persist_or_reuse_secret TELEGRAM_PROXY_URL        "$PROFILE_DIR/.telegram_proxy_
 # persisted — an empty key would 503 every login. Persist-or-reuse keeps sessions alive across
 # redeploys; rotating is deliberate (supply a new value, or rm the file and redeploy).
 persist_or_reuse_secret PROFILE_SESSION_SECRET    "$PROFILE_DIR/.session_secret" generate
-# Monitoring + the creation switch (task 0274). NEITHER is a secret — but both get the SAME
-# persist-or-reuse treatment, and for the same reason 0195/0220 exists: a deploy from a machine
-# that does not carry the value must not silently change the box's behaviour. For the endpoint
-# that would mean turning metrics (and therefore every alert) off; for the switch it would mean
-# a redeploy mid-incident quietly resuming player creation. Never `generate` mode: an endpoint
-# and a boolean cannot be minted. To clear either, rm its persist file on the box and redeploy.
+# A blank redeploy must preserve telemetry or every alert would go silent.
 persist_or_reuse_secret OTEL_EXPORTER_OTLP_ENDPOINT  "$PROFILE_DIR/.otel_endpoint"
-persist_or_reuse_secret PROFILE_LOGIN_CREATE_ENABLED "$PROFILE_DIR/.login_create_enabled"
 # Forum topic routing + the alert webhook secret (task 0277). Same persist-or-reuse
 # treatment, same 0195/0220 reason: a deploy from a machine that does not carry the
 # value must not silently change the box's behaviour — here that would mean alerts
@@ -829,7 +815,6 @@ FEEDBACK_TELEGRAM_CHAT_ID=${FEEDBACK_TELEGRAM_CHAT_ID:-}
 TELEGRAM_PROXY_URL=${TELEGRAM_PROXY_URL:-}
 PROFILE_SESSION_SECRET=${PROFILE_SESSION_SECRET:-}
 OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-PROFILE_LOGIN_CREATE_ENABLED=${PROFILE_LOGIN_CREATE_ENABLED:-}
 TELEGRAM_TOPIC_ALERTS=${TELEGRAM_TOPIC_ALERTS:-}
 TELEGRAM_TOPIC_NAME_CHANGES=${TELEGRAM_TOPIC_NAME_CHANGES:-}
 PROFILE_ALERT_WEBHOOK_TOKEN=${PROFILE_ALERT_WEBHOOK_TOKEN:-}
@@ -983,18 +968,6 @@ report_config_values() {
     else
         echo "  OPTIONAL OTEL_EXPORTER_OTLP_ENDPOINT — empty: the profile API exports NO metrics, so no alert can fire (task 0274)"; n_opt=$((n_opt+1))
     fi
-    # PROFILE_LOGIN_CREATE_ENABLED (0274, owner ruling D3) — the login-creation switch. Its
-    # state is printed on EVERY deploy: a paused box that nobody remembers pausing looks
-    # exactly like a broken box. An unrecognised value is a FINDING because the server leaves
-    # creation ENABLED (fail open) — i.e. the operator's intent was NOT applied.
-    case "$(printf '%s' "${PROFILE_LOGIN_CREATE_ENABLED:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
-        '' | true)
-            echo "  OK       PROFILE_LOGIN_CREATE_ENABLED — login creation ENABLED (normal)"; n_ok=$((n_ok+1)) ;;
-        false)
-            echo "  PAUSED   PROFILE_LOGIN_CREATE_ENABLED — login creation is PAUSED: existing players still log in, a NEW platform id gets 503 creation_paused. Set it to 'true' (or rm ${PROFILE_DIR:-/opt/profile}/.login_create_enabled) and redeploy to resume."; n_ok=$((n_ok+1)) ;;
-        *)
-            echo "  FINDING  PROFILE_LOGIN_CREATE_ENABLED — not 'true' or 'false': the server leaves login creation ENABLED (src/profile-server/LoginCreationSwitch.ts). If you meant to pause, the pause did NOT happen."; n_find=$((n_find+1)) ;;
-    esac
     # DATABASE_URL / POSTGRES_* are not checked: non-empty is already fail-closed above, and
     # any other check would have to touch the value.
     echo "Value parity: $n_find finding(s), $n_opt optional, $n_ok ok — report-only, deploy continues."

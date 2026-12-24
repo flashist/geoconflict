@@ -87,7 +87,6 @@ const ALLOWED_ATTRIBUTE_KEYS: Record<string, readonly string[]> = {
   "geoconflict.profile.process.cpu.usage": [],
   "geoconflict.profile.process.memory.rss": [],
   "geoconflict.profile.process.memory.heap.used": [],
-  "geoconflict.profile.login.create_enabled": [],
 };
 
 type Collected = {
@@ -153,13 +152,11 @@ function makeHandle(
   overrides: {
     waitingCount?: number;
     estimate?: () => Promise<number>;
-    loginCreateEnabled?: boolean;
   } = {},
 ): ProfileMetricsHandle {
   return createProfileMetrics(harness.meter, {
     pool: { waitingCount: overrides.waitingCount ?? 0 },
     countPlayersEstimate: overrides.estimate ?? (() => Promise.resolve(1234)),
-    loginCreateEnabled: overrides.loginCreateEnabled ?? true,
   });
 }
 
@@ -181,7 +178,9 @@ describe("createProfileMetrics", () => {
     handle = makeHandle(harness);
     handle.metrics.loginRequest("yandex_games", "created");
     handle.metrics.loginRequest("yandex_games", "existing");
-    handle.metrics.loginRequest("yandex_games", "creation_paused");
+    handle.metrics.loginRequest("unknown", "session_unavailable");
+    handle.metrics.loginRequest("unknown", "bad_request");
+    handle.metrics.loginRequest("yandex_games", "error");
     handle.metrics.playerCreated("yandex_games", "login");
     handle.metrics.playerCreated("yandex_games", "game_server");
     handle.metrics.sessionRejected("expired");
@@ -199,7 +198,13 @@ describe("createProfileMetrics", () => {
     const logins = find(collected, "geoconflict.profile.login.requests");
     expect(
       logins.dataPoints.map((point) => point.attributes.outcome).sort(),
-    ).toEqual(["created", "creation_paused", "existing"]);
+    ).toEqual([
+      "bad_request",
+      "created",
+      "error",
+      "existing",
+      "session_unavailable",
+    ]);
     const created = find(collected, "geoconflict.profile.players.created");
     expect(
       created.dataPoints.map((point) => point.attributes.source).sort(),
@@ -470,27 +475,6 @@ describe("createProfileMetrics", () => {
     expect(gauge.dataPoints[0].value).toBe(7);
   });
 
-  test("create_enabled is 1 when login creation is on and 0 when it is paused", async () => {
-    handle = makeHandle(harness, { loginCreateEnabled: true });
-    expect(
-      find(await harness.collect(), "geoconflict.profile.login.create_enabled")
-        .dataPoints[0].value,
-    ).toBe(1);
-    handle.stop();
-
-    const paused = new Harness();
-    const pausedHandle = createProfileMetrics(paused.meter, {
-      pool: { waitingCount: 0 },
-      countPlayersEstimate: () => Promise.resolve(0),
-      loginCreateEnabled: false,
-    });
-    expect(
-      find(await paused.collect(), "geoconflict.profile.login.create_enabled")
-        .dataPoints[0].value,
-    ).toBe(0);
-    pausedHandle.stop();
-    await paused.shutdown();
-  });
 
   test("process gauges mirror the game server's shape (cpu is a 0–1 ratio, memory is bytes)", async () => {
     handle = makeHandle(harness);
@@ -646,7 +630,6 @@ describe("startProfileTelemetry", () => {
       {
         pool: { waitingCount: 0 },
         countPlayersEstimate: () => Promise.resolve(0),
-        loginCreateEnabled: true,
       },
     );
     expect(metrics).toBe(noopProfileMetrics);

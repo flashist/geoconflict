@@ -24,8 +24,6 @@ import { PublicPlayerProfileSchema } from "./PlayerProfile";
  *   400 bad_request                                     — body fails this schema / malformed JSON
  *   401 session_expired | session_invalid               — Bearer routes (never login itself)
  *   503 session_unavailable                             — no usable PROFILE_SESSION_SECRET
- *   503 creation_paused                                 — the login-creation switch is OFF and this
- *                                                         platform id has no player yet (task 0274)
  *   500 internal_error
  */
 
@@ -78,19 +76,12 @@ export const SESSION_ERROR_CODES = [
 export type SessionErrorCode = (typeof SESSION_ERROR_CODES)[number];
 
 /**
- * Every `error` value `POST /v1/login` itself can answer (task 0274, S5). The 401
+ * Every current `error` value `POST /v1/login` itself can answer. The 401
  * session codes are NOT here: login mints a token, it never consumes one — they
  * belong to the Bearer routes and stay in SESSION_ERROR_CODES.
- *
- * `creation_paused` is the login-creation switch's 503: the operator has paused
- * creating players and this platform id has no player yet. It is a TEMPORARY refusal
- * of a NEW player, not an error the client can fix — task 0273's client already
- * treats any 503 from login as fail-soft with no retry, so nothing on the client
- * side has to change for it.
  */
 export const LOGIN_ERROR_CODES = [
   "bad_request",
-  "creation_paused",
   "session_unavailable",
   "internal_error",
 ] as const;

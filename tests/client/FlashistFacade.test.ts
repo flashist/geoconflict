@@ -497,164 +497,7 @@ describe("FlashistFacade.whenPaymentsCatalogSettled (task 0018)", () => {
   });
 });
 
-// Task 0236 — the citizenship kill switch's own helper. Every other suite mocks
-// the facade module wholesale, so this is the only place the real composition,
-// the real sync-snapshot field default, and the real re-prime are exercised.
-describe("FlashistFacade citizenship kill switch (task 0236)", () => {
-  /** Bare-prototype facade; class fields are NOT initialized (see makeFacade). */
-  function makeCitizenshipFacade(
-    overrides: Record<string, unknown> = {},
-  ): FlashistFacade {
-    return Object.assign(Object.create(FlashistFacade.prototype), {
-      yandexInitPromise: Promise.resolve(),
-      ...overrides,
-    }) as FlashistFacade;
-  }
-
-  const prime = (facade: FlashistFacade): void =>
-    (
-      facade as unknown as { primeCitizenshipSurfacesSnapshot(): void }
-    ).primeCitizenshipSurfacesSnapshot();
-
-  const launchFlag = flashistConstants.features;
-  let originalLaunchFlag: boolean;
-
-  beforeEach(() => {
-    originalLaunchFlag = launchFlag.CITIZENSHIP_CARD_ENABLED;
-  });
-
-  afterEach(() => {
-    // The constant is module-global and shared with every other suite.
-    launchFlag.CITIZENSHIP_CARD_ENABLED = originalLaunchFlag;
-  });
-
-  describe("layer 1 is absolute (owner ruling 2026-08-21)", () => {
-    it("short-circuits WITHOUT reading the remote flag when the launch flag is off", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = false;
-      const isCitizenshipUiEnabled = jest.fn().mockResolvedValue(true);
-      const facade = makeCitizenshipFacade({ isCitizenshipUiEnabled });
-
-      await expect(facade.isCitizenshipSurfacesEnabled()).resolves.toBe(false);
-      // The absoluteness guarantee is that the remote read never HAPPENS —
-      // not merely that the result is false. This is what keeps layer 1 ahead
-      // of checkExperimentFlag()'s GAME_ENV === "dev" bypass.
-      expect(isCitizenshipUiEnabled).not.toHaveBeenCalled();
-    });
-
-    it("reads the remote flag only once the launch flag is on", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      const isCitizenshipUiEnabled = jest.fn().mockResolvedValue(false);
-      const facade = makeCitizenshipFacade({ isCitizenshipUiEnabled });
-
-      await expect(facade.isCitizenshipSurfacesEnabled()).resolves.toBe(false);
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(1);
-    });
-
-    it("is enabled only when BOTH layers say yes", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      const facade = makeCitizenshipFacade({
-        isCitizenshipUiEnabled: jest.fn().mockResolvedValue(true),
-      });
-
-      await expect(facade.isCitizenshipSurfacesEnabled()).resolves.toBe(true);
-    });
-  });
-
-  describe("the sync snapshot", () => {
-    it("is false BEFORE priming — the real field default, fail-closed", () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      const facade = makeCitizenshipFacade({
-        isCitizenshipUiEnabled: jest.fn().mockResolvedValue(true),
-      });
-
-      // Not mocked: this is the actual getter reading the actual field.
-      expect(facade.isCitizenshipSurfacesEnabledSync()).toBe(false);
-    });
-
-    it("is true after priming resolves", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      const facade = makeCitizenshipFacade({
-        isCitizenshipUiEnabled: jest.fn().mockResolvedValue(true),
-      });
-
-      prime(facade);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(facade.isCitizenshipSurfacesEnabledSync()).toBe(true);
-    });
-
-    it("stays false when the remote flag is off", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      const facade = makeCitizenshipFacade({
-        isCitizenshipUiEnabled: jest.fn().mockResolvedValue(false),
-      });
-
-      prime(facade);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(facade.isCitizenshipSurfacesEnabledSync()).toBe(false);
-    });
-  });
-
-  // R1: a degraded boot primes against no-SDK flags (false); when the SDK
-  // recovers, the async helper flips to true, so the snapshot MUST be re-primed
-  // or the badge stays hidden for the whole session while the inbox opens.
-  describe("late-SDK recovery re-primes the snapshot (review R1)", () => {
-    it("refreshes a stale false once the real flags arrive", async () => {
-      launchFlag.CITIZENSHIP_CARD_ENABLED = true;
-      // Degraded boot: no SDK, so the remote read reports false.
-      const isCitizenshipUiEnabled = jest.fn().mockResolvedValue(false);
-      const facade = makeCitizenshipFacade({ isCitizenshipUiEnabled });
-
-      prime(facade);
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(facade.isCitizenshipSurfacesEnabledSync()).toBe(false);
-
-      // SDK recovers; the real flags now say enabled.
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      prime(facade);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(facade.isCitizenshipSurfacesEnabledSync()).toBe(true);
-    });
-
-    it("is actually called from the late-SDK recovery site", async () => {
-      const primeSpy = jest.fn();
-      const facade = makeCitizenshipFacade({
-        yaGamesAvailable: false,
-        // Stub the sibling recoveries so this test only asserts the wiring.
-        initExperimentFlags: jest.fn().mockResolvedValue(undefined),
-        initPayments: jest.fn().mockResolvedValue(undefined),
-        yandexGamesReadyCallback: jest.fn(),
-        primeCitizenshipSurfacesSnapshot: primeSpy,
-      });
-      (
-        window as unknown as { flashist_sdkScriptReadyPromise: Promise<void> }
-      ).flashist_sdkScriptReadyPromise = Promise.resolve();
-      (window as unknown as { YaGames: unknown }).YaGames = {
-        init: jest.fn().mockResolvedValue({ getFlags: jest.fn() }),
-      };
-
-      try {
-        await (
-          facade as unknown as { yandexSdkInit(): Promise<void> }
-        ).yandexSdkInit();
-        // The guarantee: the snapshot is re-primed alongside the four sibling
-        // recoveries at that site, not left behind by them.
-        expect(primeSpy).toHaveBeenCalled();
-      } finally {
-        delete (window as unknown as { YaGames?: unknown }).YaGames;
-      }
-    });
-  });
-});
-
-// Tasks 0302/0354: the private_lobbies_all everyone-flag and the tester marker.
-describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/0354)", () => {
+describe("FlashistFacade tester marker and experiment flags", () => {
   const TESTER_KEY = "geoconflict_tester";
 
   function makeFlagsFacade(getFlags: jest.Mock): FlashistFacade {
@@ -782,10 +625,12 @@ describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/03
   it("keeps purchase UI off after a failed SDK flag read even for a tester in dev", async () => {
     localStorage.setItem(TESTER_KEY, "1");
     process.env.GAME_ENV = "dev";
-    const facade = makeFlagsFacade(
-      jest.fn().mockRejectedValue(new Error("offline")),
-    );
-    await fetchFlags(facade);
+    const getFlags = jest.fn().mockRejectedValue(new Error("offline"));
+    const facade = makeFlagsFacade(getFlags);
+    await facade.getPlayerMessageTargetsFlagValue();
+    await facade.getPlayerMessageTargetsFlagValue();
+    expect(getFlags).toHaveBeenCalledTimes(1);
+    expect(await facade.isVkLinkEnabled()).toBe(true);
     expect(facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(false);
   });
 
@@ -796,7 +641,6 @@ describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/03
     Object.assign(facade, {
       yaGamesAvailable: true,
       yandexSdkPlayerObject: {},
-      citizenshipSurfacesSnapshot: true,
     });
     jest.spyOn(FlashistFacade, "instance", "get").mockReturnValue(facade);
     const catalog = jest
@@ -818,11 +662,6 @@ describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/03
     }
     expect(getProductCatalogPrice("citizenship")).toBe("499 YAN");
     flag.mockReturnValue(true);
-    const citizenship = jest
-      .spyOn(facade, "isCitizenshipSurfacesEnabledSync")
-      .mockReturnValue(false);
-    expect(canShowPatternOffers()).toBe(false);
-    citizenship.mockReturnValue(true);
     const degraded = jest
       .spyOn(facade, "isYandexDegraded")
       .mockReturnValue(true);
@@ -862,44 +701,6 @@ describe("FlashistFacade private_lobbies_all flag + tester marker (tasks 0302/03
     });
 
     expect(isTesterMarkerSet()).toBe(false);
-  });
-
-  it("isPrivateLobbiesForEveryoneEnabled is true only for exactly private_lobbies_all=enabled", async () => {
-    await expect(
-      makeCheckFacade({
-        private_lobbies_all: "enabled",
-      }).isPrivateLobbiesForEveryoneEnabled(),
-    ).resolves.toBe(true);
-    for (const value of ["", "disabled", "Enabled"]) {
-      await expect(
-        makeCheckFacade({
-          private_lobbies_all: value,
-        }).isPrivateLobbiesForEveryoneEnabled(),
-      ).resolves.toBe(false);
-    }
-    // Missing, or a different flag being on, never turns this one on.
-    await expect(
-      makeCheckFacade({}).isPrivateLobbiesForEveryoneEnabled(),
-    ).resolves.toBe(false);
-    await expect(
-      makeCheckFacade({
-        citizenship_ui: "enabled",
-      }).isPrivateLobbiesForEveryoneEnabled(),
-    ).resolves.toBe(false);
-  });
-
-  it("the old private_lobbies flag no longer counts (a leftover console value shows nothing)", async () => {
-    await expect(
-      makeCheckFacade({
-        private_lobbies: "enabled",
-      }).isPrivateLobbiesForEveryoneEnabled(),
-    ).resolves.toBe(false);
-  });
-
-  it("isPrivateLobbiesForEveryoneEnabled is false when the flags are missing (degraded boot / non-Yandex page)", async () => {
-    await expect(
-      makeCheckFacade(undefined).isPrivateLobbiesForEveryoneEnabled(),
-    ).resolves.toBe(false);
   });
 
   it("logLockedFeatureTapEvent sends LockedFeature:Tap:{featureId}", () => {
@@ -985,8 +786,7 @@ describe("FlashistFacade citizenship explainer events (task 0301)", () => {
   });
 });
 
-// Task 0329: the late-recovery signal the citizenship card re-checks its gate
-// on. Drives the real yandexSdkInit() recovery branch on a bare facade.
+// Exercise the late-recovery signal through the real yandexSdkInit() branch.
 describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
   type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
   function deferred<T>(): Deferred<T> {
@@ -1024,7 +824,6 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
       // Sibling recoveries at the same site, stubbed: this suite is the signal.
       initPayments: jest.fn().mockResolvedValue(undefined),
       yandexGamesReadyCallback: jest.fn(),
-      primeCitizenshipSurfacesSnapshot: jest.fn(),
     }) as FlashistFacade;
   }
 
@@ -1053,7 +852,7 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
   });
 
   it("resolves on a late recovery, for a waiter added before and one added after", async () => {
-    const getFlags = jest.fn().mockResolvedValue({ citizenship_ui: "enabled" });
+    const getFlags = jest.fn().mockResolvedValue({ vk_link: "enabled" });
     const getPlayer = jest.fn().mockResolvedValue(guest);
     const facade = makeRecoveryFacade({
       playerInitResultPromise: Promise.resolve(),
@@ -1075,7 +874,7 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
   it("never resolves on the normal path (stage 2 had not run yet)", async () => {
     const facade = makeRecoveryFacade({
       playerInitResultPromise: undefined,
-      getFlags: jest.fn().mockResolvedValue({ citizenship_ui: "enabled" }),
+      getFlags: jest.fn().mockResolvedValue({ vk_link: "enabled" }),
       getPlayer: jest.fn().mockResolvedValue(guest),
     });
     const waiter = track(facade.whenPlatformRecoveredLate());
@@ -1106,7 +905,7 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
     const player = deferred<unknown>();
     const facade = makeRecoveryFacade({
       playerInitResultPromise: Promise.resolve(),
-      getFlags: jest.fn().mockResolvedValue({ citizenship_ui: "enabled" }),
+      getFlags: jest.fn().mockResolvedValue({ vk_link: "enabled" }),
       getPlayer: jest.fn().mockReturnValue(player.promise),
     });
     const waiter = track(facade.whenPlatformRecoveredLate());
@@ -1123,7 +922,7 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
   it("stops waiting for a hung getPlayer() at the 5 s shared deadline", async () => {
     const facade = makeRecoveryFacade({
       playerInitResultPromise: Promise.resolve(),
-      getFlags: jest.fn().mockResolvedValue({ citizenship_ui: "enabled" }),
+      getFlags: jest.fn().mockResolvedValue({ vk_link: "enabled" }),
       getPlayer: jest.fn().mockReturnValue(new Promise(() => {})),
     });
     const waiter = track(facade.whenPlatformRecoveredLate());
@@ -1137,7 +936,7 @@ describe("FlashistFacade.whenPlatformRecoveredLate (task 0329)", () => {
   });
 
   it("calls getFlags() exactly once across the recovery branch", async () => {
-    const getFlags = jest.fn().mockResolvedValue({ citizenship_ui: "enabled" });
+    const getFlags = jest.fn().mockResolvedValue({ vk_link: "enabled" });
     const facade = makeRecoveryFacade({
       playerInitResultPromise: Promise.resolve(),
       getFlags,
@@ -1213,7 +1012,6 @@ describe("FlashistFacade.whenYandexAuthorizedLate (task 0397)", () => {
       loadExperimentFlags: jest.fn().mockResolvedValue(undefined),
       initPayments: jest.fn().mockResolvedValue(undefined),
       logExperimentEvents: jest.fn(),
-      primeCitizenshipSurfacesSnapshot: jest.fn(),
       logYandexLoginStatusEvent: jest.fn(),
       scheduleYandexLoginStatusEvent: jest.fn(),
       getLanguageCode: jest.fn().mockResolvedValue("ru"),
@@ -1347,7 +1145,7 @@ describe("FlashistFacade.whenYandexAuthorizedLate (task 0397)", () => {
       ).flashist_sdkScriptReadyPromise = Promise.resolve();
       (window as unknown as { YaGames: unknown }).YaGames = {
         init: jest.fn().mockResolvedValue({
-          getFlags: jest.fn().mockResolvedValue({ citizenship_ui: "enabled" }),
+          getFlags: jest.fn().mockResolvedValue({ vk_link: "enabled" }),
           getPlayer: options.getPlayer,
         }),
       };
@@ -1361,7 +1159,6 @@ describe("FlashistFacade.whenYandexAuthorizedLate (task 0397)", () => {
         hasLoggedExperimentEvents: true,
         initPayments: jest.fn().mockResolvedValue(undefined),
         yandexGamesReadyCallback: jest.fn(),
-        primeCitizenshipSurfacesSnapshot: jest.fn(),
       }) as TestFacade;
     }
 
@@ -2029,7 +1826,6 @@ describe("FlashistFacade portal link and invite payload (task 0382)", () => {
         initExperimentFlags: jest.fn().mockResolvedValue(undefined),
         initPayments: jest.fn().mockResolvedValue(undefined),
         yandexGamesReadyCallback: jest.fn(),
-        primeCitizenshipSurfacesSnapshot: jest.fn(),
       }) as FlashistFacade;
       jest.spyOn(console, "log").mockImplementation(() => {});
 
@@ -2094,7 +1890,7 @@ describe("FlashistFacade player_message_targets flag (task 0507)", () => {
   it("returns undefined when the flag is unset", async () => {
     const facade = makeFlagsFacade({
       yandexGamesSDK: {},
-      yandexExperimentFlags: { citizenship_ui: "enabled" },
+      yandexExperimentFlags: { vk_link: "enabled" },
     });
     await expect(
       facade.getPlayerMessageTargetsFlagValue(),
@@ -2134,7 +1930,7 @@ describe("FlashistFacade player_message_targets flag (task 0507)", () => {
     const facade = Object.assign(Object.create(FlashistFacade.prototype), {
       yandexExperimentFlags: {
         player_message_targets: "SecretName",
-        citizenship_ui: "enabled",
+        vk_link: "enabled",
       },
       hasLoggedExperimentEvents: false,
       logExperimentEvent,
@@ -2144,9 +1940,7 @@ describe("FlashistFacade player_message_targets flag (task 0507)", () => {
       facade as unknown as { logExperimentEvents(): void }
     ).logExperimentEvents();
 
-    expect(logExperimentEvent.mock.calls).toEqual([
-      ["citizenship_ui", "enabled"],
-    ]);
+    expect(logExperimentEvent.mock.calls).toEqual([["vk_link", "enabled"]]);
     expect(JSON.stringify(logExperimentEvent.mock.calls)).not.toContain(
       "SecretName",
     );

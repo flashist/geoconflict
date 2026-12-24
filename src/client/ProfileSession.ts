@@ -35,6 +35,7 @@
 // (ProfileReadRestart.ts). Neither ever fires on its own.
 
 import { getServerConfigFromClient } from "../core/configuration/ConfigLoader";
+import { accountGeneration, onYandexAccountChanged } from "./YandexAccount";
 import {
   LoginResponseSchema,
   SIGNATURE_MAX,
@@ -73,6 +74,8 @@ export type ProfileFetchResult =
   | { kind: "network_error" };
 
 export interface ProfileFetchOptions {
+  /** A deferred action must never use a different player's session. */
+  expectedAccountId?: string;
   method?: string;
   /** Already-serialized JSON body. `Content-Type` is set automatically. */
   body?: string;
@@ -89,6 +92,11 @@ let session: Session | null = null;
 /** [D3] Set by the first failed login; only a fresh page load clears it. */
 let loginFailed = false;
 let inflight: Promise<Session | null> | null = null;
+onYandexAccountChanged(() => {
+  inflight = null;
+  session = null;
+  outcome = null;
+});
 /**
  * The last successful login's outcome. Written and cleared together with
  * `session`, so it can never describe an account we no longer hold a token for —
@@ -140,11 +148,12 @@ export function ensureSessionWithAccount(): Promise<Session | null> {
 }
 
 async function resolveSession(): Promise<Session | null> {
+  const owner = accountGeneration();
   if (!(await FlashistFacade.instance.isYandexAuthorized())) {
     return null;
   }
   const yandexId = await FlashistFacade.instance.getYandexUniqueId();
-  if (yandexId === null) {
+  if (yandexId === null || owner !== accountGeneration()) {
     return null;
   }
   if (session !== null) {
@@ -159,7 +168,7 @@ async function resolveSession(): Promise<Session | null> {
     return null;
   }
   const base = await resolveApiBase();
-  if (base === null) {
+  if (base === null || owner !== accountGeneration()) {
     return null;
   }
   return await login(base, yandexId);
@@ -185,8 +194,11 @@ type LoginAttempt =
   | { kind: "error" };
 
 async function login(base: string, yandexId: string): Promise<Session | null> {
+  const owner = accountGeneration();
   const signature = await takeSignature();
+  if (owner !== accountGeneration()) return null;
   const attempt = await postLogin(base, yandexId, signature);
+  if (owner !== accountGeneration()) return null;
   if (attempt.kind !== "ok") {
     loginFailed = true;
     // No `outcome = null` here on purpose: login() is only ever reached with
@@ -277,7 +289,7 @@ async function postLogin(
       signal: controller.signal,
     });
     // Any 503 is fail-soft and indistinguishable to the client: today
-    // `session_unavailable`, later S5's `creation_paused`.
+    // `session_unavailable` or a legacy server response.
     if (response.status === 503) {
       return { kind: "unavailable" };
     }
@@ -335,20 +347,32 @@ export async function profileFetch(
   path: string,
   options: ProfileFetchOptions,
 ): Promise<ProfileFetchResult> {
+  const owner = accountGeneration();
   const base = await resolveApiBase();
   if (base === null) {
     return { kind: "unconfigured" };
   }
+  if (owner !== accountGeneration()) return { kind: "no_session" };
   let requestSession = await ensureSessionWithAccount();
-  if (requestSession === null) {
+  if (
+    owner !== accountGeneration() ||
+    requestSession === null ||
+    (options.expectedAccountId !== undefined &&
+      options.expectedAccountId !== requestSession.yandexId)
+  ) {
     return { kind: "no_session" };
   }
   const first = await send(base, path, options, requestSession);
   if (first.kind !== "response" || first.response.status !== 401) {
     return first;
   }
+  if (owner !== accountGeneration()) return first;
   const refreshed = await relogin(requestSession.token);
-  if (refreshed === null || refreshed.yandexId !== requestSession.yandexId) {
+  if (
+    owner !== accountGeneration() ||
+    refreshed === null ||
+    refreshed.yandexId !== requestSession.yandexId
+  ) {
     // Nothing left to retry with — hand the 401 back so the caller degrades the
     // same way it would for any other rejection.
     return first;
@@ -402,8 +426,8 @@ export function heldSessionTokenFor(yandexId: string): string | null {
  * 0253's launch grant. Null when there is no session. Never exposes the token.
  */
 export async function getLoginOutcome(): Promise<LoginOutcome | null> {
-  await ensureSession();
-  return outcome;
+  const resolved = await ensureSessionWithAccount();
+  return resolved !== null && resolved === session ? outcome : null;
 }
 
 /** Mirrors Bootstrap.ts:62 — a good boot forgets the latch. Storage may throw. */

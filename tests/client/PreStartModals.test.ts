@@ -23,13 +23,9 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   flashist_logEventAnalytics: jest.fn(),
   FlashistFacade: {
     instance: {
-      isCitizenshipSurfacesEnabled: jest.fn().mockResolvedValue(true),
       logCitizenshipExplainerOpenedEvent: jest.fn(),
     },
   },
-}));
-jest.mock("../../src/client/PrivateLobbyAccess", () => ({
-  isPrivateLobbyRowEnabled: jest.fn().mockResolvedValue(false),
 }));
 
 import { CitizenshipExplainerModal } from "../../src/client/CitizenshipExplainerModal";

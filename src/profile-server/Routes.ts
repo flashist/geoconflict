@@ -160,14 +160,12 @@ const PATTERN_AUTHORIZATION_BUDGET_MS = 500;
  * The repository surface the routes depend on (structural — eases mocking).
  * Server.ts binds it over PlayerProfileRepository + PlayerIdentityRepository.
  * Everything is keyed by the INTERNAL player id (task 0270, ADR-113) except the
- * two identity lookups, which are the only way in from a platform id.
+ * platform identity lookups.
  *
  * ⚠️ `findPlayerByIdentity` is no longer called by ANY route since task 0273 (S4)
  * removed the legacy fallback — `POST /v1/login` and the internal resolve route both
- * use `resolveOrCreatePlayer`. Task 0274 (S5)'s creation switch turned out to need a
- * find-only lookup that also returns the PROFILE, which is `resolveExistingPlayer`
- * below, not this id-only one. It stays declared because the route tests assert it is
- * never called (the regression guard for the removal).
+ * use `resolveOrCreatePlayer`. The id-only lookup stays declared because the
+ * route tests assert it is never called (the regression guard for the removal).
  */
 export interface ProfileRepo {
   ping(): Promise<void>;
@@ -181,11 +179,7 @@ export interface ProfileRepo {
     platform: Platform,
     platformUserId: string,
   ): Promise<string | null>;
-  /**
-   * Find-only, profile included (task 0274). `POST /v1/login` uses this INSTEAD of
-   * resolveOrCreatePlayer while the creation switch is off, so the switch cannot be
-   * defeated by the route. It must never insert.
-   */
+  /** Find-only lookup with profile, retained for repository callers. */
   resolveExistingPlayer(
     platform: Platform,
     platformUserId: string,
@@ -226,11 +220,6 @@ export interface PaymentsRepo {
 export interface PaymentsConfig {
   paymentsRepo: PaymentsRepo;
   yandexPaymentsSecret: string;
-  /**
-   * Task 0506: let clients consume permanent purchases again. Server.ts passes
-   * ConsumePermanentSetting.ts (a one-way door per purchase; see there). Absent ⇒ false.
-   */
-  consumePermanent?: boolean;
 }
 
 /** The inbox-repository surface the routes depend on (structural — eases mocking). */
@@ -250,16 +239,7 @@ export interface SessionConfig {
   secret: string;
 }
 
-/**
- * Everything task 0274 (S5) adds to the app, both optional so every existing caller
- * and every existing test keeps its behaviour unchanged.
- *
- * `loginCreateEnabled` defaults to TRUE — fail-open by owner ruling D3: pausing
- * creation is an operator's deliberate act during an incident, never a default and
- * never the consequence of a typo.
- */
 export interface AppOptions {
-  loginCreateEnabled?: boolean;
   /** Fixture override; production uses the shared policy. */
   patternAccessPolicy?: PatternAccessPolicy;
   metrics?: ProfileMetrics;
@@ -431,15 +411,12 @@ export function intentRefusal(
  * Whether the client may consume a purchase of `productId` (task 0506, ADR-126).
  * An unknown product is never consumable: the safe default is to consume nothing.
  */
-export function mayConsume(
-  productId: string,
-  consumePermanent: boolean,
-): boolean {
+export function mayConsume(productId: string): boolean {
   if (!Object.prototype.hasOwnProperty.call(PRODUCT_DEFINITIONS, productId)) {
     return false;
   }
   const kind = PRODUCT_DEFINITIONS[productId as PaymentProductId].kind;
-  return !isPermanentProductKind(kind) || consumePermanent;
+  return !isPermanentProductKind(kind);
 }
 
 /** A reconcile entry already in the ledger, against the optional caller (task 0506). */
@@ -618,9 +595,7 @@ export function createApp(
   // Fail CLOSED: an unset or short secret disables login and every Bearer request.
   const sessionSecret = session?.secret ?? "";
   const sessionEnabled = isUsableSessionSecret(sessionSecret);
-  // Task 0274 (S5). Both default to "as before": creation on, nothing recorded.
   const metrics = guardedMetrics(options?.metrics ?? noopProfileMetrics);
-  const loginCreateEnabled = options?.loginCreateEnabled ?? true;
   // Task 0277. Undefined ⇒ no route, which is how every existing test and caller
   // keeps its behaviour unchanged without opting out of anything.
   const alertRelayConfig = options?.alertRelay;
@@ -984,16 +959,8 @@ export function createApp(
   // rows are the accepted, monitored risk). ⛔ Never log the platform id, the
   // player id or the token on this path.
   //
-  // ── The login-creation switch (task 0274, S5) ──────────────────────────────
-  // `loginCreateEnabled === false` makes this route find-only: an existing player
-  // still logs in (pausing creation is not an outage), a NEW platform id gets
-  // 503 `creation_paused` and NOTHING is written. This is the ONLY place the switch
-  // is checked — `POST /internal/v1/players/resolve` always creates, by design: a
-  // real match must stay creditable even mid-incident.
-  //
-  // ⚠️ Accepted, monitored risk that the switch does NOT close: anyone can open a
-  // WebSocket join with a made-up Yandex id and create a player through the game
-  // server. That path is slow, and alert A1 counts creations from BOTH sources.
+  // Both login and game-server resolution can create rows, so growth alerts
+  // must include both sources.
   //
   // ── Signed player data (task 0325; S3a — ENFORCE, task 0340) ────────────────
   // An optional `signature` (Yandex's signed player data) is checked and its outcome
@@ -1013,7 +980,7 @@ export function createApp(
   app.use("/v1/login", publicCors("POST"));
   app.post("/v1/login", async (req, res) => {
     // The order below is load-bearing and asserted by tests: unavailable, then
-    // malformed, then paused. Each earlier answer means strictly less work and
+    // malformed, then resolve. Each earlier answer means strictly less work and
     // strictly less written.
     const recordLogin = (platform: MetricPlatform, outcome: LoginOutcome) =>
       metrics.loginRequest(platform, outcome);
@@ -1071,24 +1038,11 @@ export function createApp(
       // Resolved by the ASSERTED id, as always. When `verified`, it equals the signed
       // id by construction (LoginVerification.ts: id checked first), so the signed id
       // never has to leave the classifier (ADR-121).
-      const resolved = loginCreateEnabled
-        ? await repo.resolveOrCreatePlayer(
-            parsed.data.platform,
-            parsed.data.platformUserId,
-            "login",
-          )
-        : await repo.resolveExistingPlayer(
-            parsed.data.platform,
-            parsed.data.platformUserId,
-          );
-      if (resolved === null) {
-        // Switch off + no player for this id. CORS is already on the route, so the
-        // client can read this; task 0273's client treats ANY 503 from login as
-        // fail-soft with no retry, so nothing on the client side changes for it.
-        recordLogin(platformLabel, "creation_paused");
-        res.status(503).json({ error: "creation_paused" });
-        return;
-      }
+      const resolved = await repo.resolveOrCreatePlayer(
+        parsed.data.platform,
+        parsed.data.platformUserId,
+        "login",
+      );
       // A brand-new player cannot have a grant row yet — no query needed.
       const tenureDone =
         !resolved.created &&
@@ -1141,7 +1095,7 @@ export function createApp(
   // game server calls this when it first learns a creditable identity — join, a
   // late update_identity, a reconnect — and credits by the returned playerId.
   // Replaces /internal/v1/profile/upsert (removed). Source `game_server`: this
-  // ALWAYS creates, independent of any login-creation switch. A playerId in this
+  // resolves or creates a player. A playerId in this
   // internal response is allowed (ADR-113 point 3); it never reaches a client.
   // Never sets xp, citizenship, or paid flags. Never logs the display name.
   //
@@ -1283,7 +1237,6 @@ export function createApp(
   // Fail CLOSED: without a configured secret nothing can be verified, so every
   // payments route (including /intent, which creates DB rows) is disabled.
   const paymentsSecret = payments?.yandexPaymentsSecret ?? "";
-  const consumePermanent = payments?.consumePermanent ?? false;
   // Task 0506 (spec §4.7): shadow measurement, labels only. Returns the bracket for
   // the route's one log line.
   const recordPayloadShadow = (
@@ -1417,7 +1370,7 @@ export function createApp(
           res.status(200).json({
             success: true,
             purchaseToken: purchase.purchaseToken,
-            consume: mayConsume(processed.productId, consumePermanent),
+            consume: mayConsume(processed.productId),
           });
           return;
         }
@@ -1471,7 +1424,7 @@ export function createApp(
           ...(outcome.status === "granted"
             ? { becamePaidCitizen: outcome.becamePaidCitizen }
             : {}),
-          consume: mayConsume(purchase.productId, consumePermanent),
+          consume: mayConsume(purchase.productId),
         });
       } catch (error) {
         log.error(
@@ -1666,7 +1619,7 @@ export function createApp(
         }
       }
       const consumeTokens = processedTokens.filter((token) =>
-        mayConsume(productOfToken.get(token) ?? "", consumePermanent),
+        mayConsume(productOfToken.get(token) ?? ""),
       );
       // Labels and counts only — never a token, payload, id or signature.
       log.info(

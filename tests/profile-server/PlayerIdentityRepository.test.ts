@@ -127,10 +127,7 @@ describe("PlayerIdentityRepository.findPlayerByIdentity", () => {
   });
 });
 
-// The find-only lookup the login-creation switch needs (task 0274). It is the SAME
-// read resolveOrCreatePlayer does on a hit — profile included, last_login_at touched
-// — minus the create branch. A "find-only" helper that could still insert would make
-// the switch a lie, which is what the last assertion here is for.
+// The find-only lookup must never insert, even for a missing identity.
 describe("PlayerIdentityRepository.resolveExistingPlayer", () => {
   it("returns the player and its profile on a hit, and touches last_login_at", async () => {
     const db = fakePool({ lookups: [[playerRow(WINNER_ID)]] });

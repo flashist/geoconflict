@@ -1,3 +1,4 @@
+import { serverFeatures } from "./GameFeatureFlags";
 import { AiPlayersConfig, GameEnv } from "./Config";
 import { DefaultServerConfig } from "./DefaultConfig";
 import { getRuntimeConfig } from "./RuntimeConfig";
@@ -12,7 +13,7 @@ export const prodConfig = new (class extends DefaultServerConfig {
   aiPlayersConfig(): AiPlayersConfig {
     return {
       ...super.aiPlayersConfig(),
-      enabled: true,
+      enabled: serverFeatures.prodAiPlayersEnabled,
     };
   }
   jwtAudience(): string {

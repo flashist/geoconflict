@@ -127,12 +127,12 @@ export class UsernameInput extends LitElement {
   };
 
   /**
-   * Task 0321. `unknown` changes nothing — the box behaves as before, which is
-   * also the degraded load (owner ruling Q2: show a stored name, never lock
-   * from it). `approved` locks, `none` unlocks.
+   * Task 0321. A degraded load can show a stored name without locking it.
+   * A switch back to `unknown` releases the previous player's lock.
    */
   private applyApprovedName(state: ApprovedNameState): void {
     if (state.kind === "unknown") {
+      if (this.approvedName !== null) this.releaseApprovedName();
       return;
     }
     if (state.kind === "none") {

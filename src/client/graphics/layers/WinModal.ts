@@ -45,9 +45,11 @@ import {
 } from "../../RewardedMatchXpOffer";
 import {
   claimRewardedMatchXp,
+  hasRewardedMatchXpClaim,
   type RewardedMatchXpClaimResult,
 } from "../../RewardedMatchXpClaim";
 import type { RewardedVideoResult } from "../../flashist/FlashistFacade";
+import { accountGeneration, onYandexAccountChanged } from "../../YandexAccount";
 
 /** How long Exit waits for a running reward claim before it navigates away. */
 const EXIT_WAIT_FOR_REWARDED_CLAIM_MS = 5_000;
@@ -99,6 +101,8 @@ export class WinModal extends LitElement implements Layer {
   @state()
   private rewardedStatus: RewardedStatus = "idle";
   private rewardedClaim: Promise<RewardedMatchXpClaimResult> | null = null;
+  private rewardedOwner = accountGeneration();
+  private unsubscribeAccount?: () => void;
   private isGuestLoginOpen = false;
   private hasLoggedRewardedOfferShown = false;
   private hasLoggedLoginOfferShown = false;
@@ -118,7 +122,17 @@ export class WinModal extends LitElement implements Layer {
 
   connectedCallback() {
     super.connectedCallback();
+    this.unsubscribeAccount = onYandexAccountChanged(() => {
+      this.rewardedOffer = "hidden";
+      this.rewardedStatus = "idle";
+      this.requestUpdate();
+    });
     void this.loadCtaFlags();
+  }
+
+  disconnectedCallback() {
+    this.unsubscribeAccount?.();
+    super.disconnectedCallback();
   }
 
   private async loadCtaFlags(): Promise<void> {
@@ -270,7 +284,7 @@ export class WinModal extends LitElement implements Layer {
   private revealButtons(): void {
     this.showButtons = true;
     this.requestUpdate();
-    void this.refreshRewardedOffer();
+    this.refreshRewardedOffer();
   }
 
   private renderRewardedSection(): TemplateResult | typeof nothing {
@@ -355,22 +369,15 @@ export class WinModal extends LitElement implements Layer {
     this.hasLoggedSuppressedForCitizen = false;
   }
 
-  private async refreshRewardedOffer(): Promise<void> {
+  private refreshRewardedOffer(): void {
     let decision: RewardedOfferDecision;
     let gameId: string;
     try {
       gameId = this.game.gameID();
       this.syncRewardedMatch(gameId);
-      const [isOfferFlagEnabled, isCitizenshipSurfacesEnabled] =
-        await Promise.all([
-          FlashistFacade.instance.isRewardedVideoEnabled(),
-          FlashistFacade.instance.isCitizenshipSurfacesEnabled(),
-        ]);
       const config = this.game.config();
       const gameConfig = config.gameConfig();
       decision = deriveRewardedOffer({
-        isOfferFlagEnabled,
-        isCitizenshipSurfacesEnabled,
         isRewardedVideoAvailable:
           FlashistFacade.instance.isRewardedVideoAvailable(),
         gameType: gameConfig.gameType,
@@ -379,7 +386,8 @@ export class WinModal extends LitElement implements Layer {
         participation: this.ownParticipation(),
         citizenshipStatus: getCitizenshipStatus(),
         verificationStatus: getProfileVerificationStatus(),
-        isMatchAlreadyClaimed: this.rewardedClaim !== null,
+        isMatchAlreadyClaimed:
+          hasRewardedMatchXpClaim(gameId) || this.rewardedClaim !== null,
       });
     } catch (error) {
       console.warn("WinModal | rewarded offer check failed: ", error);
@@ -389,6 +397,7 @@ export class WinModal extends LitElement implements Layer {
       return;
     }
     this.rewardedOffer = decision.offer;
+    this.rewardedOwner = accountGeneration();
     this.requestUpdate();
     const events = flashistConstants.analyticEvents;
     if (
@@ -428,8 +437,11 @@ export class WinModal extends LitElement implements Layer {
 
   private async onRewardedWatchPress(): Promise<void> {
     const gameId = this.rewardedGameId;
+    const owner = this.rewardedOwner;
     if (
       gameId === null ||
+      owner !== accountGeneration() ||
+      hasRewardedMatchXpClaim(gameId) ||
       this.rewardedOffer !== "watch" ||
       this.rewardedStatus === "playing" ||
       this.rewardedClaim !== null
@@ -443,10 +455,14 @@ export class WinModal extends LitElement implements Layer {
     this.requestUpdate();
     const result: RewardedVideoResult =
       await FlashistFacade.instance.showRewardedVideo(
-        () => this.startRewardedClaim(gameId),
+        () => this.startRewardedClaim(gameId, owner),
         (muted) => Howler.mute(muted),
       );
-    if (this.rewardedGameId !== gameId || this.rewardedClaim !== null) {
+    if (
+      owner !== accountGeneration() ||
+      this.rewardedGameId !== gameId ||
+      this.rewardedClaim !== null
+    ) {
       return;
     }
     this.rewardedStatus =
@@ -454,16 +470,18 @@ export class WinModal extends LitElement implements Layer {
     this.requestUpdate();
   }
 
-  private startRewardedClaim(gameId: string): void {
+  private startRewardedClaim(gameId: string, owner: number): void {
     if (this.rewardedGameId !== gameId || this.rewardedClaim !== null) {
       return;
     }
     this.rewardedOffer = "hidden";
+    // A completed view spends the match even if the viewer has since changed.
+    this.rewardedClaim = claimRewardedMatchXp(gameId, undefined, owner);
+    if (owner !== accountGeneration()) return;
     this.rewardedStatus = "claiming";
     this.requestUpdate();
-    this.rewardedClaim = claimRewardedMatchXp(gameId);
     void this.rewardedClaim.then((claim) => {
-      if (this.rewardedGameId !== gameId) {
+      if (owner !== accountGeneration() || this.rewardedGameId !== gameId) {
         return;
       }
       this.rewardedStatus =

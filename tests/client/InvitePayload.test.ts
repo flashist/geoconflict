@@ -5,7 +5,6 @@
 // Ruling (a): the private-lobby flags and the start-screen access all say "no"
 // for this player. InvitePayload must not consult them, so an invite still opens.
 jest.mock("../../src/client/PrivateLobbyAccess", () => ({
-  isPrivateLobbyRowEnabled: jest.fn().mockResolvedValue(false),
   PrivateLobbyAccess: class {
     isVisible() {
       return false;
@@ -16,13 +15,9 @@ jest.mock("../../src/client/PrivateLobbyAccess", () => ({
   },
 }));
 jest.mock("../../src/client/flashist/FlashistFacade", () => ({
-  isTesterMarkerSet: jest.fn(() => false),
   flashist_waitGameInitComplete: jest.fn().mockResolvedValue(undefined),
   FlashistFacade: {
-    instance: {
-      isPrivateLobbiesForEveryoneEnabled: jest.fn(() => false),
-      isCitizenshipSurfacesEnabled: jest.fn(() => false),
-    },
+    instance: {},
   },
 }));
 

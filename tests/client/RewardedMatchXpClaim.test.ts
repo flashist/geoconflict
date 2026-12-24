@@ -17,6 +17,7 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
 }));
 
 import { flashist_logEventAnalytics } from "../../src/client/flashist/FlashistFacade";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 import {
   claimRewardedMatchXp,
   REWARDED_MATCH_XP_RETRY_DELAYS_MS,
@@ -64,6 +65,19 @@ describe("claimRewardedMatchXp", () => {
     expect(options.method).toBe("POST");
     expect(JSON.parse(options.body)).toEqual({ gameId: GAME_ID });
     expect(logEvent.mock.calls).toEqual([["Ad:Rewarded:Reward:Granted", 1]]);
+  });
+
+  it("stops a retry after A → B → A without reopening the match", async () => {
+    updateYandexAccount("A");
+    profileFetch.mockResolvedValueOnce(notCredited);
+    const claim = claimRewardedMatchXp(GAME_ID, async () => {
+      updateYandexAccount("B");
+      updateYandexAccount("A");
+    });
+    await expect(claim).resolves.toEqual({ status: "failed" });
+    expect(claimRewardedMatchXp(GAME_ID)).toBe(claim);
+    expect(profileFetch).toHaveBeenCalledTimes(1);
+    expect(logEvent).not.toHaveBeenCalled();
   });
 
   it("duplicate: final, no retry", async () => {

@@ -43,7 +43,7 @@ type Internals = {
 type TestFacade = Omit<FlashistFacade, keyof Internals> & Internals;
 
 const guestPlayer = { isAuthorized: () => false };
-const FLAGS = { citizenship_ui: "enabled" };
+const FLAGS = { vk_link: "enabled" };
 
 function makeFacade(fields: Record<string, unknown> = {}): TestFacade {
   return Object.assign(Object.create(FlashistFacade.prototype), {
@@ -53,7 +53,7 @@ function makeFacade(fields: Record<string, unknown> = {}): TestFacade {
   }) as unknown as TestFacade;
 }
 
-/** SDK + player + flags all present — the card shows. */
+/** SDK + player + flags all present. */
 function healthyFields(): Record<string, unknown> {
   return {
     yandexGamesSDK: { getFlags: jest.fn().mockResolvedValue(FLAGS) },
@@ -119,7 +119,7 @@ describe("enum keys (task 0328)", () => {
   });
 });
 
-describe("Session:PlatformDegraded:{Cause} — the check at the card's gate", () => {
+describe("Session:PlatformDegraded:{Cause} — the check at the game-init gate", () => {
   const noSdk = {
     yandexGamesSDK: undefined,
     yandexSdkPlayerObject: undefined,
@@ -205,7 +205,7 @@ describe("Session:PlatformDegraded:{Cause} — the check at the card's gate", ()
     expect(addDesignEvent).not.toHaveBeenCalled();
   });
 
-  describe("waits for flags still loading, as the card does", () => {
+  describe("waits for flags still loading", () => {
     function slowFlagsFacade() {
       let resolveFlags!: (value: unknown) => void;
       let rejectFlags!: (error: unknown) => void;
@@ -243,6 +243,20 @@ describe("Session:PlatformDegraded:{Cause} — the check at the card's gate", ()
       await check;
 
       expect(degradedCalls()).toHaveLength(0);
+    });
+
+    it("ignores a purchase flag arriving after the request timeout", async () => {
+      const slow = slowFlagsFacade();
+      const check = slow.facade.logPlatformDegradedEvent();
+      await jest.advanceTimersByTimeAsync(5000);
+      await check;
+      slow.resolve({ territory_patterns_purchase_ui: "enabled" });
+      await slow.facade.isVkLinkEnabled();
+      expect(slow.getFlags).toHaveBeenCalledTimes(1);
+      expect(slow.facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(
+        false,
+      );
+      expect(degradedCalls()).toEqual([[`${DEGRADED}NoFlags`, 0, true]]);
     });
 
     it("flags still loading, then failing → NoFlags", async () => {
@@ -494,7 +508,6 @@ describe("match exit keeps the query string (task 0331)", () => {
 describe("state recorded where each thing happens", () => {
   const recoveryStubs = () => ({
     yandexGamesReadyCallback: jest.fn(),
-    primeCitizenshipSurfacesSnapshot: jest.fn(),
     initPayments: jest.fn().mockResolvedValue(undefined),
     initExperimentFlags: jest.fn().mockResolvedValue(undefined),
   });
@@ -525,8 +538,8 @@ describe("state recorded where each thing happens", () => {
     win.YaGames = { init: jest.fn().mockResolvedValue({}) };
     const facade = makeFacade({
       ...recoveryStubs(),
-      primeCitizenshipSurfacesSnapshot: jest.fn(() => {
-        throw new Error("prime");
+      initPayments: jest.fn(() => {
+        throw new Error("payments");
       }),
     });
 
@@ -557,7 +570,6 @@ describe("state recorded where each thing happens", () => {
         loadExperimentFlags: jest.fn().mockResolvedValue(undefined),
         initPayments: jest.fn().mockResolvedValue(undefined),
         logExperimentEvents: jest.fn(),
-        primeCitizenshipSurfacesSnapshot: jest.fn(),
         logYandexLoginStatusEvent: jest.fn(),
         scheduleYandexLoginStatusEvent: jest.fn(),
         getLanguageCode: jest.fn().mockResolvedValue("ru"),
@@ -633,7 +645,6 @@ describe("Session:PlatformRecovered — flags arriving late", () => {
     return makeFacade({
       platformInitTimeoutStage: "init",
       yandexGamesReadyCallback: jest.fn(),
-      primeCitizenshipSurfacesSnapshot: jest.fn(),
       initPayments: jest.fn().mockResolvedValue(undefined),
       ...fields,
     });
@@ -726,7 +737,7 @@ describe("yandex-games_iframe.html records a failed loader", () => {
 
 // Last on purpose: flashist_markGameInitComplete opens a module-level gate
 // that stays open for the rest of this file.
-describe("initializePlatform registers the check at the card's gate", () => {
+describe("initializePlatform registers the check at the game-init gate", () => {
   it("fires only once the game-init gate opens", async () => {
     const facade = makeFacade({
       runPlatformInit: jest.fn().mockResolvedValue(undefined),

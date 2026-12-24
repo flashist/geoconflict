@@ -12,7 +12,7 @@ Sprint 11
 > Марк подтвердил приоритет в разговоре с Lead 24 декабря 2026 года (МСК) — «Оставь P10».
 
 ## Status
-🔲 Backlog
+✅ Done (agent-closed — not owner-verified)
 
 ## Owner
 fkit-producer
@@ -28,7 +28,7 @@ fkit-producer
 | 1 | `rewarded_video`, `private_lobbies_all`, `citizenship_ui`, `vk_link`, `telegram_link` | `enabled` | Включены по умолчанию |
 | 2 | `territory_patterns_purchase_ui` | `disabled` | `enabled` при `tester=1` |
 
-[0529](../0529-enable-yandex-iap-for-territory-patterns/brief.md) сохраняет отдельный тестовый переключатель покупки паттернов. Условие относится к браузеру, включая смену аккаунта в нём. Показ предложения и проверка права на покупку остаются раздельными. Решение о публичном запуске за пределами этого ревью.
+[0529](../../backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md) сохраняет отдельный тестовый переключатель покупки паттернов. Условие относится к браузеру, включая смену аккаунта в нём. Показ предложения и проверка права на покупку остаются раздельными. Решение о публичном запуске за пределами этого ревью.
 
 ## What to build
 

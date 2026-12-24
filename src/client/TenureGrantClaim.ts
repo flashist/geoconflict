@@ -21,12 +21,12 @@ import {
   type TenureEvidence,
 } from "../core/profile/TenureGrantContract";
 import {
-  FlashistFacade,
   flashist_logEventAnalytics,
   flashistConstants,
 } from "./flashist/FlashistFacade";
 import { getLoginOutcome, profileFetch } from "./ProfileSession";
 import { readTenureEvidence } from "./TenureEvidence";
+import { accountGeneration } from "./YandexAccount";
 
 const TENURE_GRANT_FETCH_TIMEOUT_MS = 10_000;
 
@@ -71,24 +71,26 @@ function readEvidence(): TenureEvidence | null {
 
 /**
  * Claim the tenure grant for the logged-in player, at most once per page load.
- * The caller (the citizenship card) is already behind the citizenship gate; the
- * gate is checked here too, so this module can never claim on its own.
  */
 export async function maybeClaimTenureGrant(): Promise<TenureGrantClaimResult> {
   if (attempted) {
     return { status: "skipped" };
   }
-  attempted = true;
+  const owner = accountGeneration();
   try {
-    // Task 0236's combined gate: CITIZENSHIP_CARD_ENABLED AND citizenship_ui.
-    if (!(await FlashistFacade.instance.isCitizenshipSurfacesEnabled())) {
-      return { status: "skipped" };
-    }
     // Null = guest, degraded boot, failed login or unconfigured API.
     const login = await getLoginOutcome();
-    if (login === null || login.grantChecks.tenure !== "pending") {
+    if (
+      attempted ||
+      owner !== accountGeneration() ||
+      login === null ||
+      login.grantChecks.tenure !== "pending"
+    ) {
       return { status: "skipped" };
     }
+    // A guest has no check to spend. Reserve the attempt before any further
+    // await so concurrent reads of the same pending login cannot both claim.
+    attempted = true;
     // Null only when storage cannot be read (plan D1): send nothing rather
     // than a 0/0 that would burn the one-time check. No event either.
     const evidence = readEvidence();
@@ -103,8 +105,10 @@ export async function maybeClaimTenureGrant(): Promise<TenureGrantClaimResult> {
       body: JSON.stringify({ evidence }),
       timeoutMs: TENURE_GRANT_FETCH_TIMEOUT_MS,
     });
+    if (owner !== accountGeneration()) return { status: "skipped" };
     if (result.kind === "response" && result.response.status === 200) {
       const json: unknown = await result.response.json().catch(() => null);
+      if (owner !== accountGeneration()) return { status: "skipped" };
       const parsed = TenureGrantResponseSchema.safeParse(json);
       if (parsed.success) {
         switch (parsed.data.status) {
@@ -130,6 +134,7 @@ export async function maybeClaimTenureGrant(): Promise<TenureGrantClaimResult> {
   } catch {
     // Fall through to failed — never throw to the card.
   }
+  if (owner !== accountGeneration()) return { status: "skipped" };
   flashist_logEventAnalytics(
     flashistConstants.analyticEvents.CITIZENSHIP_TENURE_GRANT_CLAIM_FAILED,
   );

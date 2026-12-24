@@ -17,6 +17,7 @@
 import type { PaymentProductId } from "../core/profile/PaymentsContract";
 import { flashist_logEventAnalytics } from "./flashist/FlashistFacade";
 import { getProductClientConfig } from "./ProductClientConfig";
+import { accountGeneration } from "./YandexAccount";
 
 /**
  * Fired on `window` after every server-confirmed purchase of any product
@@ -58,8 +59,6 @@ export function dispatchCitizenshipGrantedMidSession(
 export interface CitizenshipRestartOfferDeps {
   /** True in a lobby or a match (`Client.gameStop !== null`). */
   isAwayFromStartScreen: () => boolean;
-  /** The citizenship kill switch (task 0236). */
-  isSurfacesEnabled: () => Promise<boolean>;
   showPrompt: (productId: PaymentProductId) => void;
   reload: () => void;
 }
@@ -82,6 +81,7 @@ export function createCitizenshipRestartOffer(
   // a reload resets it.
   let shown = false;
   let pending = false;
+  let owner = accountGeneration();
   // The product whose text and events the popup uses: the one shown, or the
   // latest grant while it waits for the start screen.
   let offeredProductId: PaymentProductId = "citizenship";
@@ -101,14 +101,8 @@ export function createCitizenshipRestartOffer(
       if (shown) {
         return;
       }
-      if (!(await deps.isSurfacesEnabled())) {
-        return;
-      }
-      if (shown) {
-        // Another grant showed it while the kill switch was being read.
-        return;
-      }
       offeredProductId = productId;
+      owner = accountGeneration();
       if (deps.isAwayFromStartScreen()) {
         // Shown when the player is back on the start screen, unless a match
         // starts first — the page reloads after a match anyway.
@@ -123,6 +117,7 @@ export function createCitizenshipRestartOffer(
         return;
       }
       pending = false;
+      if (owner !== accountGeneration()) return;
       // Not showOnce(): pending is set only before the first show, or by a
       // refused restart() re-arming the offer — which must show again.
       shown = true;
@@ -134,6 +129,7 @@ export function createCitizenshipRestartOffer(
     },
 
     restart(): boolean {
+      if (owner !== accountGeneration()) return false;
       if (deps.isAwayFromStartScreen()) {
         // A lobby or match is never interrupted. Reachable when the grant
         // landed while a join from the start screen was still awaiting its

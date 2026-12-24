@@ -1,3 +1,4 @@
+import { saleEnabled } from "../configuration/GameFeatureFlags";
 import { z } from "zod";
 
 /**
@@ -52,13 +53,19 @@ export const PRODUCT_DEFINITIONS: Record<
   PaymentProductId,
   { kind: ProductKind; saleEnabled: boolean }
 > = {
-  citizenship: { kind: "citizenship", saleEnabled: true },
-  territory_pattern_diagonal: { kind: "durable_item", saleEnabled: true },
+  citizenship: { kind: "citizenship", saleEnabled: saleEnabled.citizenship },
+  territory_pattern_diagonal: {
+    kind: "durable_item",
+    saleEnabled: saleEnabled.territory_pattern_diagonal,
+  },
   territory_pattern_mountain_ridge: {
     kind: "durable_item",
-    saleEnabled: true,
+    saleEnabled: saleEnabled.territory_pattern_mountain_ridge,
   },
-  territory_pattern_circuit_board: { kind: "durable_item", saleEnabled: true },
+  territory_pattern_circuit_board: {
+    kind: "durable_item",
+    saleEnabled: saleEnabled.territory_pattern_circuit_board,
+  },
 };
 
 /**

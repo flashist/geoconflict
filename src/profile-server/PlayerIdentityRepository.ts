@@ -4,18 +4,14 @@
 //
 // Three operations, and the difference matters:
 //   * findPlayerByIdentity  — find-only, id only. Never writes.
-//   * resolveExistingPlayer — find-only, id + profile (task 0274). Never INSERTS, and
-//     that is the precise claim: it does UPDATE `last_login_at` on the player and the
-//     identity (throttled in SQL to once an hour). So the switch-off login path is
-//     create-free, NOT write-free — do not read it as read-only.
-//     `POST /v1/login` uses this instead of the find-or-create below whenever the
-//     login-creation switch is OFF, so the switch cannot be defeated by the route.
+//   * resolveExistingPlayer — find-only, id + profile. Never inserts, but refreshes
+//     last_login_at on both rows (throttled to once an hour).
 //     ⚠️ The refreshed `last_login_at` is load-bearing elsewhere: the junk-cleanup
 //     predicate excludes players who came back, so a flood that keeps re-asserting the
 //     same ids keeps its own rows out of the cleanup (see the cleanup runbook).
-//   * resolveOrCreatePlayer — find-or-create. Only `POST /v1/login` (S2, switch ON)
+//   * resolveOrCreatePlayer — find-or-create. Only `POST /v1/login`
 //     and the internal (service-auth'd) `POST /internal/v1/players/resolve` (S3)
-//     call it. The internal one ALWAYS creates — the switch never gates a real match.
+//     call it.
 //
 // Design: ai-agents/knowledge-base/reports/2026-09-15-profile-identity-design.md §4.
 // ⛔ Never log a platform user id or a player id from here.
@@ -227,9 +223,7 @@ export class PlayerIdentityRepository {
   }
 
   /**
-   * The player for this login, profile included, or null. NEVER inserts (task
-   * 0274) — this is what `POST /v1/login` calls while the creation switch is off,
-   * and what find-or-create does on its hit path.
+   * The player for this login, profile included, or null. Never inserts.
    */
   async resolveExistingPlayer(
     platform: Platform,

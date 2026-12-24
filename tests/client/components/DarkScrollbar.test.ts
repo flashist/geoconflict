@@ -18,9 +18,6 @@ jest.mock("../../../src/client/flashist/FlashistFacade", () => ({
   flashist_logEventAnalytics: jest.fn(),
   FlashistFacade: { instance: {} },
 }));
-jest.mock("../../../src/client/PrivateLobbyAccess", () => ({
-  isPrivateLobbyRowEnabled: jest.fn(),
-}));
 
 import fs from "fs";
 import type { CSSResultGroup } from "lit";

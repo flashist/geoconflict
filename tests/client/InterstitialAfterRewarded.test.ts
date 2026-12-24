@@ -37,7 +37,6 @@ function makeSdk(rewardedPlay: (cb: Callbacks) => void) {
 function makeFacade(yandexGamesSDK: unknown): FlashistFacade {
   return Object.assign(Object.create(FlashistFacade.prototype), {
     yandexGamesSDK,
-    citizenshipSurfacesSnapshot: true,
   }) as FlashistFacade;
 }
 

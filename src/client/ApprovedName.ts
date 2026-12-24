@@ -1,3 +1,5 @@
+import { onYandexAccountChanged } from "./YandexAccount";
+
 /**
  * The page's one answer to "does this player have an approved name?" (task
  * 0321), for the start-screen name box, which shows that name locked. The
@@ -47,6 +49,8 @@ export function publishApprovedName(state: ApprovedNameState): void {
 export function getApprovedName(): ApprovedNameState {
   return currentState;
 }
+
+onYandexAccountChanged(() => publishApprovedName(UNKNOWN));
 
 /** Returns an unsubscribe function. The listener is not called on subscribe. */
 export function subscribeApprovedName(

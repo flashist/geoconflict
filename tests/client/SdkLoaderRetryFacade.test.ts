@@ -30,7 +30,7 @@ type Internals = {
 };
 type TestFacade = Omit<FlashistFacade, keyof Internals> & Internals;
 
-const FLAGS = { citizenship_ui: "enabled" };
+const FLAGS = { vk_link: "enabled" };
 const loggedInPlayer = { isAuthorized: () => true };
 
 const win = window as unknown as Record<string, unknown>;
@@ -106,7 +106,6 @@ function bootFacade(options: {
     hasLoggedExperimentEvents: true,
     attemptSdkLoaderDownload: attempt,
     initPayments: jest.fn().mockResolvedValue(undefined),
-    primeCitizenshipSurfacesSnapshot: jest.fn(),
     yandexGamesReadyCallback: jest.fn(),
     getLanguageCode: jest.fn().mockResolvedValue("ru"),
     getCurPlayerName: jest.fn().mockResolvedValue(undefined),

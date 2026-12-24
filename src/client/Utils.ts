@@ -1,3 +1,4 @@
+import { initialMobileOptsEnabled } from "../core/configuration/GameFeatureFlags";
 import IntlMessageFormat from "intl-messageformat";
 import { MessageType } from "../core/game/Game";
 import { LangSelector } from "./LangSelector";
@@ -264,9 +265,7 @@ export function isInIframe(): boolean {
 // analytics and have large enough screens to handle full rendering.
 let _isMobileDevice: boolean | undefined;
 
-// Gated by the "mobile_rendering" experiment flag. Call enableMobileRenderingOpts()
-// once the flag resolves to activate all mobile rendering optimizations.
-let _mobileOptsEnabled = false;
+let _mobileOptsEnabled = initialMobileOptsEnabled;
 
 export function enableMobileRenderingOpts(): void {
   _mobileOptsEnabled = true;

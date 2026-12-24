@@ -57,7 +57,7 @@ export type CitizenshipOffer =
   | { kind: "buy"; price: string; xp: number };
 
 export interface CitizenshipOfferInputs {
-  /** The card has been revealed (kill switch and flag passed). */
+  /** The card has been revealed. */
   isRevealed: boolean;
   /** The card's status line reads "checking". */
   isChecking: boolean;

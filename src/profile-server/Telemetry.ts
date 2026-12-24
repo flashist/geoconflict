@@ -2,8 +2,7 @@
 //
 // The profile box had NO telemetry at all: nothing counted a login, a creation or
 // a 5xx, so the accepted risk S2 shipped with (login creates a player for any
-// asserted id) had no way to be noticed. This module is the "see it" half; the
-// switch in LoginCreationSwitch.ts is the "stop it" half.
+// asserted id) had no way to be noticed.
 //
 // Deliberately self-contained, exactly like Logger.ts: it must NEVER import
 // src/core/configuration/** or src/server/** — the profile image ships src/ but
@@ -22,7 +21,7 @@
 // Out of scope by plan: log and trace export, and any Shutdown.ts change. Up to
 // one export interval (15 s) of metrics is lost on a restart — accepted.
 
-import { type Meter, ValueType } from "@opentelemetry/api";
+import { type Meter } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import {
@@ -78,15 +77,12 @@ export type MetricPlatform = "yandex_games" | "unknown";
 /**
  * How a login ended. `session_unavailable` is not in the design's table: it is a
  * real 503 (no usable session secret) the design did not list, and alert A3 counts
- * it as an error. `creation_paused` deliberately is NOT an error — A3 would page
- * continuously for as long as the switch is off, which is the one time an operator
- * is already looking.
+ * it as an error.
  */
 export type LoginOutcome =
   | "existing"
   | "created"
   | "bad_request"
-  | "creation_paused"
   | "session_unavailable"
   | "error";
 
@@ -375,7 +371,6 @@ export interface ProfileMetricsDeps {
   pool: PoolWaiting;
   /** `players.reltuples` from pg_class: cheap, approximate, -1 when never analyzed. */
   countPlayersEstimate: () => Promise<number>;
-  loginCreateEnabled: boolean;
   /** Test seam only; production uses the 5-minute default. */
   playersEstimateIntervalMs?: number;
   /**
@@ -608,17 +603,6 @@ export function createProfileMetrics(
     if (playersTotal !== null) {
       result.observe(playersTotal);
     }
-  });
-
-  const createEnabled = meter.createObservableGauge(
-    "geoconflict.profile.login.create_enabled",
-    {
-      description: "1 when POST /v1/login may create players, 0 when paused",
-      valueType: ValueType.INT,
-    },
-  );
-  createEnabled.addCallback((result) => {
-    result.observe(deps.loginCreateEnabled ? 1 : 0);
   });
 
   // Process gauges mirror src/server/WorkerMetrics.ts so the two services read the

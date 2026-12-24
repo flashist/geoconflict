@@ -329,13 +329,10 @@
       </div>
 
       <!-- Flashist Adaptation: task 0412 — the third start-screen tab ("Приватная").
-           StartScreenTabs.ts adds its tab button only when PrivateLobbyAccess.ts
-           decides the private-lobby rule is on. -->
+           PrivateLobbyAccess.ts enables the tab with its controls. -->
       <div id="private-tab-content" class="flex flex-col gap-2.5 hidden">
         <!-- <div class="container__row container__row--equal"> -->
-        <!-- Tasks 0302/0354/0412: hidden by default; PrivateLobbyAccess.ts shows it only
-             when citizenship surfaces are on AND (tester OR private_lobbies_all).
-             Task 0412: menu rows like the Solo tab, and no title attribute (it made
+        <!-- Task 0412: menu rows like the Solo tab, and no title attribute (it made
              a browser tooltip). -->
         <div id="private-lobby-row" class="flex flex-col gap-2.5" style="display: none;">
           <o-button id="host-lobby-button" translationKey="main.create_lobby"

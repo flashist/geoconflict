@@ -58,6 +58,7 @@ import {
 import type { UsernameInput } from "../../src/client/UsernameInput";
 import { JoinUsernameSchema } from "../../src/core/Schemas";
 import { checkUsernameRules } from "../../src/core/validations/usernameRules";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 
 const HINT = "3–27 characters: letters, numbers, spaces, _ and [ ].";
 
@@ -253,6 +254,16 @@ describe("UsernameInput — approved name lock (task 0321)", () => {
     expect(JoinUsernameSchema.safeParse(el.getCurrentUsername()).success).toBe(
       true,
     );
+  });
+
+  it("releases the previous player's approved name on account change", async () => {
+    updateYandexAccount("A");
+    publishApproved();
+    const el = await mount(null, YANDEX);
+    updateYandexAccount("B");
+    await flushLit(el);
+    expectUnlocked(el);
+    expect(el.getCurrentUsername()).not.toBe(APPROVED);
   });
 
   it("published DURING the box's own fill: the fill does not overwrite the lock", async () => {

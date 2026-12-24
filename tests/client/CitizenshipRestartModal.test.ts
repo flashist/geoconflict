@@ -96,7 +96,6 @@ describe("CitizenshipRestartModal", () => {
     const reload = jest.fn();
     const offer = createCitizenshipRestartOffer({
       isAwayFromStartScreen: () => false,
-      isSurfacesEnabled: async () => true,
       showPrompt: jest.fn(),
       reload,
     });

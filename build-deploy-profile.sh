@@ -735,7 +735,7 @@ chmod 600 "$LOCAL_TMPENV"
     # key, or generates one on the first deploy. A value set here rotates the key — every live
     # session 401s once and the client silently logs in again. Not shared with the game server.
     printf "export PROFILE_SESSION_SECRET=%q\n" "${PROFILE_SESSION_SECRET:-}"
-    # Monitoring + the login-creation switch (task 0274, S5).
+    # Monitoring (task 0274, S5).
     #
     # OTEL_EXPORTER_OTLP_ENDPOINT is the ONLY telemetry value this box gets (owner
     # ruling D4): the ingest path is anonymous — the telemetry collector adds the
@@ -746,10 +746,6 @@ chmod 600 "$LOCAL_TMPENV"
     # /opt/profile/.otel_endpoint on the box. Empty on a FRESH box means no metrics,
     # which means no alert can fire — setup-profile.sh says so in its value report.
     printf "export OTEL_EXPORTER_OTLP_ENDPOINT=%q\n" "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
-    # 'false' pauses creating players at POST /v1/login (the incident lever). Blank is
-    # the normal case and means "reuse whatever the box already has" — which is the
-    # point: a redeploy during an incident must not quietly resume creating players.
-    printf "export PROFILE_LOGIN_CREATE_ENABLED=%q\n" "${PROFILE_LOGIN_CREATE_ENABLED:-}"
     # Off-box backup config (T8). Endpoint/region/bucket/prefix are public; access+secret keys
     # and the age recipient ride the same 0600-staged, source-then-rm channel as the DB password.
     # setup-profile.sh installs the daily encrypted S3 backup only when these are all present.

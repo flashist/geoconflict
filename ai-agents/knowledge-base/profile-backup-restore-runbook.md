@@ -540,29 +540,26 @@ and redeploy afterwards.
 
 ---
 
-## Payments safety setting — consume permanent purchases (task 0506, ADR-127)
+## Permanent purchases after restore or rollback (0551)
 
-Not a backup topic. It is here because this is the profile box's runbook and no other runbook names it.
+The server excludes citizenship and durable items from consumption. Check the startup log with
+`docker compose -f /opt/profile/docker-compose.yml logs profile-api | grep 'consume-permanent'`.
+Expect `payments consume-permanent: prohibited (citizenship, durable_item)` for 0551.
 
-- **Where it lives:** `CONSUME_PERMANENT_PURCHASES` in `src/profile-server/ConsumePermanentSetting.ts`, a
-  committed constant (no env var, nothing stored on the box). **It ships `false` (OFF):** the box tells game
-  clients not to consume citizenship and durable items, so Yandex keeps them as proof of ownership.
-- ⚠️ **No effect until the `0510` (S2) game deploy.** Only game clients from `0510` on read the box's answer.
-  Until that game deploy, every client (live and old builds) still consumes every purchase whatever this
-  setting says, so OFF protects nothing yet and a flip changes nothing yet.
-- **See what is in force** (the box prints it once, at boot):
-  `docker compose -f /opt/profile/docker-compose.yml logs profile-api | grep 'consume-permanent'` →
-  expect `payments consume-permanent: OFF (ConsumePermanentSetting.ts)`.
-- ⚠️ **ONE-WAY DOOR, per purchase.** ON makes clients consume permanent purchases again, and Yandex deletes a
-  consumed purchase for good. Turning it back OFF brings none of them back. It is an emergency lever the owner
-  pulls deliberately (a defect in the held-elsewhere path, or purchase lists turning out to be per device).
-  **Never flip it to test something on the live box.**
-- **To turn it ON (owner decision):** edit the constant **and** its pinning test
-  (`tests/profile-server/ConsumePermanentSetting.test.ts`, *"ships OFF"*) in one commit, then redeploy the
-  **profile box** (`npm run deploy:profile`). No game deploy is needed: open pages running an `0510`+ client
-  pick it up on their next reconcile. Outside a weekend slot this is an urgent deploy, the owner's call. After
-  the deploy the boot log must read `payments consume-permanent: ON — … ONE-WAY per purchase` (logged as a warning).
-- ⚠️ **It turns back OFF without saying so** whenever the box runs a commit that does not carry the flip:
-  deploying an older commit or another branch, rolling the image back by hand, or the deploy's own health-gate
-  rollback to the previous image. Keep the flip on `dev` until the emergency is closed, and re-read the boot
-  line after every profile deploy while it is ON.
+Before release, retain the previous compatible image with consumption disabled, its configuration,
+scripts, checks and instructions. Rehearse rollback on an isolated system. Verify login creation,
+payment availability and monitoring. Defer release if login creation is paused, the mode is unknown,
+rights differ or rollback remains unverified.
+
+After restore, compare the purchase ledger and entitlements. With authorized signed receipts, check
+citizenship and all three patterns on both supported clients. Completion, replay and concurrent
+requests must return `consume: false` on success. Reconciliation must omit permanent tokens from
+`consumeTokens`. Check one grant per token, recovery with the offer hidden and no automatic transfer
+to another profile. Verify the client makes no SDK consumption call. Clients predating 0510 may
+consume every token in `processedTokens`. Check client compatibility before enabling sales.
+
+If consumption is authorized for a permanent item, rights disappear or a grant repeats, halt rollout.
+Restore the previous image and matching instructions. Verify its boot line
+`payments consume-permanent: OFF (ConsumePermanentSetting.ts)`, the responses, affected receipts
+and rights. A consumed receipt is irrecoverable. Recheck reconciliation after the separate profile
+release before proceeding with 0552.

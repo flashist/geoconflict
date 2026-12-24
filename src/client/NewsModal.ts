@@ -45,6 +45,7 @@ export class NewsModal extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.handleInboxStateChanged();
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener(
       INBOX_STATE_CHANGED_EVENT,
@@ -70,7 +71,8 @@ export class NewsModal extends LitElement {
 
   private handleInboxStateChanged = () => {
     this.inbox = getInboxState();
-    if (!this.inbox.available && this.activeTab === "personal") {
+    if (!this.inbox.available) {
+      this.unreadAtOpen.clear();
       this.activeTab = "global";
     }
   };
@@ -257,6 +259,7 @@ export class NewsModal extends LitElement {
   }
 
   private selectTab(tab: NewsTab) {
+    if (tab === "personal" && !this.inbox.available) return;
     FlashistFacade.instance.logUiTapEvent(
       tab === "personal"
         ? flashistConstants.uiElementIds.announcementsTabPersonal

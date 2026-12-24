@@ -1,5 +1,11 @@
 # Weekend deploy-slot runbook — one window, eleven tasks, four deploys
 
+> **0552 release gate (local plan).** Historical W3 and later records describe earlier builds.
+> For 0552 use the [monitoring transition and rollback plan](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md).
+> Confirm the verified 0551 release, separate approval, active replacement monitoring and a rehearsed rollback before deployment.
+> The old PAUSED/ENABLED parity row disappears. Check the build, login outcomes and creation counts.
+> A stale false cannot stop 0552. Preserve the previous configuration for rollback.
+
 > ## ✅ 2026-10-04 — PROFILE FREEZE LIFTED: `0297` §1 has read `0309`'s log line (`decoded_json`, `/complete`, n = 1). Detail: § *2026-10-04 — the profile freeze is LIFTED* at the end of this file.
 >
 > The 2026-10-03 banner's "Standing after it" rule below is **met**; that banner is kept as written (ADR-035).

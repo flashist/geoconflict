@@ -22,6 +22,8 @@ Activate the owner-approved paid patterns `diagonal`, `mountain_ridge`, `circuit
 
 ## Outcome
 
+**2026-12-24 MSK — current checkpoint.** The console step in the earlier status line is complete. The 0547 report under `## Границы сверки` records v27 with `territory_patterns_purchase_ui` set to `disabled` by default and `enabled` for `tester=1`. Publication and SDK delivery are unverified. P7 remains blocked pending the final 0527 assessment, authorized release and purchaser verification.
+
 **2026-12-23 MSK — local rollout amendment complete; 0529 remains Blocked.** Owner selected «Да, реализовать по этому плану». The owner reports completing catalog entry and having two test accounts; console contents, approval, availability and SDK prices have no independent verification. Current shared switches are enabled locally and new offers default hidden through the runtime flag.
 
 - Current exact-candidate full unit run exited 0 on the first attempt: **247/247 suites, 5,705 passed, zero failed, one Docker-boundary skip**, no reported open handles. TypeScript, scoped ESLint and diff checks passed. Two existing listener warnings remained. The isolated production build and **15/15 synthetic browser scenarios** passed using the actual enabled shared settings without fixture source overrides: default hidden, tester targeting, missing/invalid/failing flag, free selection, verified owner with UI off, purchase continuation and interrupted-payment recovery with UI off. SDK and services were simulated. Packaged LICENSE and visible credits verified; webpack size and stale Browserslist warnings retained.
@@ -60,3 +62,4 @@ Source anchors: `brief.md` — `2026-12-19 MSK — local implementation complete
 - [[decisions/licensing-compliance]]
 - [[decisions/sprint-11]]
 - [[tasks/parked-paid-features-discussion]]
+- [[tasks/review-feature-flags-and-game-defaults]] — 0547 preserves the tester rule and all sale and access switches. The 24 December v27 snapshot supersedes the earlier pending console step. Publication, SDK delivery, the 0527 assessment, release and purchaser checks remain open.

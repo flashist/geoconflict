@@ -26,8 +26,6 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
       getSignedPurchases: jest.fn(),
       getSignedPurchasesResult: jest.fn(),
       consumePurchase: jest.fn(),
-      // Task 0236 kill switch — enabled by default in beforeEach.
-      isCitizenshipSurfacesEnabled: jest.fn(),
     },
   },
 }));
@@ -61,8 +59,6 @@ const getSignedPurchases = FlashistFacade.instance
 const getSignedPurchasesResult = FlashistFacade.instance
   .getSignedPurchasesResult as jest.Mock;
 const consumePurchase = FlashistFacade.instance.consumePurchase as jest.Mock;
-const isCitizenshipSurfacesEnabled = FlashistFacade.instance
-  .isCitizenshipSurfacesEnabled as jest.Mock;
 const reconcile = reconcilePurchases as jest.Mock;
 const ensureSessionWithAccountMock = ensureSessionWithAccount as jest.Mock;
 const logEvent = flashist_logEventAnalytics as jest.Mock;
@@ -106,7 +102,6 @@ describe("PaymentsReconciliation", () => {
     reconciledEvents = 0;
     window.addEventListener(PURCHASES_RECONCILED_EVENT, onReconciled);
     getPaymentsCatalogStatus.mockReturnValue("ready");
-    isCitizenshipSurfacesEnabled.mockResolvedValue(true);
     getSignedPurchases.mockResolvedValue({ signature: "sig.list" });
     ensureSessionWithAccountMock.mockResolvedValue({
       token: "session-token",
@@ -124,17 +119,6 @@ describe("PaymentsReconciliation", () => {
 
   afterEach(() => {
     window.removeEventListener(PURCHASES_RECONCILED_EVENT, onReconciled);
-  });
-
-  it("does not reach the profile server while the kill switch is off (task 0236)", async () => {
-    isCitizenshipSurfacesEnabled.mockResolvedValue(false);
-    schedulePaymentsReconciliation();
-    await flushAsync();
-
-    expect(getSignedPurchases).not.toHaveBeenCalled();
-    expect(reconcile).not.toHaveBeenCalled();
-    expect(consumePurchase).not.toHaveBeenCalled();
-    expect(reconciledEvents).toBe(0);
   });
 
   it("consumes every consumeTokens token and fires the reconciled event once", async () => {
@@ -338,7 +322,6 @@ describe("reconcilePurchasesNow", () => {
     reconciledEvents = 0;
     window.addEventListener(PURCHASES_RECONCILED_EVENT, onReconciled);
     getPaymentsCatalogStatus.mockReturnValue("ready");
-    isCitizenshipSurfacesEnabled.mockResolvedValue(true);
     getSignedPurchases.mockResolvedValue({ signature: "sig.list" });
     getSignedPurchasesResult.mockResolvedValue({
       kind: "signed",
@@ -455,14 +438,6 @@ describe("reconcilePurchasesNow", () => {
       "pending_ungranted",
     );
     expect(reconcile).toHaveBeenCalledWith("sig.list", null);
-  });
-
-  it("kill switch off → failed, with no POST", async () => {
-    isCitizenshipSurfacesEnabled.mockResolvedValue(false);
-
-    await expect(reconcilePurchasesNow(10_000)).resolves.toBe("failed");
-    expect(getSignedPurchasesResult).not.toHaveBeenCalled();
-    expect(reconcile).not.toHaveBeenCalled();
   });
 
   it("catalog not ready or an SDK failure (the facade says failed) → failed, with no POST", async () => {

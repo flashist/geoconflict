@@ -445,7 +445,7 @@ check_players_growth() {
   fi
   scaled=$(( delta * 86400 / elapsed ))
   if [ "$scaled" -gt "$MAX_PLAYER_GROWTH_24H" ]; then
-    fail "$name" "${delta} new players in $(( elapsed / 3600 ))h = ${scaled}/24h (> ${MAX_PLAYER_GROWTH_24H}/24h) — check Uptrace, and pause creation with PROFILE_LOGIN_CREATE_ENABLED=false if it is a flood"
+    fail "$name" "${delta} new players in $(( elapsed / 3600 ))h = ${scaled}/24h (> ${MAX_PLAYER_GROWTH_24H}/24h) — check creation and login errors in Uptrace, and escalate a flood for rollback to the last verified profile release"
   else
     ok "$name" "${delta} new players in $(( elapsed / 3600 ))h = ${scaled}/24h (limit ${MAX_PLAYER_GROWTH_24H}/24h), ${count} total"
   fi

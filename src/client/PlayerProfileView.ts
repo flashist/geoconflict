@@ -13,6 +13,7 @@ import {
   flashistConstants,
 } from "./flashist/FlashistFacade";
 import { profileFetch } from "./ProfileSession";
+import { accountGeneration } from "./YandexAccount";
 
 // Re-exported from the shared source of truth so the card keeps importing it from
 // here while the server and client agree on one threshold value.
@@ -107,6 +108,7 @@ export const EARNED_AT_STORAGE_KEY_PREFIX =
  * The card itself makes no network calls (it just re-reads this view model).
  */
 export async function loadPlayerProfileView(): Promise<PlayerProfileView | null> {
+  const owner = accountGeneration();
   const isAuthorized = await FlashistFacade.instance.isYandexAuthorized();
   if (!isAuthorized) {
     return null;
@@ -140,8 +142,9 @@ export async function loadPlayerProfileView(): Promise<PlayerProfileView | null>
   // jwt.ts. profileFetch owns resolving it and the session: an unconfigured API, a
   // guest and a failed login all come back as a non-response, which degrades to the
   // zero-state (the "every authorized failure path → zero-state" contract above).
-  const fetched = await fetchPublicProfile();
-  if (fetched === null) {
+  if (owner !== accountGeneration()) return zeroState;
+  const fetched = await fetchPublicProfile(yandexPlayerId);
+  if (fetched === null || owner !== accountGeneration()) {
     return zeroState;
   }
 
@@ -265,11 +268,12 @@ function earnedBeforePurchase(facts: CitizenshipFacts): boolean {
  * that fails schema validation); the caller maps that to the logged-in
  * zero-state. Never throws to the card.
  */
-async function fetchPublicProfile(): Promise<{
+async function fetchPublicProfile(expectedAccountId: string): Promise<{
   profile: PublicPlayerProfile;
   accountId: string;
 } | null> {
   const result = await profileFetch("/v1/profile", {
+    expectedAccountId,
     timeoutMs: PROFILE_FETCH_TIMEOUT_MS,
   });
   if (result.kind !== "response" || !result.response.ok) {

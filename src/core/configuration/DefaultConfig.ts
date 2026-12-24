@@ -1,3 +1,4 @@
+import { serverFeatures } from "./GameFeatureFlags";
 import { JWK } from "jose";
 import { z } from "zod";
 import {
@@ -250,11 +251,11 @@ export abstract class DefaultServerConfig implements ServerConfig {
   }
   aiPlayersConfig(): AiPlayersConfig {
     return {
-      enabled: false,
+      enabled: serverFeatures.aiPlayersConfig.enabled,
       tickMs: 500,
       targetTotalByTimeout: 10,
       aiPlayersMax: 10,
-      humanPriority: true,
+      humanPriority: serverFeatures.aiPlayersConfig.humanPriority,
       minHumanSlots: 1,
       joinJitterMs: { min: 300, max: 2000 },
       name: { prefix: "Anon", start: 0, reserve: 1000 },
@@ -307,14 +308,14 @@ export abstract class DefaultServerConfig implements ServerConfig {
     return 3001 + index;
   }
   enableMatchmaking(): boolean {
-    return false;
+    return serverFeatures.enableMatchmaking;
   }
   // Single switch for match archiving. Disabled until S3-backed, citizen-gated
   // archival ships — flip this (and add the real gating) in the follow-up task
   // 0030-archive-s3-backed-citizen-gated. Until then, archiving is a no-op so it
   // stops posting to a non-existent endpoint and flooding telemetry.
   archiveEnabled(): boolean {
-    return false;
+    return serverFeatures.archiveEnabled;
   }
 }
 

@@ -5,6 +5,7 @@ jest.mock("../../src/client/components/PatternButton", () => ({}));
 jest.mock("howler", () => ({ Howler: { mute: jest.fn() } }));
 jest.mock("../../src/client/RewardedMatchXpClaim", () => ({
   claimRewardedMatchXp: jest.fn(),
+  hasRewardedMatchXpClaim: jest.fn(() => false),
 }));
 jest.mock("../../src/client/Cosmetics", () => ({
   fetchCosmetics: jest
@@ -71,8 +72,6 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
       isEmailSubscribeButtonEnabled: jest.fn().mockResolvedValue(false),
       isTelegramLinkEnabled: jest.fn().mockResolvedValue(false),
       isVkLinkEnabled: jest.fn().mockResolvedValue(false),
-      isRewardedVideoEnabled: jest.fn().mockResolvedValue(true),
-      isCitizenshipSurfacesEnabled: jest.fn().mockResolvedValue(true),
       isRewardedVideoAvailable: jest.fn(() => true),
       showRewardedVideo: jest.fn(),
       openYandexAuthDialog: jest.fn(),
@@ -94,6 +93,10 @@ import { WinModal } from "../../src/client/graphics/layers/WinModal";
 import { ACTIVE_TAB_STORAGE_KEY } from "../../src/client/StartScreenTabStorage";
 import { Howler } from "howler";
 import { claimRewardedMatchXp } from "../../src/client/RewardedMatchXpClaim";
+import {
+  accountGeneration,
+  updateYandexAccount,
+} from "../../src/client/YandexAccount";
 import {
   publishCitizenshipStatus,
   publishProfileVerificationStatus,
@@ -363,7 +366,7 @@ describe("WinModal rewarded-video offer", () => {
   const facade = FlashistFacade.instance as unknown as {
     showRewardedVideo: jest.Mock;
     openYandexAuthDialog: jest.Mock;
-    isRewardedVideoEnabled: jest.Mock;
+    isRewardedVideoAvailable: jest.Mock;
     changeHref: jest.Mock;
   };
   const claim = claimRewardedMatchXp as jest.Mock;
@@ -443,11 +446,35 @@ describe("WinModal rewarded-video offer", () => {
     expect(modal.textContent).not.toContain("win_modal.xp_explainer");
   });
 
-  it("the remote flag off shows no offer", async () => {
-    facade.isRewardedVideoEnabled.mockResolvedValueOnce(false);
+  it("no rewarded video SDK shows no offer", async () => {
+    facade.isRewardedVideoAvailable.mockReturnValueOnce(false);
     const modal = await revealedModal();
 
     expect(watchButton(modal)).toBeNull();
+  });
+
+  it("hides the offer and ignores A's late result on B's screen", async () => {
+    updateYandexAccount("A");
+    publishCitizenshipStatus("not_citizen");
+    publishProfileVerificationStatus("verified");
+    let finish!: (value: { status: "granted" }) => void;
+    claim.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    facade.showRewardedVideo.mockImplementationOnce(async (reward: () => void) => {
+      reward();
+      return "watched";
+    });
+    const modal = await revealedModal();
+    watchButton(modal)!.click();
+    updateYandexAccount("B");
+    finish({ status: "granted" });
+    await settle(modal);
+    expect(watchButton(modal)).toBeNull();
+    expect(modal.textContent).not.toContain("win_modal.rewarded_granted");
+    expect(modal.textContent).not.toContain("win_modal.rewarded_claiming");
   });
 
   it("watched to the end: the claim runs and the granted text replaces the button", async () => {
@@ -466,7 +493,7 @@ describe("WinModal rewarded-video offer", () => {
     await settle(modal);
 
     expect(eventsLogged("Ad:Rewarded:Pressed")).toHaveLength(1);
-    expect(claim).toHaveBeenCalledWith("game-1");
+    expect(claim).toHaveBeenCalledWith("game-1", undefined, accountGeneration());
     expect(Howler.mute).toHaveBeenNthCalledWith(1, true);
     expect(Howler.mute).toHaveBeenNthCalledWith(2, false);
     expect(modal.textContent).toContain("win_modal.rewarded_granted");
@@ -489,7 +516,32 @@ describe("WinModal rewarded-video offer", () => {
     expect(claim).not.toHaveBeenCalled();
     expect(modal.textContent).toContain("win_modal.rewarded_closed_early");
     expect(watchButton(modal)).not.toBeNull();
+
+    watchButton(modal)!.click();
+    await settle(modal);
+    expect(facade.showRewardedVideo).toHaveBeenCalledTimes(2);
+    expect(claim).not.toHaveBeenCalled();
   });
+
+  it.each(["failed", "not_credited"])(
+    "a watched video locks the match even after %s",
+    async (status) => {
+      claim.mockResolvedValue({ status });
+      facade.showRewardedVideo.mockImplementation(async (reward: () => void) => {
+        reward();
+        reward();
+        return "watched";
+      });
+      const modal = await revealedModal(GameType.Private);
+      watchButton(modal)!.click();
+      await settle(modal);
+      await reveal(modal);
+
+      expect(claim).toHaveBeenCalledTimes(1);
+      expect(watchButton(modal)).toBeNull();
+      expect(modal.textContent).toContain(`win_modal.rewarded_${status}`);
+    },
+  );
 
   it("a guest gets the login prompt, no video", async () => {
     publishProfileVerificationStatus("guest");

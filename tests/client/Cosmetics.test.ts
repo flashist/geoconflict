@@ -282,9 +282,6 @@ describe("territory pattern picker", () => {
     const facade = FlashistFacade.instance;
     jest.replaceProperty(facade, "yaGamesAvailable", true);
     jest.spyOn(facade, "isYandexDegraded").mockReturnValue(false);
-    jest
-      .spyOn(facade, "isCitizenshipSurfacesEnabledSync")
-      .mockReturnValue(true);
     const flag = jest
       .spyOn(facade, "isTerritoryPatternsPurchaseUiEnabledSync")
       .mockReturnValue(true);

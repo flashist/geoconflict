@@ -219,6 +219,7 @@ the signal to pull the task into a sprint.
 | 🔲 Backlog | — | RET-02 — Test a one-time Solo tab return after a Solo result | [`0544-solo-exit-experiment`](../tasks/backlog/0544-solo-exit-experiment/brief.md) |
 | 🔲 Backlog | — | TECH-01 — Investigate missing Yandex player objects on new loads | [`0545-investigate-no-player`](../tasks/backlog/0545-investigate-no-player/brief.md) |
 | 🔲 Backlog | — | ECON-01 — Estimate the affordable acquisition cost per new player | [`0546-acquisition-cost-ceiling`](../tasks/backlog/0546-acquisition-cost-ceiling/brief.md) |
+| 🔲 Backlog | — | Проверить право на старт приватного матча после смены гражданства при активном подключении | [`0554-investigate-private-match-start-after-citizenship-change`](../tasks/backlog/0554-investigate-private-match-start-after-citizenship-change/brief.md) |
 
 > ➡️ **`0469` MOVED TO [SPRINT 9](plan-sprint-9.md) — 2026-10-16.** Authority: an OWNER RULING given in the `fkit lead` session on 2026-10-16, relayed by `fkit-lead` to a spawned `fkit-producer` with no owner channel (ADR-021/037); ⛔ not producer precedent.
 > The owner was asked via `AskUserQuestion`: *"0469 is the check that the news shows correctly inside Yandex after

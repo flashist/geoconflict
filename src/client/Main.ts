@@ -211,8 +211,6 @@ class Client {
   private readonly citizenshipRestartOffer: CitizenshipRestartOffer =
     createCitizenshipRestartOffer({
       isAwayFromStartScreen: () => this.gameStop !== null,
-      isSurfacesEnabled: () =>
-        FlashistFacade.instance.isCitizenshipSurfacesEnabled(),
       showPrompt: (productId) => {
         const modal = document.querySelector("citizenship-restart-modal");
         if (modal instanceof CitizenshipRestartModal) {
@@ -595,9 +593,7 @@ class Client {
     }
     const hostLobbyButton = document.getElementById("host-lobby-button");
     if (hostLobbyButton === null) throw new Error("Missing host-lobby-button");
-    // Tasks 0302/0354: the row is shown only when citizenship surfaces are on
-    // AND (tester OR private_lobbies_all); Create is a citizen perk (locked for
-    // everyone else), Join stays free.
+    // Joining stays free. Only hosting requires citizenship.
     const privateLobbyAccess = new PrivateLobbyAccess();
     void privateLobbyAccess.start();
     hostLobbyButton.addEventListener("click", () => {
@@ -690,16 +686,6 @@ class Client {
         this.showReconnectBanner(session);
       }
     });
-
-    // Disabling mobile-rendering experiments, due to bad AB test results
-    // FlashistFacade.instance
-    //   .checkExperimentFlag(
-    //     flashistConstants.experiments.MOBILE_RENDERING_FLAG_NAME,
-    //     flashistConstants.experiments.MOBILE_RENDERING_FLAG_VALUE,
-    //   )
-    //   .then((enabled) => {
-    //     if (enabled) enableMobileRenderingOpts();
-    //   });
 
     this.initializeFuseTag();
 

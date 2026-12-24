@@ -12,10 +12,16 @@
 | ✅ Done (agent-closed — not owner-verified) | P4 | Self-host the upstream OpenFront API dependency (findings phase) — **pull ahead of any cosmetics monetization work** | [`0009-self-host-upstream-openfront-api-dependency`](../tasks/done/0009-self-host-upstream-openfront-api-dependency/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P5 | Migrate `PrivilegeRefresher` to fail-closed | [`0008-privilege-refresher-fail-closed-migration`](../tasks/done/0008-privilege-refresher-fail-closed-migration/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P6 | Re-enable territory patterns (Task 9a) | [`0011-re-enable-territory-patterns`](../tasks/done/0011-re-enable-territory-patterns/brief.md) |
-| 🚧 Blocked — tester flag confirmed in config v27, awaiting 0527 assessment, main-server release and purchaser verification | P7 | Enable Yandex IAP for territory patterns and verify purchaser activation | [`0529-enable-yandex-iap-for-territory-patterns`](../tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md) |
+| 🚧 Blocked — tester flag confirmed in config v27, awaiting 0527 assessment, authorized combined release and renewed verification on the new version | P7 | Enable Yandex IAP for territory patterns and verify purchaser activation | [`0529-enable-yandex-iap-for-territory-patterns`](../tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P8 | Enforce pattern ownership from the profile server in multiplayer | [`0530-enforce-pattern-ownership-from-profile-in-multiplayer`](../tasks/done/0530-enforce-pattern-ownership-from-profile-in-multiplayer/brief.md) |
 | ✅ Done (agent-closed — not owner-verified) | P9 | Verify territory patterns in multiplayer and on weak physical hardware before release | [`0532-verify-territory-patterns-before-release`](../tasks/done/0532-verify-territory-patterns-before-release/brief.md) |
-| 🔲 Backlog | P10 | Ревью feature flags и "внедрение" их в игру по-умолчанию | [`0547-review-feature-flags-and-game-defaults`](../tasks/backlog/0547-review-feature-flags-and-game-defaults/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P10 | Ревью feature flags и "внедрение" их в игру по-умолчанию | [`0547-review-feature-flags-and-game-defaults`](../tasks/done/0547-review-feature-flags-and-game-defaults/brief.md) |
+| ✅ Done (agent-closed — not owner-verified) | P11 | Централизовать игровые переключатели и описать их текущее поведение | [`0548-centralize-game-feature-flags`](../tasks/done/0548-centralize-game-feature-flags/brief.md) |
+| 🔄 In progress | P12 | Сделать гражданство и вкладку приватных лобби постоянными в клиенте | [`0549-make-citizenship-and-private-lobbies-permanent`](../tasks/backlog/0549-make-citizenship-and-private-lobbies-permanent/brief.md) |
+| 🔄 In progress | P13 | Сделать предложение видео за двойной XP постоянным в клиенте | [`0550-make-rewarded-match-xp-offer-permanent`](../tasks/backlog/0550-make-rewarded-match-xp-offer-permanent/brief.md) |
+| 🔄 In progress | P14 | Исключить погашение постоянных покупок в Profile Server | [`0551-prevent-permanent-purchase-consumption`](../tasks/backlog/0551-prevent-permanent-purchase-consumption/brief.md) |
+| 🔄 In progress | P15 | Убрать паузу создания профиля при входе и обновить эксплуатацию | [`0552-remove-profile-login-creation-switch`](../tasks/backlog/0552-remove-profile-login-creation-switch/brief.md) |
+| 🔄 In progress | P16 | Сверить и вывести из обращения старые ключи Яндекс Игр | [`0553-retire-obsolete-yandex-game-flags`](../tasks/backlog/0553-retire-obsolete-yandex-game-flags/brief.md) |
 
 ## Addendum — task 0527 added out of band (2026-12-19)
 
@@ -133,3 +139,56 @@ The 0532 gate is discharged for this candidate. Relevant changes require fresh e
 Mark requested a feature flag review via Lead. Filed one decision brief for the full inventory, per-flag recommendations and rollout order. The review adds no dependencies. The 0529 tester gate stays in place.
 
 Mark confirmed the placement of 0547 with Lead on 2026-12-24 MSK — «Оставь P10». The task stays at P10.
+
+## Addendum — task 0548 added out of band (2026-12-24 MSK)
+
+Марк через Lead поручил собрать игровые переключатели в одном месте и перечислить используемые. 0548 отвечает за каталог в коде и сохранение поведения. Отчёт 0547 готовится параллельно.
+
+⚠️ Priority 11 is append rank, NOT a merit ranking — flagged for owner confirmation.
+
+По смыслу 0548 следует сразу за 0547. Каталог позволит находить потребителей каждого ключа перед будущим удалением флагов. Зависимостей между задачами нет.
+
+## Addendum — tasks 0549–0553 added out of band, original plan (2026-12-24 MSK)
+
+Марк через Lead выбрал «В текущий» для реализации [решений 0547](../tasks/done/0547-review-feature-flags-and-game-defaults/report.md). Первоначальное решение касалось оформления задач. Порядок выпусков и внешних проверок после итоговой оценки 0527 и проверки 0529 на основном выпуске — 0549, 0550, проверка каналов связи, 0551, 0552, 0553. Два выпуска Profile Server раздельны. 0552 ждёт проверки выпущенной 0551. Очистка ждёт всех соответствующих выпусков, проверки старых клиентов и аналитики. Выпуски, мониторинг, аналитика и консоль требуют отдельных разрешений. Сохранить тестовый режим 0529.
+
+Марк через Lead, 24.12.2026 МСК — «Давай делать задачи 0549-0553 сейчас, мы обновим сервера в субботу, как планировали». На единый план ответил «Да, реализовать все пять локально по этому плану». 0549 — локальная работа начата 24.12.2026 15:14 МСК. Локальный порядок — 0549, 0550, проверка каналов связи, 0551, 0552, 0553.
+
+Локальная работа только в `/private/tmp/geoconflict-0549-uktsnnvr/candidate` на базе 0548 с сохранением её изменений. Проверить каждый этап и сохранить версии для отката. Субботний выпуск — проверенный `e0e74817`. 0549 — постоянные гражданство и лобби с сохранением прав. 0550 — видео за XP без отдельного флага и с защитой от повторного начисления. 0551 — постоянные покупки без погашения. 0552 — создание профиля при входе без паузы, обновление скриптов и подготовка мониторинга. 0553 — очистка старых упоминаний в коде и локальная сверка ключей.
+
+Новые выпуски, рабочий мониторинг и удаление ключей Яндекса — только после итоговой оценки 0527, проверки 0529 на основном выпуске и отдельного согласования Марка. 0552 выходит после проверки выпущенной 0551. Удаление правил ждёт проверки всех четырёх выпусков, старых клиентов и аналитики.
+
+0549
+
+⚠️ Priority 12 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0529**, because the 0529 purchase checks are the baseline for changing citizenship and lobby visibility together.
+
+0550
+
+⚠️ Priority 13 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0549**, because the offer uses the citizenship status checks established there.
+
+0551
+
+⚠️ Priority 14 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0550**, because the client checks precede isolated Profile verification.
+
+0552
+
+⚠️ Priority 15 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0551**, because the 0551 snapshot supplies the baseline for isolated login checks.
+
+0553
+
+⚠️ Priority 16 is append rank, NOT a merit ranking — flagged for owner confirmation.
+**On merit this belongs directly below 0552**, because the final check follows the combined release checks and retirement of old clients.
+
+24.12.2026 МСК — 0549–0553 In progress. Локальная реализация завершена. Общий итоговый Jest проверяет Lead отдельно. Проверка выпуска и внешние операции ждут отдельного согласования Марка.
+
+## Актуальный план выпуска — 24.12.2026 МСК
+
+Марк через Lead, 24.12.2026 МСК — «я не хочу создавать отдельную ветку, всё будет в текущей ветке и будет обновлено на сервак вместе с другими изменениями». Начат перенос общего проверенного кандидата 0548–0553 в основную рабочую ветку `fkit-codex-2` поверх `e0e74817`, без отдельной ветки и без коммита. По указанию Марка прежние два выпуска Profile 0551 и 0552 заменены общим выпуском 0529+0548–0553. Выпуск требует отдельного согласования. Внешних операций по этому решению не проводили.
+
+Порядок проверок сохраняется. 0549 → 0550 → каналы связи → 0551 → 0552 → 0553. Два снимка 0551 и 0552 остаются для изолированных проверок. На точной версии повторить применимые проверки 0532 и полный прогон unit. После финального итога 0527 за 19–25 декабря UTC сверить фактическую прежнюю версию Profile, сохранить её для отката с отключённым погашением постоянных покупок и отдельно проверить паузу создания профилей при входе. При активной паузе или неизвестном режиме остановиться. По [плану мониторинга 0552](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md) до выпуска перевести #16 с удаляемой метрики `geoconflict.profile.login.create_enabled` на другой проверенный сигнал и проверить доставку. Мониторинг пока без изменений.
+
+После отдельно разрешённого выпуска на новой версии повторно проверить 0529 в тестовом режиме. Сверить SDK обеих групп с v27, каталог, цену и валюту (цель 499 Yan), тестовую покупку, выдачу, приватность, восстановление и применение. При открытом вопросе остановиться. Удалять флаги 0553 в консоли только после проверки общего выпуска, ухода старых клиентов и завершения зависимостей аналитики. Доступ к удалённым системам, выпуск, проверки на проде, настройки, мониторинг, аналитика, консоль, публикация, удаление правил, реальные покупки и публичная продажа требуют отдельных разрешений Марка.

@@ -1,3 +1,4 @@
+import { focusLocked } from "../configuration/GameFeatureFlags";
 import type { Cosmetics } from "../CosmeticSchemas";
 import {
   canSelectPattern,
@@ -80,7 +81,7 @@ export class UserSettings {
   }
 
   focusLocked() {
-    return false;
+    return focusLocked;
     // TODO: renable when performance issues are fixed.
     this.get("settings.focusLocked", true);
   }

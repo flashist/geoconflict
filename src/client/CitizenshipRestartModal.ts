@@ -4,6 +4,7 @@ import type { PaymentProductId } from "../core/profile/PaymentsContract";
 import { flashist_logEventAnalytics } from "./flashist/FlashistFacade";
 import { getProductClientConfig } from "./ProductClientConfig";
 import { translateText } from "./Utils";
+import { onYandexAccountChanged } from "./YandexAccount";
 
 /**
  * "Citizenship is active — restart to finish applying it" (task 0303). Opened
@@ -19,6 +20,7 @@ export class CitizenshipRestartModal extends LitElement {
   isVisible = false;
 
   private onRestart: (() => boolean) | null = null;
+  private unsubscribeAccount?: () => void;
   // The product this popup is about: its title, body and events (task 0494).
   @state()
   private productId: PaymentProductId = "citizenship";
@@ -139,6 +141,8 @@ export class CitizenshipRestartModal extends LitElement {
 
   /** `onRestart` returns true when the page is reloading. */
   show(onRestart: () => boolean, productId: PaymentProductId = "citizenship") {
+    this.unsubscribeAccount?.();
+    this.unsubscribeAccount = onYandexAccountChanged(() => this.close());
     this.onRestart = onRestart;
     this.productId = productId;
     this.isVisible = true;
@@ -153,6 +157,9 @@ export class CitizenshipRestartModal extends LitElement {
   }
 
   hide() {
+    this.unsubscribeAccount?.();
+    this.unsubscribeAccount = undefined;
+    this.onRestart = null;
     this.isVisible = false;
     this.requestUpdate();
   }

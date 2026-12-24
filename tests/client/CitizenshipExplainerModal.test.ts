@@ -34,15 +34,11 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   FlashistFacade: {
     instance: {
       logUiTapEvent: jest.fn(),
-      isCitizenshipSurfacesEnabled: jest.fn(),
       logCitizenshipExplainerOpenedEvent: jest.fn(),
       getCatalogProduct: jest.fn(),
       reloadApp: jest.fn(),
     },
   },
-}));
-jest.mock("../../src/client/PrivateLobbyAccess", () => ({
-  isPrivateLobbyRowEnabled: jest.fn(),
 }));
 
 import { CITIZENSHIP_XP_THRESHOLD } from "../../src/core/profile/Citizenship";
@@ -55,7 +51,6 @@ import {
 import { dispatchCitizenshipGrantedMidSession } from "../../src/client/CitizenshipRestartOffer";
 import { FlashistFacade } from "../../src/client/flashist/FlashistFacade";
 import { closePreStartModals } from "../../src/client/PreStartModals";
-import { isPrivateLobbyRowEnabled } from "../../src/client/PrivateLobbyAccess";
 import {
   PURCHASE_FLOW_STATE_EVENT,
   PURCHASE_GRANTED_EVENT,
@@ -69,11 +64,8 @@ import {
 } from "../../src/client/StartScreenPresence";
 import { translateText } from "../../src/client/Utils";
 
-const isSurfacesEnabled = FlashistFacade.instance
-  .isCitizenshipSurfacesEnabled as jest.Mock;
 const logOpened = FlashistFacade.instance
   .logCitizenshipExplainerOpenedEvent as jest.Mock;
-const isRowEnabled = isPrivateLobbyRowEnabled as jest.Mock;
 const getCatalogProduct = FlashistFacade.instance
   .getCatalogProduct as jest.Mock;
 const reloadApp = FlashistFacade.instance.reloadApp as jest.Mock;
@@ -167,8 +159,6 @@ describe("CitizenshipExplainerModal (task 0301)", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     jest.clearAllMocks();
-    isSurfacesEnabled.mockResolvedValue(true);
-    isRowEnabled.mockResolvedValue(true);
     getCatalogProduct.mockReturnValue({ price: "99 ₽" });
     setPurchaseCoordinator(null);
     resetStartScreenPresenceForTests();
@@ -184,32 +174,6 @@ describe("CitizenshipExplainerModal (task 0301)", () => {
     appendCard(BUY);
     const modal = await mount();
     expect(isOpen(modal)).toBe(false);
-  });
-
-  describe("the kill switch", () => {
-    it("stays hidden and fires no event while the surfaces are off", async () => {
-      isSurfacesEnabled.mockResolvedValue(false);
-      appendCard(BUY);
-      const modal = await mount();
-
-      await showFrom(modal);
-
-      expect(modal.isVisible).toBe(false);
-      expect(isOpen(modal)).toBe(false);
-      expect(logOpened).not.toHaveBeenCalled();
-    });
-
-    it("stays hidden when the surfaces read throws (fail closed)", async () => {
-      jest.spyOn(console, "warn").mockImplementation(() => {});
-      isSurfacesEnabled.mockRejectedValue(new Error("boom"));
-      appendCard(BUY);
-      const modal = await mount();
-
-      await showFrom(modal);
-
-      expect(isOpen(modal)).toBe(false);
-      expect(logOpened).not.toHaveBeenCalled();
-    });
   });
 
   describe("the opened event", () => {
@@ -242,7 +206,7 @@ describe("CitizenshipExplainerModal (task 0301)", () => {
       expect(logOpened.mock.calls).toEqual([["CardLink"], ["Instructions"]]);
     });
 
-    it("does not open when closed while its checks were still running", async () => {
+    it("does not log an opening when closed before rendering", async () => {
       appendCard(BUY);
       const modal = await mount();
 
@@ -317,14 +281,13 @@ describe("CitizenshipExplainerModal (task 0301)", () => {
       );
     });
 
-    it("keeps the paid-only block when the private-lobby line is hidden", async () => {
-      isRowEnabled.mockResolvedValue(false);
+    it("shows the private-lobby benefit alongside the paid-only block", async () => {
       appendCard(BUY);
       const modal = await mount();
       await showFrom(modal);
 
-      expect(byId(modal, "citizenship-explainer-benefit-private-lobby")).toBe(
-        null,
+      expect(text(modal)).toContain(
+        "citizenship_explainer.benefit_private_lobby",
       );
       expect(
         byId(modal, "citizenship-explainer-paid-only-title"),
@@ -332,40 +295,6 @@ describe("CitizenshipExplainerModal (task 0301)", () => {
       expect(
         byId(modal, "citizenship-explainer-benefit-no-ads")!.textContent,
       ).toContain("citizenship_explainer.benefit_no_ads");
-    });
-
-    it("shows the private-lobby line only when the row is enabled (owner ruling Q3)", async () => {
-      isRowEnabled.mockResolvedValue(false);
-      appendCard(BUY);
-      const modal = await mount();
-      await showFrom(modal);
-
-      expect(byId(modal, "citizenship-explainer-benefit-private-lobby")).toBe(
-        null,
-      );
-      expect(text(modal)).not.toContain(
-        "citizenship_explainer.benefit_private_lobby",
-      );
-
-      modal.close();
-      isRowEnabled.mockResolvedValue(true);
-      await showFrom(modal);
-
-      expect(
-        byId(modal, "citizenship-explainer-benefit-private-lobby"),
-      ).not.toBeNull();
-    });
-
-    it("hides the private-lobby line when the row check throws", async () => {
-      isRowEnabled.mockRejectedValue(new Error("boom"));
-      appendCard(BUY);
-      const modal = await mount();
-      await showFrom(modal);
-
-      expect(isOpen(modal)).toBe(true);
-      expect(byId(modal, "citizenship-explainer-benefit-private-lobby")).toBe(
-        null,
-      );
     });
 
     it("the free route takes its numbers from the code constants", async () => {
@@ -875,8 +804,6 @@ describe("CitizenshipExplainerModal guest Log in and buy (task 0495)", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     jest.clearAllMocks();
-    isSurfacesEnabled.mockResolvedValue(true);
-    isRowEnabled.mockResolvedValue(true);
     getCatalogProduct.mockReturnValue({ price: "99 ₽" });
     resetStartScreenPresenceForTests();
     flowState = "idle";

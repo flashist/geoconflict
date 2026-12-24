@@ -35,6 +35,8 @@ Slow-but-eventually-successful SDK init has a narrow recovery path: once `YaGame
 
 `loadExperimentFlags()` memoizes a bounded flag fetch only when the SDK exists. A no-SDK call is not treated as final, which allows late SDK recovery to fetch flags later. A hung `getFlags()` is raced against the platform deadline so later `checkExperimentFlag()` calls do not hang forever. `logExperimentEvents()` remains idempotent and logs `Experiment:{name}:{value}` only once flags exist.
 
+**0548 · 2026-12-24.** `src/core/configuration/GameFeatureFlags.ts` — `export const experiments =` supplies the eight keys to the facade. The five-second request timeout starts separately from the overall boot deadline. A missing SDK permits a later fetch. A failed or timed-out request stays cached. Six checks use the dev shortcut. Pattern offers require the loaded value even in dev, and message targeting reads a string excluded from analytics. The local citizenship switch is now true in code and still takes precedence when false. See [[tasks/centralize-game-feature-flags]].
+
 ### App chunk failure recovery
 
 The dynamic import of `Main.ts` is a new network step. `Bootstrap.ts` retries a failed app-chunk load once, then performs one session-latched reload for likely stale content-hashed chunks after a deploy. The latch prevents reload loops.
@@ -65,7 +67,7 @@ The dynamic import of `Main.ts` is a new network step. `Bootstrap.ts` retries a 
 - [[tasks/yandex-payments-investigation]] — the investigation that placed payments/catalog caching on the explicit facade gate
 - [[tasks/yandex-payments-implementation]] — the shipped `initPayments()` catalog cache and purchase helpers in the boot batch
 - [[tasks/degraded-mode-ux-treatment]] — the shipped `isYandexDegraded()` accessor and citizenship-card degraded state
-- [[tasks/hide-citizenship-card-flag]] — the 0054 `flashistConstants.features.CITIZENSHIP_CARD_ENABLED` local flag (default OFF) gating the citizenship card ahead of every facade signal
+- [[tasks/hide-citizenship-card-flag]] — the 0054 `flashistConstants.features.CITIZENSHIP_CARD_ENABLED` local flag (default OFF at the time of 0054) gating the citizenship card ahead of every facade signal
 - [[tasks/yandex-identity-plumbing]] — tolerant auth and unique-ID helpers used by the match join path
 - [[tasks/citizenship-card-guest-cta-no-sdk]] — citizenship-card use of the Yandex-context signal to avoid a dead login CTA
 - [[systems/project-brief]] — degraded mode as a first-class platform state
@@ -89,3 +91,4 @@ The dynamic import of `Main.ts` is a new network step. `Bootstrap.ts` retries a 
 - [[tasks/yandex-invite-copies-code]] — task `0380`: `FlashistFacade.copyText()` (SDK clipboard inside the click)
 - [[tasks/yandex-invite-sdk-link]] — task `0382`: `loadPortalGameUrl()`, `getInvitePayload()`, and a second payload read on late SDK recovery (`whenYandexSdkAvailable`)
 - [[tasks/one-player-message-popup]] — task `0507`, 2026-10-26: reuses the Yandex flags fetch for `player_message_targets` (no extra request); that flag is excluded from `Experiment:*` events
+- [[tasks/centralize-game-feature-flags]] — task 0548, the shared registry and the current flag checks.

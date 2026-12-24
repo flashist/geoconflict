@@ -12,8 +12,7 @@ export type CitizenshipExplainerSource =
 
 /**
  * The one way to open the citizenship explainer popup (task 0301): the card's
- * link, the Instructions section and a locked-perk tap all come here. The popup
- * itself refuses while the citizenship kill switch is off.
+ * link, the Instructions section and a locked-perk tap all come here.
  */
 export function openCitizenshipExplainer(
   source: CitizenshipExplainerSource,

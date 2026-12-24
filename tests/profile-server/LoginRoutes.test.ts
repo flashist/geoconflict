@@ -254,73 +254,53 @@ describe("POST /v1/login", () => {
     });
   });
 
-  // ── The login-creation switch (task 0274, S5; owner rulings D3 + the design) ──
-  // The lever exists because login proves nothing: anyone asserting an id gets a
-  // player row. Off, an EXISTING player must still be able to play — pausing
-  // creation is not an outage — and a NEW id must get a clean 503 with NO write.
-  describe("the login-creation switch is OFF", () => {
-    const offApp = (repo: ProfileRepo) =>
-      appWith(repo, SECRET, undefined, { loginCreateEnabled: false });
-
-    test("a known player still logs in, and find-or-create is NEVER called", async () => {
-      const repo = mockRepo(false, {
-        resolveExistingPlayer: jest.fn().mockResolvedValue({
-          playerId: PLAYER_ID,
-          created: false,
-          profile: fullProfile(),
-        }),
-      });
-      const res = await withSupertest(offApp(repo), async (agent) =>
+  describe("login resolution", () => {
+    test("a known player still gets a working session", async () => {
+      const repo = mockRepo(false);
+      const res = await withSupertest(appWith(repo), async (agent) =>
         agent.post("/v1/login").send(BODY),
       );
       expect(res.status).toBe(200);
       expect(res.body.created).toBe(false);
-      expect(repo.resolveExistingPlayer).toHaveBeenCalledWith(
-        "yandex_games",
-        PLATFORM_USER_ID,
-      );
-      expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
+      expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
       // The token still works — an existing player's session is unaffected.
       const verified = verifySessionToken(SECRET, res.body.session.token);
       expect(verified.status === "ok" && verified.claims.pid).toBe(PLAYER_ID);
     });
 
-    test("an unknown id is 503 creation_paused, with CORS, and writes nothing", async () => {
-      const repo = mockRepo(true, {
-        resolveExistingPlayer: jest.fn().mockResolvedValue(null),
-      });
-      const res = await withSupertest(offApp(repo), async (agent) =>
+    test("a new profile is created with CORS", async () => {
+      const repo = mockRepo(true);
+      const res = await withSupertest(appWith(repo), async (agent) =>
         agent.post("/v1/login").send(BODY),
       );
-      expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: "creation_paused" });
-      // Without this header the client cannot even read the refusal cross-origin.
+      expect(res.status).toBe(200);
+      expect(res.body.created).toBe(true);
       expect(res.headers["access-control-allow-origin"]).toBe("*");
-      expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
+      expect(repo.resolveOrCreatePlayer).toHaveBeenCalledTimes(1);
     });
 
-    test("the refusal carries no platform id", async () => {
+    test("the response carries no platform id", async () => {
       const repo = mockRepo(true);
-      const res = await withSupertest(offApp(repo), async (agent) =>
+      const res = await withSupertest(appWith(repo), async (agent) =>
         agent.post("/v1/login").send(BODY),
       );
       expect(JSON.stringify(res.body)).not.toContain(PLATFORM_USER_ID);
     });
 
-    test("a repository failure on the find-only path is still a 500, not a paused", async () => {
+    test("a repository failure returns 500", async () => {
       const repo = mockRepo(true, {
-        resolveExistingPlayer: jest
+        resolveOrCreatePlayer: jest
           .fn()
           .mockRejectedValue(new Error("db down")),
       });
-      const res = await withSupertest(offApp(repo), async (agent) =>
+      const res = await withSupertest(appWith(repo), async (agent) =>
         agent.post("/v1/login").send(BODY),
       );
       expect(res.status).toBe(500);
       expect(res.body).toEqual({ error: "internal_error" });
     });
 
-    test("the switch defaults to ON when createApp is given no options", async () => {
+    test("creation works without app options", async () => {
       const repo = mockRepo(true);
       const res = await withSupertest(appWith(repo), async (agent) =>
         agent.post("/v1/login").send(BODY),
@@ -331,20 +311,20 @@ describe("POST /v1/login", () => {
     });
 
     describe("answer order", () => {
-      test("no usable session secret wins over the switch — 503 session_unavailable, not creation_paused", async () => {
+      test("no usable session secret returns 503 before lookup", async () => {
         const repo = mockRepo(true);
         const res = await withSupertest(
-          appWith(repo, "", undefined, { loginCreateEnabled: false }),
+          appWith(repo, ""),
           async (agent) => agent.post("/v1/login").send(BODY),
         );
         expect(res.status).toBe(503);
         expect(res.body).toEqual({ error: "session_unavailable" });
-        expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
+        expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
       });
 
-      test("a malformed body wins over the switch — 400 bad_request, no lookup at all", async () => {
+      test("a malformed body returns 400 before lookup", async () => {
         const repo = mockRepo(true);
-        const res = await withSupertest(offApp(repo), async (agent) =>
+        const res = await withSupertest(appWith(repo), async (agent) =>
           agent.post("/v1/login").send({ platform: "yandex_games" }),
         );
         expect(res.status).toBe(400);
@@ -359,7 +339,7 @@ describe("POST /v1/login", () => {
       process.env.PROFILE_INTERNAL_TOKEN = "0274-internal-test-token";
       try {
         const repo = mockRepo(true);
-        const res = await withSupertest(offApp(repo), async (agent) =>
+        const res = await withSupertest(appWith(repo), async (agent) =>
           agent
             .post("/internal/v1/players/resolve")
             .set("authorization", "Bearer 0274-internal-test-token")

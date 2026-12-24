@@ -1315,9 +1315,8 @@ if [ "$HAVE_REPORT" = 1 ]; then
     PROFILE_CHECKS_PING_URL='https://ping.example.invalid/0220-fake'
     PROFILE_BACKUP_S3_ENDPOINT='https://s3.example.invalid'
     PROFILE_SESSION_SECRET='0271-F@ke session "secret"$notreal-0123456789'
-    # Task 0274 (S5): the OTLP endpoint and the login-creation switch.
+    # Task 0274 (S5): the OTLP endpoint.
     OTEL_EXPORTER_OTLP_ENDPOINT='https://otel-0274.example.invalid'
-    PROFILE_LOGIN_CREATE_ENABLED='true'
     # Task 0277 (review R8): the alert webhook secret. A fully-configured box HAS one —
     # without it the relay delivers nothing, so it belongs in the clean surface.
     # ⛔ The TELEGRAM_TOPIC_* pair is deliberately NOT set here: blank is a supported
@@ -1467,8 +1466,6 @@ if [ "$HAVE_REPORT" = 1 ]; then
   #        silent — a box with no endpoint is a box nothing can page about.
   grep -q 'OK.*OTEL_EXPORTER_OTLP_ENDPOINT' "$RDIR/clean.txt" && pass "clean: OTEL_EXPORTER_OTLP_ENDPOINT row reports OK" \
     || fail "clean: no OK row for OTEL_EXPORTER_OTLP_ENDPOINT"
-  grep -q 'PROFILE_LOGIN_CREATE_ENABLED' "$RDIR/clean.txt" && pass "clean: PROFILE_LOGIN_CREATE_ENABLED row is present" \
-    || fail "clean: the login-creation switch has no row at all — its state would be invisible"
   for bad in 'http://otel-0274.example.invalid' 'https://203.0.113.14' 'https://otel-0274.example.invalid junk' 'otel-0274.example.invalid'; do
     clean_config
     OTEL_EXPORTER_OTLP_ENDPOINT="$bad"
@@ -1488,26 +1485,12 @@ if [ "$HAVE_REPORT" = 1 ]; then
   grep -qi 'OPTIONAL.*OTEL_EXPORTER_OTLP_ENDPOINT.*alert' "$RDIR/otel_empty.txt" \
     && pass "otel-empty: the row says what it costs (no metrics ⇒ no alerts)" \
     || fail "otel-empty: the optional row does not say that no alert can fire"
-  # The switch (owner ruling D3): 'false' is a LOUD, visible state; an unrecognised
-  # value is a FINDING, because the server will leave creation ON despite the operator.
+  # A stale value must have no effect on the report.
   clean_config
-  PROFILE_LOGIN_CREATE_ENABLED='false'
-  report_config_values > "$RDIR/switch_off.txt"; rc=$?
-  [ "$rc" -eq 0 ] && pass "switch-off: report_config_values STILL returned 0" || fail "switch-off: returned $rc"
-  grep -q 'PAUSED.*PROFILE_LOGIN_CREATE_ENABLED' "$RDIR/switch_off.txt" \
-    && pass "switch-off: 'false' prints a loud PAUSED row (no new player can be created)" \
-    || fail "switch-off: 'false' did not produce a PAUSED row: $(grep 'LOGIN_CREATE' "$RDIR/switch_off.txt")"
-  n=$(grep -c 'FINDING' "$RDIR/switch_off.txt" || true)
-  [ "${n:-0}" = "0" ] && pass "switch-off: a deliberately paused box is not a FINDING" || fail "switch-off: $n finding(s) on a deliberately paused box"
-  clean_config
-  PROFILE_LOGIN_CREATE_ENABLED='flase'
-  report_config_values > "$RDIR/switch_junk.txt"; rc=$?
-  grep -q 'FINDING.*PROFILE_LOGIN_CREATE_ENABLED' "$RDIR/switch_junk.txt" \
-    && pass "switch-junk: an unrecognised value → finding (the server leaves creation ON — D3)" \
-    || fail "switch-junk: 'flase' passed silently, so a typo would look like a pause"
-  grep -qi 'FINDING.*PROFILE_LOGIN_CREATE_ENABLED.*ENABLED' "$RDIR/switch_junk.txt" \
-    && pass "switch-junk: the finding says creation stays ENABLED" \
-    || fail "switch-junk: the finding does not say what the server will actually do"
+  PROFILE_LOGIN_CREATE_ENABLED=false
+  report_config_values > "$RDIR/legacy.txt"
+  cmp -s "$RDIR/clean.txt" "$RDIR/legacy.txt" && pass "legacy false leaves diagnostics unchanged" \
+    || fail "legacy false changed diagnostics"
   # (iii) canary: a synthetic secret in EVERY checked variable never appears in any report output.
   for v in '0220-F@ke tg "token"$notreal' '0220-F@ke chat "id"$notreal' '0220-F@ke yp "key"$notreal' '0220-F@ke internal "tok"$notreal' \
            'https://ping.example.invalid/0220-fake' 'http://ping.example.invalid/0220-fake' 'http://proxy.example.invalid:3128' \
@@ -1944,29 +1927,26 @@ TL_RENEWCRON=$(grep -n '^0 0,12 \* \* \* root certbot renew' "$TS" | head -1 | c
   && pass "setup-telemetry.sh: certbot.timer disable sits after certonly and before the hooked renew cron" \
   || fail "setup-telemetry.sh: certbot.timer disable mis-ordered (certonly=$TL_CERTONLY timer=$TL_TIMER cron=$TL_RENEWCRON)"
 
-# ── Behavioural + structural: monitoring + the creation switch (task 0274, S5) ──
-# Same T10 standard: drive the REAL deploy script and assert what the staged file
-# actually carries. Both values are non-secret, but the endpoint is a HOST, so it
-# rides the same 0600-staged channel and must never reach an argv.
-echo "== T18: OTEL_EXPORTER_OTLP_ENDPOINT + PROFILE_LOGIN_CREATE_ENABLED reach the staged env (0274) =="
+# The host must stay on the 0600-staged channel and never reach an argv.
+echo "== T18: OTEL_EXPORTER_OTLP_ENDPOINT reaches the staged env (0274) =="
 OTEL_EP='https://otel-0274.example.invalid/base with space"$notreal'
 NEW; echo profile > "$WORK/marker"
 run_deploy OTEL_EXPORTER_OTLP_ENDPOINT="$OTEL_EP" PROFILE_LOGIN_CREATE_ENABLED=false
 [ "$RC" -eq 0 ] && pass "deploy exited 0" || fail "deploy exited $RC (expected 0); see $WORK/out.log"
-for v in OTEL_EXPORTER_OTLP_ENDPOINT PROFILE_LOGIN_CREATE_ENABLED; do
+for v in OTEL_EXPORTER_OTLP_ENDPOINT; do
   n=$(grep -c "^export ${v}=" "$WORK/staged.env" 2>/dev/null || true); n=${n:-0}
   [ "$n" = "1" ] && pass "exactly one export $v line" || fail "expected 1 export $v line, got $n"
 done
 got=$( . "$WORK/staged.env" >/dev/null 2>&1; printf '%s' "${OTEL_EXPORTER_OTLP_ENDPOINT-}" )
 [ "$got" = "$OTEL_EP" ] && pass "OTLP endpoint round-trips through sourcing (spaces/quotes/\$ intact)" \
   || fail "staged OTLP endpoint did not round-trip (got ${#got} chars, expected ${#OTEL_EP})"
-got=$( . "$WORK/staged.env" >/dev/null 2>&1; printf '%s' "${PROFILE_LOGIN_CREATE_ENABLED-}" )
-[ "$got" = "false" ] && pass "the switch round-trips as the literal 'false'" || fail "staged switch value is '$got'"
+grep -q 'PROFILE_LOGIN_CREATE_ENABLED' "$WORK/staged.env" && fail "legacy false was forwarded" \
+  || pass "legacy false was ignored"
 if grep -rqF "$OTEL_EP" "$WORK"/*.argv 2>/dev/null; then fail "OTLP endpoint LEAKED into an argv"; \
   else pass "OTLP endpoint never appears in docker/ssh/scp/sshpass argv"; fi
 NEW; echo profile > "$WORK/marker"
 run_deploy
-for v in OTEL_EXPORTER_OTLP_ENDPOINT PROFILE_LOGIN_CREATE_ENABLED; do
+for v in OTEL_EXPORTER_OTLP_ENDPOINT; do
   n=$(grep -c "^export ${v}=" "$WORK/staged.env" 2>/dev/null || true); n=${n:-0}
   got=$( . "$WORK/staged.env" >/dev/null 2>&1; eval "printf '%s' \"\${$v-unset}\"" )
   [ "$n" = "1" ] && [ -z "$got" ] && pass "blank deploy stages exactly one EMPTY $v (the box reuses its persisted value)" \
@@ -1974,11 +1954,10 @@ for v in OTEL_EXPORTER_OTLP_ENDPOINT PROFILE_LOGIN_CREATE_ENABLED; do
 done
 
 echo "== Structural: 0274 persistence, profile.env keys, OTLP probe, checks.env POSTGRES_* =="
-# Persist-or-reuse for BOTH: a deploy from a machine that does not carry the value must
-# not silently turn metrics off or the switch back on — that is the 0195/0220 defect,
-# and for the switch it would mean a redeploy mid-incident quietly resumes creating
-# players. NEITHER may be in `generate` mode: an endpoint or a boolean cannot be minted.
-for spec in "OTEL_EXPORTER_OTLP_ENDPOINT:.otel_endpoint" "PROFILE_LOGIN_CREATE_ENABLED:.login_create_enabled"; do
+# A blank redeploy must preserve telemetry.
+grep -Eq 'PROFILE_LOGIN_CREATE_ENABLED|[.]login_create_enabled' "$P" && fail "setup still uses the retired setting" \
+  || pass "setup ignores the retired setting and file"
+for spec in "OTEL_EXPORTER_OTLP_ENDPOINT:.otel_endpoint"; do
   name=${spec%%:*}; file=${spec#*:}
   line=$(grep -E "^persist_or_reuse_secret[[:space:]]+${name}[[:space:]]" "$P" | head -1)
   [ -n "$line" ] && pass "setup-profile.sh: $name goes through persist_or_reuse_secret" \
@@ -2091,7 +2070,7 @@ ALLOWLIST_CASES
 PROFILE_ENV_BLOCK=$(awk '/cat > "\$PROFILE_DIR\/profile\.env" << EOF/{b=1; next} b && /^EOF$/{exit} b{print}' "$P")
 [ -n "$PROFILE_ENV_BLOCK" ] && pass "setup-profile.sh: located the profile.env heredoc" \
   || fail "setup-profile.sh: no profile.env heredoc found (the checks below would be vacuous)"
-for v in OTEL_EXPORTER_OTLP_ENDPOINT PROFILE_LOGIN_CREATE_ENABLED \
+for v in OTEL_EXPORTER_OTLP_ENDPOINT \
          TELEGRAM_TOPIC_ALERTS TELEGRAM_TOPIC_NAME_CHANGES PROFILE_ALERT_WEBHOOK_TOKEN; do
   printf '%s\n' "$PROFILE_ENV_BLOCK" | grep -qE "^${v}=" \
     && pass "profile.env carries $v (the container can actually read it)" \

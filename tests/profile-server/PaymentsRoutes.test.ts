@@ -566,7 +566,6 @@ describe("payments routes", () => {
       const handle = createProfileMetrics(provider.getMeter("test"), {
         pool: { waitingCount: 0 },
         countPlayersEstimate: async () => 1,
-        loginCreateEnabled: true,
       });
       const repo = mockPaymentsRepo({
         findIntent: jest.fn().mockResolvedValue(openIntent()),
@@ -1201,7 +1200,6 @@ describe("payments routes", () => {
     function app0506(
       paymentsRepo: PaymentsRepo,
       options: {
-        consumePermanent?: boolean;
         metrics?: ProfileMetrics;
         session?: typeof TEST_SESSION_CONFIG;
       } = {},
@@ -1211,7 +1209,6 @@ describe("payments routes", () => {
         {
           paymentsRepo,
           yandexPaymentsSecret: SECRET,
-          consumePermanent: options.consumePermanent,
         },
         undefined,
         undefined,
@@ -1273,18 +1270,13 @@ describe("payments routes", () => {
 
     describe("pure helpers", () => {
       it.each([
-        ["citizenship", false, false],
-        ["citizenship", true, true],
-        ["not_a_product", false, false],
-        ["not_a_product", true, false],
-        ["constructor", true, false],
-        ["__proto__", true, false],
-      ] as const)(
-        "mayConsume(%s, consumePermanent=%s) → %s",
-        (productId, consumePermanent, expected) => {
-          expect(mayConsume(productId, consumePermanent)).toBe(expected);
-        },
-      );
+        ...Object.keys(PRODUCT_DEFINITIONS),
+        "not_a_product",
+        "constructor",
+        "__proto__",
+      ])("mayConsume(%s) denies permanent and unknown products", (productId) => {
+        expect(mayConsume(productId)).toBe(false);
+      });
 
       it.each([
         [null, "held_no_caller"],
@@ -1398,10 +1390,17 @@ describe("payments routes", () => {
         expect(repo.recordHolderSighting).toHaveBeenCalledTimes(2);
       });
 
-      it.each([false, true])(
-        "pattern reconciliation keeps legacy clients compatible (supports=%s)",
-        async (supportsTerritoryPatterns) => {
-          const productId = "territory_pattern_diagonal";
+      it.each(
+        [
+          "territory_pattern_diagonal",
+          "territory_pattern_mountain_ridge",
+          "territory_pattern_circuit_board",
+        ].flatMap((productId) =>
+          [false, true].map((supports) => [productId, supports] as const),
+        ),
+      )(
+        "%s reconciliation keeps legacy clients compatible (supports=%s)",
+        async (productId, supportsTerritoryPatterns) => {
           const repo = heldRepo(PLAYER_ID, productId);
           const res = await withSupertest(app0506(repo), async (agent) =>
             agent
@@ -1438,7 +1437,7 @@ describe("payments routes", () => {
       it("a ledger product no longer in the catalogue is never in heldElsewhere nor consumable", async () => {
         const repo = heldRepo(PLAYER_ID, "retired_item");
         const res = await reconcile(
-          app0506(repo, { consumePermanent: true }),
+          app0506(repo),
           reconcileSignature([LONG_TOKEN]),
           bearerFor(OTHER_PLAYER_ID, { verified: true }),
         );
@@ -1750,8 +1749,8 @@ describe("payments routes", () => {
       });
     });
 
-    describe("the consume-permanent setting", () => {
-      it("ON ⇒ consumeTokens equals processedTokens, held-elsewhere included", async () => {
+    describe("permanent purchase policy", () => {
+      it("excludes fresh and held-elsewhere purchases from consumeTokens", async () => {
         const repo = mockPaymentsRepo({
           getProcessedPurchase: jest
             .fn()
@@ -1767,12 +1766,12 @@ describe("payments routes", () => {
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });
         const res = await reconcile(
-          app0506(repo, { consumePermanent: true }),
+          app0506(repo),
           reconcileSignature([LONG_TOKEN, OTHER_TOKEN]),
           bearerFor(OTHER_PLAYER_ID, { verified: true }),
         );
         expect(res.body.processedTokens).toEqual([LONG_TOKEN, OTHER_TOKEN]);
-        expect(res.body.consumeTokens).toEqual([LONG_TOKEN, OTHER_TOKEN]);
+        expect(res.body.consumeTokens).toEqual([]);
         expect(res.body.heldElsewhere).toEqual(["citizenship"]);
       });
 
@@ -1780,25 +1779,25 @@ describe("payments routes", () => {
         ["fresh grant", openIntent(), null],
         ["replay", openIntent(), processedReceipt],
       ])(
-        "ON ⇒ /complete says consume:true (%s)",
+        "/complete denies consumption (%s)",
         async (_label, intent, receipt) => {
           const repo = mockPaymentsRepo({
             findIntent: jest.fn().mockResolvedValue(intent),
             getProcessedPurchase: jest.fn().mockResolvedValue(receipt),
           });
           const res = await withSupertest(
-            app0506(repo, { consumePermanent: true }),
+            app0506(repo),
             async (agent) =>
               agent
                 .post("/v1/payments/yandex/complete")
                 .send({ signature: sign(purchasePayload()) }),
           );
           expect(res.status).toBe(200);
-          expect(res.body.consume).toBe(true);
+          expect(res.body.consume).toBe(false);
         },
       );
 
-      it("OFF is the default when the config leaves it out", async () => {
+      it("denies consumption with the standard payments wiring", async () => {
         const repo = mockPaymentsRepo({
           findIntent: jest.fn().mockResolvedValue(openIntent()),
         });

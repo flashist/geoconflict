@@ -327,7 +327,6 @@ describe("JoinPrivateLobbyModal close leaves the lobby (task 0327)", () => {
     const showPrompt = jest.fn();
     const offer = createCitizenshipRestartOffer({
       isAwayFromStartScreen: () => gameStop !== null,
-      isSurfacesEnabled: async () => true,
       showPrompt,
       reload: jest.fn(),
     });

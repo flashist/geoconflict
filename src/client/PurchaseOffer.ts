@@ -34,7 +34,7 @@ export type PurchaseOffer =
   | { kind: "buy"; price: string; xp: number };
 
 export interface PurchaseProfileSnapshot {
-  /** The card has been revealed (kill switch and flag passed). */
+  /** The card has been revealed. */
   isRevealed: boolean;
   /** The card's status line reads "checking". */
   isChecking: boolean;

@@ -1094,9 +1094,7 @@ export class GameServer {
   /**
    * Task 0302 (owner ruling 2026-09-27, Q1). Creating a private lobby is a citizen
    * perk, and a private match only starts if its CREATOR is a citizen (earned or
-   * paid). This is the enforcement; the page's locked button is only a hint, and the
-   * `private_lobbies` Yandex switch is never visible here — the check runs whether
-   * it is on or off.
+   * paid). The server enforces this because the page's locked button is only a hint.
    *
    * False when the lobby has no creator, or the creator is not connected. True at
    * once for a known citizen. Otherwise waits for the creator's profile resolve —

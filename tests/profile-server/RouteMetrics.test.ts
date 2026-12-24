@@ -7,8 +7,7 @@
 //   * an unbounded `route` label (req.path / originalUrl) — a scanner would mint a
 //     new time series per URL and take the metrics backend down, and a Yandex id in
 //     a query string would land in Uptrace (ADR-113).
-//   * alert A3 counting `creation_paused` as an error, which would page continuously
-//     for as long as an operator has the switch off.
+//   * counting a failed login twice or misclassifying a session failure.
 
 import type { PlayerProfile } from "../../src/core/profile/PlayerProfile";
 import {
@@ -96,13 +95,15 @@ test("a frozen throwing recorder cannot change HTTP finish or hide later observe
   expect(profileResponse).toHaveBeenCalledTimes(1);
 });
 
-test("known verification survives a missing GET profile and a paused login", async () => {
+test("known verification survives a missing GET profile and an unavailable login", async () => {
   const profileResponse = jest.fn(),
     profileProjection = jest.fn();
   const server = app(
     { ...recorder().metrics, profileResponse, profileProjection },
-    mockRepo({ getProfile: jest.fn().mockResolvedValue(null) }),
-    { loginCreateEnabled: false },
+    mockRepo({
+      getProfile: jest.fn().mockResolvedValue(null),
+      resolveOrCreatePlayer: jest.fn().mockRejectedValue(new Error("db down")),
+    }),
   );
   const token = signSessionToken(SECRET, {
     playerId: PLAYER_ID,
@@ -116,7 +117,7 @@ test("known verification survives a missing GET profile and a paused login", asy
       .expect(404),
   );
   await withSupertest(server, async (agent) =>
-    agent.post("/v1/login").send(BODY).expect(503),
+    agent.post("/v1/login").send(BODY).expect(500),
   );
   expect(profileResponse.mock.calls.flat()).toEqual([
     {
@@ -360,17 +361,6 @@ describe("POST /v1/login outcomes are counted exactly once each", () => {
     );
     expect(rec.logins).toEqual([
       { platform: "unknown", outcome: "session_unavailable" },
-    ]);
-  });
-
-  test("the switch is off and the id is new — creation_paused, which A3 must NOT count as an error", async () => {
-    const rec = recorder();
-    await withSupertest(
-      app(rec.metrics, mockRepo(), { loginCreateEnabled: false }),
-      async (agent) => agent.post("/v1/login").send(BODY),
-    );
-    expect(rec.logins).toEqual([
-      { platform: "yandex_games", outcome: "creation_paused" },
     ]);
   });
 

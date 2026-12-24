@@ -16,6 +16,7 @@ import {
   subscribeProfileVerificationStatus,
 } from "../../src/client/CitizenshipStatus";
 import type { PlayerProfileView } from "../../src/client/PlayerProfileView";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 
 function profile(over: Partial<PlayerProfileView> = {}): PlayerProfileView {
   return {
@@ -75,6 +76,25 @@ describe("citizenship status store", () => {
 
   it("starts unknown", () => {
     expect(getCitizenshipStatus()).toBe("unknown");
+  });
+
+  it("invalidates both statuses on a switch and notifies only on actual changes", () => {
+    updateYandexAccount("A");
+    publishCitizenshipStatus("citizen");
+    publishProfileVerificationStatus("verified");
+    const citizen = jest.fn();
+    const verification = jest.fn();
+    subscribeCitizenshipStatus(citizen);
+    subscribeProfileVerificationStatus(verification);
+    updateYandexAccount("A");
+    expect(getCitizenshipStatus()).toBe("citizen");
+    updateYandexAccount("B");
+    expect(getCitizenshipStatus()).toBe("unknown");
+    expect(getProfileVerificationStatus()).toBe("unknown");
+    expect(citizen.mock.calls).toEqual([["unknown"]]);
+    expect(verification.mock.calls).toEqual([["unknown"]]);
+    publishCitizenshipStatus("not_citizen");
+    expect(citizen).toHaveBeenLastCalledWith("not_citizen");
   });
 
   it("publishes and notifies subscribers", () => {

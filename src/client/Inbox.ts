@@ -22,6 +22,7 @@ import {
 } from "./flashist/FlashistFacade";
 import { profileFetch } from "./ProfileSession";
 import { translateText } from "./Utils";
+import { onYandexAccountChanged } from "./YandexAccount";
 
 /** Fired on `window` whenever the shared inbox state changes. */
 export const INBOX_STATE_CHANGED_EVENT = "inbox-state-changed";
@@ -29,9 +30,8 @@ export const INBOX_STATE_CHANGED_EVENT = "inbox-state-changed";
 export interface InboxState {
   /**
    * True only after a successful `GET /v1/messages` — i.e. the server confirmed
-   * the player is a citizen. False for guests, non-citizens (403), the launch
-   * flag being off, an unconfigured profile API, and every failure. The
-   * Personal tab exists only while this is true.
+   * the player is a citizen. False for guests, non-citizens (403), an
+   * unconfigured profile API and every failure. The
    */
   available: boolean;
   /** Newest first, as served. Empty unless `available`. */
@@ -61,17 +61,27 @@ const UNAVAILABLE: InboxState = Object.freeze({
 // ONE fetch per load instead of racing two.
 let cachedState: InboxState = UNAVAILABLE;
 let inflight: Promise<InboxState> | null = null;
+let inboxAccountId: string | null = null;
+let accountGeneration = 0;
 // Bumped by every successful mark-read (review R1). A refresh whose GET was
 // snapshotted BEFORE a PATCH landed must not put read messages back to unread:
 // `refreshInbox` compares the generation it started at and merges instead.
 let generation = 0;
 
-/** Test seam — reset the cache, single-flight promise and generation. */
-export function resetInboxForTests(): void {
+function clearInbox(): void {
+  accountGeneration += 1;
+  inboxAccountId = null;
   cachedState = UNAVAILABLE;
   inflight = null;
   generation = 0;
 }
+
+export const resetInboxForTests = clearInbox;
+
+onYandexAccountChanged(() => {
+  clearInbox();
+  window.dispatchEvent(new CustomEvent(INBOX_STATE_CHANGED_EVENT));
+});
 
 /** The last loaded state (UNAVAILABLE until the first load completes). */
 export function getInboxState(): InboxState {
@@ -98,9 +108,11 @@ export function refreshInbox(): Promise<InboxState> {
     return inflight;
   }
   const startedAt = generation;
-  inflight = fetchInboxState()
+  const owner = accountGeneration;
+  inflight = fetchInboxState(owner)
     .catch(() => failedState())
     .then((state) => {
+      if (owner !== accountGeneration) return UNAVAILABLE;
       // A mark-read landed while this GET was in flight: its snapshot may
       // predate the PATCH, so read state is merged forward, never rolled back.
       cachedState =
@@ -142,14 +154,7 @@ function failedState(): InboxState {
   return { available: false, messages: [], unreadCount: 0, error: true };
 }
 
-async function fetchInboxState(): Promise<InboxState> {
-  // Launch-flag gate (owner-ruled D5) plus the remote kill switch (task 0236):
-  // while the citizenship card is hidden the inbox must not surface either —
-  // one consistent unlaunched surface, for BOTH flags. The shared helper is the
-  // single place the two layers are combined.
-  if (!(await FlashistFacade.instance.isCitizenshipSurfacesEnabled())) {
-    return UNAVAILABLE;
-  }
+async function fetchInboxState(owner: number): Promise<InboxState> {
   if (!(await FlashistFacade.instance.isYandexAuthorized())) {
     return UNAVAILABLE;
   }
@@ -157,7 +162,8 @@ async function fetchInboxState(): Promise<InboxState> {
   // an authorized player with no id (a broken SDK player object) would otherwise
   // reach profileFetch, come back as `no_session` and be reported as a failed
   // load. This keeps it the same quiet "unavailable" it has always been.
-  if ((await FlashistFacade.instance.getYandexUniqueId()) === null) {
+  const accountId = await FlashistFacade.instance.getYandexUniqueId();
+  if (accountId === null || owner !== accountGeneration) {
     return UNAVAILABLE;
   }
 
@@ -165,6 +171,7 @@ async function fetchInboxState(): Promise<InboxState> {
   // `unconfigured` (no /api/env, or PROFILE_API_URL unset locally) means "no
   // profile backend" and is not an inbox failure worth an analytics event.
   const result = await profileFetch("/v1/messages", {
+    expectedAccountId: accountId,
     timeoutMs: INBOX_FETCH_TIMEOUT_MS,
   });
   if (result.kind === "unconfigured") {
@@ -176,6 +183,9 @@ async function fetchInboxState(): Promise<InboxState> {
     return failedState();
   }
   const { response } = result;
+  if (owner !== accountGeneration || result.accountId !== accountId) {
+    return UNAVAILABLE;
+  }
   if (response.status === 403) {
     // The server-side citizen gate: not a citizen (or no profile yet).
     return UNAVAILABLE;
@@ -190,6 +200,8 @@ async function fetchInboxState(): Promise<InboxState> {
   }
   // A template key this bundle cannot render (server deployed ahead of the
   // client — review R3) drops THAT message only; the list survives.
+  if (owner !== accountGeneration) return UNAVAILABLE;
+  inboxAccountId = accountId;
   return withUnreadCount(
     parsed.data.messages.filter(
       (message) =>
@@ -214,27 +226,40 @@ function withUnreadCount(messages: InboxMessage[]): InboxState {
  * isn't available or the PATCH fails — the next load re-syncs. Never throws.
  */
 export async function markInboxRead(ids?: number[]): Promise<boolean> {
+  const owner = accountGeneration;
   // Work off the freshest state: a refresh kicked by the modal opening may
   // still be in flight when the Personal tab is selected (review R1).
   if (inflight !== null) {
     await inflight;
   }
-  if (!cachedState.available) {
+  if (
+    owner !== accountGeneration ||
+    !cachedState.available ||
+    inboxAccountId === null
+  ) {
     return false;
   }
   if (cachedState.unreadCount === 0) {
     return true;
   }
   const result = await profileFetch("/v1/messages/read", {
+    expectedAccountId: inboxAccountId,
     method: "PATCH",
     body: JSON.stringify(ids !== undefined ? { ids } : {}),
     timeoutMs: INBOX_FETCH_TIMEOUT_MS,
   });
-  if (result.kind !== "response" || !result.response.ok) {
+  if (
+    result.kind !== "response" ||
+    result.accountId !== inboxAccountId ||
+    !result.response.ok
+  ) {
     return false;
   }
   const body: unknown = await result.response.json().catch(() => null);
-  if (!MarkReadResponseSchema.safeParse(body).success) {
+  if (
+    owner !== accountGeneration ||
+    !MarkReadResponseSchema.safeParse(body).success
+  ) {
     return false;
   }
   generation += 1;

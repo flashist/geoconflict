@@ -1,8 +1,9 @@
+import { initialDevModeEnabled } from "../core/configuration/GameFeatureFlags";
 const DEV_MODE_EVENT = "dev-mode-changed";
 
 type DevModeEvent = CustomEvent<{ enabled: boolean }>;
 
-let enabled = false;
+let enabled = initialDevModeEnabled;
 const devModeEvents = new EventTarget();
 
 export function isDevModeEnabled(): boolean {

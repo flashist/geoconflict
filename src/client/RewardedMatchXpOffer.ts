@@ -13,10 +13,6 @@ import type {
 export type RewardedOffer = "hidden" | "watch" | "log_in";
 
 export interface RewardedOfferInputs {
-  /** The `rewarded_video` Yandex flag (fails closed). */
-  isOfferFlagEnabled: boolean;
-  /** The citizenship kill switch: no citizenship read, no way to hide citizens. */
-  isCitizenshipSurfacesEnabled: boolean;
   isRewardedVideoAvailable: boolean;
   gameType: GameType;
   isTutorial: boolean;
@@ -43,11 +39,7 @@ const HIDDEN: RewardedOfferDecision = {
 export function deriveRewardedOffer(
   inputs: RewardedOfferInputs,
 ): RewardedOfferDecision {
-  if (
-    !inputs.isOfferFlagEnabled ||
-    !inputs.isCitizenshipSurfacesEnabled ||
-    !inputs.isRewardedVideoAvailable
-  ) {
+  if (!inputs.isRewardedVideoAvailable) {
     return HIDDEN;
   }
   // Only multiplayer matches credit XP: single-player, tutorial and replay run

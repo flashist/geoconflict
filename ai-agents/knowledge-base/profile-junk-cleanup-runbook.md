@@ -1,8 +1,7 @@
 # Profile box — junk player cleanup runbook (task 0274)
 
 **Operator-run. Nothing here is scheduled, and nothing here should ever be scheduled.**
-This deletes player rows. It is the "clean it up" half of the same lever whose other halves
-are the monitoring (alerts A1–A6) and the login-creation switch.
+This deletes player rows. For 0552, use the [monitoring transition and rollback plan](../tasks/backlog/0552-remove-profile-login-creation-switch/monitoring.md) before cleanup. Until that release, follow the procedure for the installed version.
 
 > Sibling runbook: `profile-backup-restore-runbook.md` (backup, restore, key custody). This
 > is deliberately a separate file — these are different jobs with different risks.
@@ -39,41 +38,19 @@ them is proof. Read section 4 before running the delete.
 
 ---
 
-## 2. Stop the creation first
+## 2. Contain the incident first
 
-Pausing creation is **not** an outage: an existing player still logs in normally. A **new**
-platform id gets `503 creation_paused`, and the client treats any 503 from login as fail-soft
-with no retry (task 0273).
+Identify the running build, verify the alert and compare login and game-server creations.
+On 0552, login always resolves or creates a player after validation. Setting the former
+environment value to false or restarting the container has no effect. Escalate a flood
+for authorized rollback to the verified 0551 bundle. For earlier builds, verify that the
+installed version supports the pause before using its own runbook.
 
-On the box:
-
-```bash
-# 1. The value the container reads.
-sed -i 's/^PROFILE_LOGIN_CREATE_ENABLED=.*/PROFILE_LOGIN_CREATE_ENABLED=false/' /opt/profile/profile.env
-grep -q '^PROFILE_LOGIN_CREATE_ENABLED=' /opt/profile/profile.env \
-  || echo 'PROFILE_LOGIN_CREATE_ENABLED=false' >> /opt/profile/profile.env
-
-# 2. The persisted value, so a redeploy does not quietly turn creation back on.
-printf '%s' false > /opt/profile/.login_create_enabled
-chmod 600 /opt/profile/.login_create_enabled
-
-# 3. Apply it. --force-recreate, NOT restart.
-docker compose -f /opt/profile/docker-compose.yml up -d --force-recreate --no-deps profile-api
-```
-
-⚠️ **`docker compose restart` does NOT re-read `env_file`.** A `restart` leaves the old value in
-the running container and the switch looks broken. It must be `up -d --force-recreate`.
-
-Confirm it took:
-
-```bash
-docker compose -f /opt/profile/docker-compose.yml logs --tail=50 profile-api | grep 'login creation'
-# expect: login creation PAUSED (PROFILE_LOGIN_CREATE_ENABLED)
-```
-
-On the dashboard, `geoconflict_profile_login_create_enabled` drops to **0**, and
-`geoconflict_profile_login_requests` starts showing `outcome="creation_paused"`.
-
+On 0551, use the rollback procedure to set both copies of the switch to false and recreate
+the API. Verify the PAUSED startup log, gauge 0, and a new login returning 503 without a new
+row. Existing players can still log in. Internal game-server resolution can still create rows.
+Confirm that the flood has stopped across both sources before continuing. If the build,
+monitoring or rollback is uncertain, stop here.
 ## 3. Take a fresh backup before deleting anything
 
 The nightly backup is up to 24 hours old, and this procedure is the one thing on this box that
@@ -260,18 +237,14 @@ Sanity-check the number against what the alert said.
 
 ### 5.1 The dry run returns 0 while a flood is clearly happening
 
-This is expected, and it is not a bug in the predicate. **Pausing creation stops new rows; it
-does not stop logins.** A flood that keeps re-asserting the **same** platform ids keeps logging
+A flood that keeps re-asserting the **same** platform ids keeps logging
 in successfully, and every login refreshes `players.last_login_at` (throttled to once an hour).
 The "never came back" condition then excludes every one of those rows, so the count is 0.
 
 What to do, in order:
 
-1. **Confirm the switch really is applied** — the dashboard's
-   `geoconflict_profile_login_create_enabled` should read 0 and
-   `geoconflict_profile_login_requests` should show `outcome="creation_paused"`. If it does not,
-   the `--force-recreate` in section 2 did not happen; fix that first. With it applied, the row
-   count is **bounded** — it cannot grow any further, which is the thing that mattered.
+1. Verify current growth by source and check the login outcomes. A paused older build
+   still accepts existing identities and internal resolution. Stop if the flood continues.
 2. **Then wait, and do not force it.** Those rows hold nothing (0 XP, no name, no purchases, no
    messages) and cost only disk, which the daily `disk-usage` check watches. Once the flood's
    logins stop, the window becomes eligible an hour later and the cleanup runs normally.
@@ -281,7 +254,7 @@ What to do, in order:
 4. **If the logins do not stop**, you are out of what this runbook can fix: the problem is
    request-rate, not row-cleanup, and there is deliberately **no rate limiter** on `/v1/login`
    (owner-accepted, S2). Escalate it as a rate-limiting task — this is ADR-113's re-raised
-   "junk-profile creation or login overload that the switch cannot contain" — and leave the rows
+   "junk-profile creation or login overload" — and leave the rows
    alone until then.
 
 ## 6. Delete, in batches
@@ -299,8 +272,8 @@ Repeat until it reports `DELETE 0`. Keep a running total and compare it with the
 they should match, give or take rows that aged into the window while you worked.
 
 If the totals **disagree materially**, stop and re-run the dry run before deleting more. Two
-causes, in likelihood order: something is still creating players (check the switch really applied
-— section 2), or you re-pasted the window block without its reset, so the dry-run count was
+causes, in likelihood order: something is still creating players (check section 2),
+or you re-pasted the window block without its reset, so the dry-run count was
 double-counting a union of two windows (section 4's warning).
 
 ## 7. Reclaim the space, and know what that means
@@ -322,19 +295,13 @@ showing the pre-cleanup number and looks like the cleanup did nothing.
 `players` — every login and every profile read blocks for the duration.** That is a login
 outage. Maintenance window only, and only if the disk genuinely needs the space back.
 
-## 8. Turn creation back on
+## 8. Restore normal service
 
-```bash
-sed -i 's/^PROFILE_LOGIN_CREATE_ENABLED=.*/PROFILE_LOGIN_CREATE_ENABLED=true/' /opt/profile/profile.env
-printf '%s' true > /opt/profile/.login_create_enabled
-docker compose -f /opt/profile/docker-compose.yml up -d --force-recreate --no-deps profile-api
-docker compose -f /opt/profile/docker-compose.yml logs --tail=50 profile-api | grep 'login creation'
-# expect: login creation ENABLED (PROFILE_LOGIN_CREATE_ENABLED)
-```
+If the verified older build was paused, restore true in both locations and recreate the API.
+Check ENABLED, gauge 1, one creation for a new identity and reuse on the next login.
+Verify growth, login errors and delivery. A return to 0552 needs separate release approval.
+If 0552 remained active, verify the login and creation counters and the absence of renewed growth.
 
-`geoconflict_profile_login_create_enabled` returns to **1**. Leaving it at 0 and forgetting is a
-silent, total block on new players — which is why the deploy's value report prints a loud
-`PAUSED` row on every deploy while it is off.
 
 ---
 
@@ -357,14 +324,10 @@ a recreate question. Go to `profile-backup-restore-runbook.md` and stop deleting
 
 ## 10. Rehearsal (do this before you ever need it)
 
-Task 0274 step 7 (owner ruling D6) rehearses the whole path on the live box with one synthetic
-login:
-
-1. Switch **off**, log in once with a throwaway id → expect **503 `creation_paused`** and
-   **no** new row.
-2. Switch **on**, log in again → exactly **one** new row.
-3. Delete that one row with sections 4–7, using a window of minutes around it and
-   `min_age` set to something short **for the rehearsal only**.
-4. Switch back to its intended state and confirm the boot log line.
+Use an isolated database and synthetic identities. On 0551, verify the pause, then resume and
+verify a single creation. On 0552, verify creation with the old false value present, repeat
+login, and check that both login and internal resolution contribute to growth. Rehearse
+rollback and check the new profile survives. Run sections 4–7 only on disposable data,
+with a narrow window and shortened `min_age` for this rehearsal alone.
 
 Record the date and the outcome in the task worklog. **No ids** — counts and verdicts only.

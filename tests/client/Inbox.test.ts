@@ -6,9 +6,6 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
     instance: {
       isYandexAuthorized: jest.fn(),
       getYandexUniqueId: jest.fn(),
-      // Task 0236: the combined layer-1 + layer-2 gate. Defaults to enabled in
-      // beforeEach, matching this suite's CITIZENSHIP_CARD_ENABLED: true below.
-      isCitizenshipSurfacesEnabled: jest.fn(),
     },
   },
   flashist_logEventAnalytics: jest.fn(),
@@ -22,9 +19,6 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
       PROFILE_LOGIN_FAILED_UNAVAILABLE: "Profile:Login:Failed:Unavailable",
       PROFILE_LOGIN_FAILED_ERROR: "Profile:Login:Failed:Error",
       PROFILE_SESSION_RELOGIN: "Profile:Session:Relogin",
-    },
-    features: {
-      CITIZENSHIP_CARD_ENABLED: true,
     },
   },
 }));
@@ -47,10 +41,10 @@ jest.mock("../../src/client/Announcements", () => ({
 }));
 
 import { getServerConfigFromClient } from "../../src/core/configuration/ConfigLoader";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 import {
   FlashistFacade,
   flashist_logEventAnalytics,
-  flashistConstants,
 } from "../../src/client/flashist/FlashistFacade";
 import {
   INBOX_STATE_CHANGED_EVENT,
@@ -73,27 +67,6 @@ const getYandexUniqueId = FlashistFacade.instance
   .getYandexUniqueId as jest.Mock;
 const getServerConfig = getServerConfigFromClient as jest.Mock;
 const logEventAnalytics = flashist_logEventAnalytics as jest.Mock;
-const isCitizenshipSurfacesEnabled = FlashistFacade.instance
-  .isCitizenshipSurfacesEnabled as jest.Mock;
-
-// Task 0236. Mirrors the real helper (layer 1 AND layer 2) rather than
-// hard-coding a boolean, so the existing launch-flag case below keeps testing
-// layer 1 for real while the remote kill switch gets its own case.
-let remoteCitizenshipFlagEnabled = true;
-
-/**
- * Re-installs the gate stub after a jest.clearAllMocks(). Every describe below
- * clears mocks in its own beforeEach, so this must be called in each of them.
- */
-function stubCitizenshipGate(): void {
-  remoteCitizenshipFlagEnabled = true;
-  isCitizenshipSurfacesEnabled.mockImplementation(
-    async () =>
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED &&
-      remoteCitizenshipFlagEnabled,
-  );
-}
-
 const PROFILE_API_BASE = "https://api.example.test";
 
 function message(id: number, readAt: string | null = null) {
@@ -130,13 +103,11 @@ describe("loadInboxState", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     resetInboxForTests();
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
     getServerConfig.mockResolvedValue({
       profileApiUrl: () => PROFILE_API_BASE,
     });
     isYandexAuthorized.mockResolvedValue(true);
     getYandexUniqueId.mockResolvedValue("yandex-123");
-    stubCitizenshipGate();
     // S4: the inbox calls now carry a Bearer token — log in first. The login
     // itself reads the facade, so forget those calls: the assertions below are
     // about what the INBOX asked for.
@@ -148,22 +119,6 @@ describe("loadInboxState", () => {
 
   afterEach(() => {
     delete (global as { fetch?: unknown }).fetch;
-  });
-
-  it("is unavailable and never fetches while the launch flag is off", async () => {
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-    const fetchMock = stubFetch(200, { messages: [message(1)] });
-    await expect(loadInboxState()).resolves.toEqual(UNAVAILABLE);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(isYandexAuthorized).not.toHaveBeenCalled();
-  });
-
-  it("is unavailable and never fetches while the remote kill switch is off (task 0236)", async () => {
-    remoteCitizenshipFlagEnabled = false;
-    const fetchMock = stubFetch(200, { messages: [message(1)] });
-    await expect(loadInboxState()).resolves.toEqual(UNAVAILABLE);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(isYandexAuthorized).not.toHaveBeenCalled();
   });
 
   it("is unavailable and never fetches for guests", async () => {
@@ -302,15 +257,14 @@ describe("markInboxRead vs an in-flight refresh (review R1)", () => {
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   beforeEach(async () => {
+    updateYandexAccount("yandex-123");
     jest.clearAllMocks();
     resetInboxForTests();
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
     getServerConfig.mockResolvedValue({
       profileApiUrl: () => PROFILE_API_BASE,
     });
     isYandexAuthorized.mockResolvedValue(true);
     getYandexUniqueId.mockResolvedValue("yandex-123");
-    stubCitizenshipGate();
     // S4: the inbox calls now carry a Bearer token — log in first. The login
     // itself reads the facade, so forget those calls: the assertions below are
     // about what the INBOX asked for.
@@ -322,6 +276,53 @@ describe("markInboxRead vs an in-flight refresh (review R1)", () => {
 
   afterEach(() => {
     delete (global as { fetch?: unknown }).fetch;
+  });
+
+  it("isolates pending GET and mark-read across an account switch", async () => {
+    stubFetch(200, { messages: [message(1)] });
+    await loadInboxState();
+    const get = deferred<unknown>();
+    const fetchMock = jest
+      .fn()
+      .mockImplementationOnce(() => get.promise)
+      .mockResolvedValueOnce(response(loginResponseBody()))
+      .mockResolvedValueOnce(response({ messages: [message(2)] }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const old = refreshInbox();
+    const mark = markInboxRead();
+    await flush();
+    getYandexUniqueId.mockResolvedValue("B");
+    updateYandexAccount("B");
+    expect(getInboxState()).toEqual(UNAVAILABLE);
+    const fresh = refreshInbox();
+    expect(fresh).not.toBe(old);
+    await fresh;
+    get.resolve(response({ messages: [message(1)] }));
+    await expect(old).resolves.toEqual(UNAVAILABLE);
+    await expect(mark).resolves.toBe(false);
+    expect(getInboxState().messages).toEqual([message(2)]);
+    expect(getInboxState().unreadCount).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores a completed PATCH from a previous account even for the same id", async () => {
+    stubFetch(200, { messages: [message(1)] });
+    await loadInboxState();
+    const patch = deferred<unknown>();
+    const fetchMock = jest
+      .fn()
+      .mockImplementationOnce(() => patch.promise)
+      .mockResolvedValueOnce(response(loginResponseBody()))
+      .mockResolvedValueOnce(response({ messages: [message(1)] }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const mark = markInboxRead();
+    await flush();
+    getYandexUniqueId.mockResolvedValue("B");
+    updateYandexAccount("B");
+    await refreshInbox();
+    patch.resolve(response({ updated: 1 }));
+    await expect(mark).resolves.toBe(false);
+    expect(getInboxState().unreadCount).toBe(1);
   });
 
   it("waits for the in-flight refresh before PATCHing (modal open → Personal tab within one round-trip)", async () => {
@@ -393,13 +394,11 @@ describe("markInboxRead", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     resetInboxForTests();
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
     getServerConfig.mockResolvedValue({
       profileApiUrl: () => PROFILE_API_BASE,
     });
     isYandexAuthorized.mockResolvedValue(true);
     getYandexUniqueId.mockResolvedValue("yandex-123");
-    stubCitizenshipGate();
     // S4: the inbox calls now carry a Bearer token — log in first. The login
     // itself reads the facade, so forget those calls: the assertions below are
     // about what the INBOX asked for.
@@ -488,13 +487,11 @@ describe("a 401 mid-session re-logs-in and retries (task 0273)", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     resetInboxForTests();
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
     getServerConfig.mockResolvedValue({
       profileApiUrl: () => PROFILE_API_BASE,
     });
     isYandexAuthorized.mockResolvedValue(true);
     getYandexUniqueId.mockResolvedValue("yandex-123");
-    stubCitizenshipGate();
     await primeProfileSession();
     logEventAnalytics.mockClear();
   });

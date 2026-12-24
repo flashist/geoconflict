@@ -1,30 +1,11 @@
 /**
  * @jest-environment jsdom
  */
-// Task 0301: the Citizenship section in Instructions. Hidden by default (fail
-// closed), shown only when the citizenship surfaces are on; its link opens the
-// explainer popup with the Instructions source.
+// The Instructions link opens the citizenship explainer.
 jest.mock("../../src/client/Utils", () => ({
   translateText: jest.fn((key: string) => key),
 }));
-jest.mock("../../src/client/flashist/FlashistFacade", () => ({
-  flashist_waitGameInitComplete: jest.fn(),
-  FlashistFacade: {
-    instance: {
-      isCitizenshipSurfacesEnabled: jest.fn(),
-    },
-  },
-}));
-
 import { CitizenshipHelpSection } from "../../src/client/CitizenshipHelpSection";
-import {
-  FlashistFacade,
-  flashist_waitGameInitComplete,
-} from "../../src/client/flashist/FlashistFacade";
-
-const isSurfacesEnabled = FlashistFacade.instance
-  .isCitizenshipSurfacesEnabled as jest.Mock;
-const waitGameInit = flashist_waitGameInitComplete as jest.Mock;
 
 async function mount(): Promise<CitizenshipHelpSection> {
   const section = new CitizenshipHelpSection();
@@ -49,8 +30,6 @@ describe("CitizenshipHelpSection (task 0301)", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     jest.clearAllMocks();
-    waitGameInit.mockResolvedValue(undefined);
-    isSurfacesEnabled.mockResolvedValue(true);
   });
 
   it("is registered as <citizenship-help-section>", () => {
@@ -59,31 +38,7 @@ describe("CitizenshipHelpSection (task 0301)", () => {
     );
   });
 
-  it("is hidden until platform init completes", async () => {
-    waitGameInit.mockReturnValue(new Promise(() => {}));
-    const section = await mount();
-
-    expect(section.textContent!.trim()).toBe("");
-    expect(isSurfacesEnabled).not.toHaveBeenCalled();
-  });
-
-  it("stays hidden — no separator either — while the surfaces are off", async () => {
-    isSurfacesEnabled.mockResolvedValue(false);
-    const section = await mount();
-
-    expect(section.textContent!.trim()).toBe("");
-    expect(section.querySelector("hr")).toBeNull();
-  });
-
-  it("stays hidden when the surfaces read throws (fail closed)", async () => {
-    jest.spyOn(console, "warn").mockImplementation(() => {});
-    isSurfacesEnabled.mockRejectedValue(new Error("boom"));
-    const section = await mount();
-
-    expect(section.textContent!.trim()).toBe("");
-  });
-
-  it("shows the title, the line, the link and its separator when the surfaces are on", async () => {
+  it("shows the title, the line, the link and its separator", async () => {
     const section = await mount();
 
     expect(section.textContent).toContain("help_modal.citizenship_title");

@@ -1,3 +1,7 @@
+import {
+  experiments,
+  testerMarker,
+} from "../../core/configuration/GameFeatureFlags";
 import type { LangSelector } from "../LangSelector";
 import { GameAnalytics } from "gameanalytics";
 import { setOtelUser } from "../OtelBrowserInit";
@@ -6,6 +10,7 @@ import version from "../../version";
 import { SIGNATURE_MAX } from "../../core/profile/LoginContract";
 import { logDaysPlayedAnalytics } from "../DaysPlayedAnalytics";
 import { isCurrentPlayerPaidCitizen } from "../CitizenshipStatus";
+import { accountGeneration, updateYandexAccount } from "../YandexAccount";
 import {
   consumePendingSessionEnd,
   startSessionMatchTracking,
@@ -80,11 +85,10 @@ export const flashistConstants = {
     SESSION_MATCHES_PLAYED: "Session:MatchesPlayed",
     SESSION_PLATFORM_INIT_TIMEOUT: "Session:PlatformInitTimeout",
     // Why the Yandex platform is degraded on this page load — SDK, player or
-    // flags missing (task 0328). Only missing flags hide the citizenship card,
-    // so this is not a count of hidden cards. The suffix is a PlatformDegradedCause from the closed list in
+    // flags missing (task 0328). The suffix is a PlatformDegradedCause from the closed list in
     // PlatformDegradedAnalytics.ts, appended at the call site. Value 1 = this
     // load follows a match exit, 0 otherwise. Recovered = the flags arrived
-    // late after a degraded-without-flags check (what 0329 would rescue).
+    // late after a degraded-without-flags check.
     SESSION_PLATFORM_DEGRADED_FIRST_PART: "Session:PlatformDegraded:",
     SESSION_PLATFORM_RECOVERED: "Session:PlatformRecovered",
     // What the SDK loader download retry did (task 0330). Fires at most once
@@ -213,8 +217,7 @@ export const flashistConstants = {
     // The "What is citizenship?" explainer popup actually opened (task 0301).
     // The suffix is a citizenshipExplainerSources value; a locked-perk tap adds
     // ":" + its lockedFeatureIds value, e.g.
-    // Citizenship:Explainer:Opened:LockedFeature:PrivateLobby. Not fired while
-    // the citizenship kill switch is off (the popup does not open).
+    // Citizenship:Explainer:Opened:LockedFeature:PrivateLobby.
     CITIZENSHIP_EXPLAINER_OPENED_FIRST_PART: "Citizenship:Explainer:Opened:",
 
     // The citizenship card's session status line (task 0397). Unverified = the
@@ -431,14 +434,12 @@ export const flashistConstants = {
     BUILD_STALE_DETECTED: "Build:StaleDetected",
 
     // Profile login session (task 0273, S4). One login per logged-in page load,
-    // fired even while the citizenship card is hidden — nothing else is visible,
-    // so these are the only signal that the session path works. Never fired for a
-    // guest or with the profile API unconfigured.
+    // never fired for a guest or with the profile API unconfigured.
     PROFILE_LOGIN_SUCCEEDED: "Profile:Login:Succeeded",
     // Additional to Succeeded, when the server created the player row.
     PROFILE_LOGIN_CREATED: "Profile:Login:Created",
     PROFILE_LOGIN_FAILED_TIMEOUT: "Profile:Login:Failed:Timeout",
-    // Any 503: today `session_unavailable`, later S5's `creation_paused`.
+    // Any 503, including responses from older profile servers.
     PROFILE_LOGIN_FAILED_UNAVAILABLE: "Profile:Login:Failed:Unavailable",
     // Network error, any other non-2xx, or a body that fails the schema.
     PROFILE_LOGIN_FAILED_ERROR: "Profile:Login:Failed:Error",
@@ -612,8 +613,7 @@ export const flashistConstants = {
     tutorialSkipBtnInline: "TutorialSkipBtnInline",
     multiplayerTab: "MultiplayerTab",
     singleplayerTab: "SingleplayerTab",
-    // The start screen's Private tab (task 0412); exists only when the
-    // private-lobby rule is on.
+    // The start screen's Private tab (task 0412).
     privateTab: "PrivateTab",
     citizenshipLoginToEarn: "CitizenshipLoginToEarn",
     // Fired by 0018's "Buy Citizenship" CTA (via logUiTapEvent) — no UI in 0019.
@@ -650,57 +650,8 @@ export const flashistConstants = {
     Fail: 3,
   },
 
-  experiments: {
-    // Yandex.Games remote flag for testing of showing more ads during interstitial
-    // JOIN_MORE_ADS_FLAG_NAME: "join_more_ads",
-    // JOIN_MORE_ADS_FLAG_VALUE: "enabled",
-    EMAIL_SUBSCRIBE_BUTTON_FLAG_NAME: "email_subscribe_button",
-    EMAIL_SUBSCRIBE_BUTTON_ENABLED_VALUE: "enabled",
-    TELEGRAM_LINK_FLAG_NAME: "telegram_link",
-    TELEGRAM_LINK_ENABLED_VALUE: "enabled",
-    VK_LINK_FLAG_NAME: "vk_link",
-    VK_LINK_ENABLED_VALUE: "enabled",
-    CITIZENSHIP_UI_FLAG_NAME: "citizenship_ui",
-    CITIZENSHIP_UI_ENABLED_VALUE: "enabled",
-    TERRITORY_PATTERNS_PURCHASE_UI_FLAG_NAME: "territory_patterns_purchase_ui",
-    TERRITORY_PATTERNS_PURCHASE_UI_ENABLED_VALUE: "enabled",
-    // Shows the private-lobby row to NON-testers (task 0354); testers see it by
-    // the tester marker below, with no flag. Starts unset: the owner sets it in
-    // the console only once the release gate in 0354's brief is met. Visibility
-    // only — the server never sees Yandex flags, so security is the server's
-    // citizens-only start check, which runs whether this is on or off. Replaces
-    // 0302's `private_lobbies` flag, which is no longer read.
-    PRIVATE_LOBBIES_ALL_FLAG_NAME: "private_lobbies_all",
-    PRIVATE_LOBBIES_ALL_ENABLED_VALUE: "enabled",
-    // Remote on/off for the rewarded-video offer (task 0488). Unset = off, so
-    // the offer stays dark until the owner turns it on in the console.
-    REWARDED_VIDEO_FLAG_NAME: "rewarded_video",
-    REWARDED_VIDEO_ENABLED_VALUE: "enabled",
-    // Comma-separated player names for the one-player message popup (task
-    // 0507). Its value is names, so it is never sent as an Experiment:* event.
-    PLAYER_MESSAGE_TARGETS_FLAG_NAME: "player_message_targets",
-  },
-
-  // Tester marker (task 0302). When this localStorage key equals "1", getFlags()
-  // is sent the client feature tester=1, so a Yandex console condition can turn
-  // a flag on for testers only. Not a secret and carries no id or personal data.
-  // Since task 0354 it also shows the private-lobby row directly.
-  testerMarker: {
-    STORAGE_KEY: "geoconflict_tester",
-    STORAGE_VALUE: "1",
-    CLIENT_FEATURE_NAME: "tester",
-    CLIENT_FEATURE_VALUE: "1",
-  },
-
-  features: {
-    // Local compile-time gate for the start-screen citizenship card (task 0054).
-    // ON since the citizenship launch (0065 §6, owner ruling 2026-09-26). The
-    // remote "citizenship_ui" Yandex experiment flag above is the runtime kill
-    // switch; setting this back to false is the code-level rollback. This local
-    // flag is checked first and absolutely, including in dev (no GAME_ENV
-    // bypass — owner-ruled 2026-08-21).
-    CITIZENSHIP_CARD_ENABLED: true,
-  },
+  experiments,
+  testerMarker,
 
   ads: {
     interstitial: {
@@ -1254,9 +1205,7 @@ export class FlashistFacade {
   public initializePlatform(): Promise<void> {
     if (!this.hasStartedPlatformInit) {
       this.hasStartedPlatformInit = true;
-      // Checked at the citizenship card's own decision point — the game-init
-      // gate, after the same flags wait — so merely slow flags are not counted
-      // as missing (task 0328).
+      // Wait for flags at the game-init gate so slow flags do not count as missing.
       void flashist_waitGameInitComplete().then(() =>
         this.logPlatformDegradedEvent(),
       );
@@ -1367,11 +1316,6 @@ export class FlashistFacade {
     // Experiment cohort events fire when the flags actually settle — possibly
     // after the deadline; logExperimentEvents latches only once flags exist.
     void settledPromise.then(() => this.logExperimentEvents());
-    // Sync flag snapshot for renderCitizenBadge(), which cannot await (0236).
-    // Kicked off here, before Bootstrap loads Main.ts, and never awaited — it
-    // must not extend the platform-init deadline.
-    this.primeCitizenshipSurfacesSnapshot();
-
     if (settledResults === null) {
       logDeadlineEvent();
     } else {
@@ -1391,15 +1335,6 @@ export class FlashistFacade {
     // Language code resolved here (after SDK settle) so LangSelector can read
     // it synchronously at upgrade time, before its first render.
     this.resolvedLanguageCode = await this.getLanguageCode().catch(() => "");
-
-    // Apply experiment-driven config mutations — guaranteed to be after flags are loaded
-    // const joinMoreAdsEnabled = await this.checkExperimentFlag(
-    //     flashistConstants.experiments.JOIN_MORE_ADS_FLAG_NAME,
-    //     flashistConstants.experiments.JOIN_MORE_ADS_FLAG_VALUE,
-    // );
-    // if (joinMoreAdsEnabled) {
-    //     flashistConstants.ads.interstitial.join = flashistConstants.ads.interstitial.joinMoreAds;
-    // }
 
     // OTEL user context (best-effort)
     const name = await this.getCurPlayerName().catch(() => undefined);
@@ -1462,8 +1397,8 @@ export class FlashistFacade {
 
   /**
    * Session:PlatformDegraded:{Cause} (task 0328) — at most once per page, at the
-   * game-init gate. Awaits the same flags load the citizenship card awaits, so
-   * flags that are merely slow do not count as missing. Never throws.
+   * game-init gate. Awaits the flags load so slow flags do not count as missing.
+   * Never throws.
    */
   private async logPlatformDegradedEvent(): Promise<void> {
     try {
@@ -1502,7 +1437,7 @@ export class FlashistFacade {
   /**
    * Session:PlatformRecovered (task 0328) — once per page, only when the
    * degraded event fired with the flags missing and the flags have now arrived
-   * (late-SDK recovery). Those are the loads 0329 would rescue.
+   * (late-SDK recovery).
    */
   private logPlatformRecoveredIfDegraded(): void {
     if (this.hasLoggedPlatformRecovered) return;
@@ -1705,16 +1640,10 @@ export class FlashistFacade {
       // SDK and was deliberately not memoized — fetch for real now so flag
       // checks later in the session work and cohort events fire (the latch in
       // logExperimentEvents dedupes). No-op on the normal path (memo present).
-      // Session:PlatformRecovered fires from here if the card's check already
-      // ran without flags (task 0328); a no-op otherwise.
+      // Session:PlatformRecovered fires if the degraded check already ran without flags.
       void this.initExperimentFlags().then(() =>
         this.logPlatformRecoveredIfDegraded(),
       );
-      // Badge snapshot recovery, same pattern: the boot-time prime resolved
-      // against the no-SDK flags above, so re-prime now that the real ones are
-      // in — otherwise the async helper reports enabled while the sync snapshot
-      // the badge reads stays false for the rest of the session.
-      this.primeCitizenshipSurfacesSnapshot();
       // Payments recovery, same pattern: a degraded boot left the catalog
       // status 'idle' (not memoized), so fetch it for real now that the SDK
       // exists. No-op on the normal path (paymentsInitPromise memo present).
@@ -1743,9 +1672,7 @@ export class FlashistFacade {
             // Recovery is best-effort — the session stays in guest state
           }
         });
-      // Task 0329: a degraded boot recovered late — let the citizenship card
-      // re-check its gate. Waits for the player too, so the card's profile read
-      // is not a false "guest" (bounded by the shared deadline).
+      // Late recovery waits for the player as well as flags, bounded by the shared deadline.
       if (playerRecovery !== undefined) {
         void Promise.all([
           // Memoized: joins the re-fetch above, never a second getFlags().
@@ -1917,20 +1844,6 @@ export class FlashistFacade {
     );
   }
 
-  public async isPrivateLobbiesForEveryoneEnabled(): Promise<boolean> {
-    return this.checkExperimentFlag(
-      flashistConstants.experiments.PRIVATE_LOBBIES_ALL_FLAG_NAME,
-      flashistConstants.experiments.PRIVATE_LOBBIES_ALL_ENABLED_VALUE,
-    );
-  }
-
-  public async isRewardedVideoEnabled(): Promise<boolean> {
-    return this.checkExperimentFlag(
-      flashistConstants.experiments.REWARDED_VIDEO_FLAG_NAME,
-      flashistConstants.experiments.REWARDED_VIDEO_ENABLED_VALUE,
-    );
-  }
-
   /**
    * The raw `player_message_targets` value, or undefined when unset, not a
    * string, or flags are unavailable. Skips checkExperimentFlag: its dev-mode
@@ -1945,13 +1858,6 @@ export class FlashistFacade {
     return typeof value === "string" ? value : undefined;
   }
 
-  public async isCitizenshipUiEnabled(): Promise<boolean> {
-    return this.checkExperimentFlag(
-      flashistConstants.experiments.CITIZENSHIP_UI_FLAG_NAME,
-      flashistConstants.experiments.CITIZENSHIP_UI_ENABLED_VALUE,
-    );
-  }
-
   public isTerritoryPatternsPurchaseUiEnabledSync(): boolean {
     // Paid offers require the actual remote flag even in dev.
     return (
@@ -1960,59 +1866,6 @@ export class FlashistFacade {
       ] ===
       flashistConstants.experiments.TERRITORY_PATTERNS_PURCHASE_UI_ENABLED_VALUE
     );
-  }
-
-  /**
-   * Layer 1 AND layer 2 — the single combined read behind every citizenship
-   * surface (task 0236). `&&` short-circuits, so while the local launch flag is
-   * false this never reads the remote flag at all.
-   */
-  public async isCitizenshipSurfacesEnabled(): Promise<boolean> {
-    return (
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED &&
-      (await this.isCitizenshipUiEnabled())
-    );
-  }
-
-  /**
-   * Sync snapshot of the above, for the two readers that are synchronous and
-   * cannot await: renderCitizenBadge(), and the paid-citizen interstitial gate
-   * isInterstitialSuppressedForPaidCitizen() (task 0248). Primed during platform
-   * init, and re-primed on late-SDK recovery from yandexSdkInit().
-   *
-   * DEFAULT FALSE, deliberately (task 0236): a kill switch fails CLOSED.
-   * Weigh any change to this default for BOTH readers: for the badge false
-   * hides it, for the ad gate false means ads SHOW (fail-open for ads).
-   *
-   * On the HAPPY path the pre-resolution window is empty: Bootstrap.ts loads
-   * Main.ts (which pulls in all four badge call sites) only AFTER
-   * initializePlatform() has returned, and the prime is kicked off inside it
-   * once the flags have settled. On the DEADLINE, DEGRADED and early-throw
-   * paths the window is REAL and the snapshot can still be false when the UI
-   * becomes interactive — on a degraded boot that never recovers, for the whole
-   * session. That is the fail-closed default doing its job, not a gap: a late
-   * snapshot is picked up on the next natural re-render, and a degraded boot
-   * that DOES recover re-primes from yandexSdkInit().
-   *
-   * All four citizenship surfaces now fail closed: the card's degraded-mode
-   * fail-OPEN carve-out was withdrawn in task 0291.
-   */
-  private citizenshipSurfacesSnapshot = false;
-
-  public isCitizenshipSurfacesEnabledSync(): boolean {
-    // `=== true` normalizes the type rather than changing behavior: the test
-    // suites build facades via Object.create(FlashistFacade.prototype), which
-    // skips class-field initializers, so the field is `undefined` there and
-    // this keeps the declared `boolean` return honest. (`!undefined` is already
-    // truthy and `undefined && …` is already falsy, so both callers behave the
-    // same either way.)
-    return this.citizenshipSurfacesSnapshot === true;
-  }
-
-  protected primeCitizenshipSurfacesSnapshot(): void {
-    void this.isCitizenshipSurfacesEnabled().then((enabled) => {
-      this.citizenshipSurfacesSnapshot = enabled;
-    });
   }
 
   // PAYMENTS (task 0019). Same memoized-startup-capability pattern as the
@@ -2098,8 +1951,7 @@ export class FlashistFacade {
    * exist, and the player recovery settled (or the shared deadline passed).
    * Fires at most once per page; resolves immediately for a waiter that
    * arrives after it fired. Never resolves on a healthy boot, nor when the
-   * flags never arrive — subscribe with .then(), never block on it. The
-   * citizenship card (task 0329) re-checks its flag gate on it.
+   * flags never arrive — subscribe with .then(), never block on it.
    */
   public whenPlatformRecoveredLate(): Promise<void> {
     if (this.hasPlatformRecoveredLate) {
@@ -2543,7 +2395,18 @@ export class FlashistFacade {
   // PLAYER
   protected readonly yandexSdkInitPlayerPromise: Promise<void>;
   private yandexSdkInitPlayerPromiseResolve!: () => void;
-  protected yandexSdkPlayerObject: any;
+  private sdkPlayer: any;
+
+  protected get yandexSdkPlayerObject(): any {
+    return this.sdkPlayer;
+  }
+
+  protected set yandexSdkPlayerObject(player: any) {
+    const owner = accountGeneration();
+    this.sdkPlayer = player;
+    updateYandexAccount(this.currentYandexAccountId());
+    if (owner !== accountGeneration()) this.signedPlayerPrefetch = undefined;
+  }
   protected async initPlayer(): Promise<void> {
     await this.yandexInitPromise;
 
@@ -2884,15 +2747,10 @@ export class FlashistFacade {
 
   /**
    * Task 0248: the one gate that turns interstitials off for a paid citizen.
-   * The citizenship kill switch is read at ad time, so with citizenship surfaces
-   * off ads show even if a paid answer were somehow published. Every unknown
-   * reads as "not paid" upstream (see CitizenshipStatus), so the ad shows.
+   * Only a verified paid status for the current account suppresses ads.
    */
   private isInterstitialSuppressedForPaidCitizen(): boolean {
-    return (
-      this.isCitizenshipSurfacesEnabledSync() &&
-      isCurrentPlayerPaidCitizen(this.currentYandexAccountId())
-    );
+    return isCurrentPlayerPaidCitizen(this.currentYandexAccountId());
   }
 
   public async showInterstitial() {
@@ -3072,7 +2930,7 @@ export class FlashistFacade {
               logAdEventSafely(events.AD_REWARDED_OPENED);
             },
             onRewarded: () => {
-              if (isRewarded) {
+              if (isSettled || isRewarded) {
                 return;
               }
               isRewarded = true;

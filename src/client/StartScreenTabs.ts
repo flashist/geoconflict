@@ -24,8 +24,7 @@ const TAB_UI_ELEMENT_IDS: Record<StartScreenTab, string> = {
 
 @customElement("start-screen-tabs")
 export class StartScreenTabs extends LitElement {
-  // Task 0412: the Private tab exists only once PrivateLobbyAccess has decided
-  // the private-lobby rule is on (one rule check feeds the buttons AND the tab).
+  // PrivateLobbyAccess enables the tab together with its controls.
   @state() private isPrivateTabEnabled = false;
   // The tab read from storage. A stored "private" waits here until the tab is
   // enabled; storage is not rewritten meanwhile.

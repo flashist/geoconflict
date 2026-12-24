@@ -125,9 +125,9 @@ PROFILE_BACKUP_RETENTION_DAILY_DAYS=14
 PROFILE_BACKUP_RETENTION_WEEKLY_DAYS=56
 
 # -----------------------------------------------------------
-# Monitoring + the login-creation switch (task 0274).
+# Monitoring (task 0274).
 #
-# ⚠️ BOTH LINES BELOW ARE DELIBERATELY COMMENTED OUT, and that matters: this file is
+# ⚠️ THE LINE BELOW IS DELIBERATELY COMMENTED OUT: this file is
 # sourced BEFORE .env.profile.secret and after .env/.env.secret, so a BLANK assignment
 # here would override a value set earlier. A commented line sets nothing; a blank line
 # clears something.
@@ -141,20 +141,6 @@ PROFILE_BACKUP_RETENTION_WEEKLY_DAYS=56
 # (/opt/profile/.otel_endpoint): blank on a redeploy REUSES it; to clear it, `rm` that
 # file on the box and redeploy.
 # OTEL_EXPORTER_OTLP_ENDPOINT=
-#
-# The incident lever. 'false' pauses CREATING players at POST /v1/login: an existing
-# player still logs in normally, a new platform id gets 503 creation_paused and no row
-# is written. Anything else — including a typo — leaves creation ENABLED (fail open, so
-# a mistyped value can never be a silent outage); setup-profile.sh reports an
-# unrecognised value as a FINDING. The game server's own resolve is NEVER gated by
-# this: a real match stays creditable.
-#   To flip it on the box: edit /opt/profile/profile.env AND
-#   /opt/profile/.login_create_enabled, then
-#     docker compose -f /opt/profile/docker-compose.yml up -d --force-recreate --no-deps profile-api
-#   NOT `restart` — restart does not re-read env_file.
-# Persisted on the box, so a redeploy mid-incident cannot quietly resume creation.
-# PROFILE_LOGIN_CREATE_ENABLED=
-
 # -----------------------------------------------------------
 # Secrets — put these in .env.profile.secret (gitignored), NOT here:
 # -----------------------------------------------------------

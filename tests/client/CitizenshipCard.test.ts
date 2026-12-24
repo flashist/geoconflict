@@ -29,11 +29,6 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
       telegramLinkHeldElsewhere: "TelegramLinkHeldElsewhere",
       vkLinkHeldElsewhere: "VkLinkHeldElsewhere",
     },
-    features: {
-      // ON in tests so the existing suites keep exercising current behavior;
-      // the flag-off suite below toggles it per test (restored in beforeEach).
-      CITIZENSHIP_CARD_ENABLED: true,
-    },
   },
   flashist_logEventAnalytics: jest.fn(),
   flashist_waitGameInitComplete: jest.fn().mockResolvedValue(undefined),
@@ -46,10 +41,8 @@ jest.mock("../../src/client/flashist/FlashistFacade", () => ({
       isYandexDegraded: jest.fn().mockReturnValue(false),
       logUiTapEvent: jest.fn(),
       openYandexAuthDialog: jest.fn().mockResolvedValue(false),
-      isCitizenshipUiEnabled: jest.fn().mockResolvedValue(true),
       getCatalogProduct: jest.fn().mockReturnValue(null),
       whenPaymentsCatalogSettled: jest.fn(),
-      whenPlatformRecoveredLate: jest.fn(),
       whenYandexAuthorizedLate: jest.fn(),
       reloadApp: jest.fn(),
     },
@@ -101,7 +94,7 @@ import {
 import {
   FlashistFacade,
   flashist_logEventAnalytics,
-  flashistConstants,
+  flashist_waitGameInitComplete,
 } from "../../src/client/flashist/FlashistFacade";
 import {
   cancelNameChangeRequest,
@@ -126,20 +119,17 @@ import {
   setStartScreenPresenceSource,
 } from "../../src/client/StartScreenPresence";
 import { maybeClaimTenureGrant } from "../../src/client/TenureGrantClaim";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 import { translateText } from "../../src/client/Utils";
 
 const isYandexDegraded = FlashistFacade.instance.isYandexDegraded as jest.Mock;
 const logUiTapEvent = FlashistFacade.instance.logUiTapEvent as jest.Mock;
 const openYandexAuthDialog = FlashistFacade.instance
   .openYandexAuthDialog as jest.Mock;
-const isCitizenshipUiEnabled = FlashistFacade.instance
-  .isCitizenshipUiEnabled as jest.Mock;
 const getCatalogProduct = FlashistFacade.instance
   .getCatalogProduct as jest.Mock;
 const whenPaymentsCatalogSettled = FlashistFacade.instance
   .whenPaymentsCatalogSettled as jest.Mock;
-const whenPlatformRecoveredLate = FlashistFacade.instance
-  .whenPlatformRecoveredLate as jest.Mock;
 const whenYandexAuthorizedLate = FlashistFacade.instance
   .whenYandexAuthorizedLate as jest.Mock;
 const reloadApp = FlashistFacade.instance.reloadApp as jest.Mock;
@@ -205,17 +195,11 @@ describe("CitizenshipCard", () => {
     isYandexDegraded.mockReturnValue(false);
     loadProfile.mockResolvedValue(null);
     openYandexAuthDialog.mockResolvedValue(false);
-    isCitizenshipUiEnabled.mockResolvedValue(true);
-    // Plain field on the mocked constants object — clearAllMocks() won't
-    // restore it after the flag-off suite sets it to false.
-    flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
+    jest.mocked(flashist_waitGameInitComplete).mockResolvedValue(undefined);
     // Payments defaults: no catalog product (CTA hidden), catalog never
     // settles (the card only subscribes — must not hang or throw).
     getCatalogProduct.mockReturnValue(null);
     whenPaymentsCatalogSettled.mockReturnValue(new Promise(() => {}));
-    // Late platform recovery (task 0329): by default the platform never
-    // recovers late — the signal never settles.
-    whenPlatformRecoveredLate.mockReturnValue(new Promise(() => {}));
     // Late Yandex login (task 0397): by default the boot answer stands.
     whenYandexAuthorizedLate.mockReturnValue(new Promise(() => {}));
     runPurchase.mockResolvedValue("error");
@@ -268,90 +252,13 @@ describe("CitizenshipCard", () => {
     jest.restoreAllMocks();
   });
 
-  describe("local CITIZENSHIP_CARD_ENABLED flag (task 0054)", () => {
-    it("renders nothing and touches no analytics, profile, or experiment flag when off", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
+  it("renders the card and fires Citizenship:Seen on a degraded boot", async () => {
+    isYandexDegraded.mockReturnValue(true);
+    const card = await appendCard({ visible: true });
 
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-      expect(loadProfile).not.toHaveBeenCalled();
-      expect(isCitizenshipUiEnabled).not.toHaveBeenCalled();
-    });
-
-    it("stays hidden when off even in degraded mode", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-      isYandexDegraded.mockReturnValue(true);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-    });
-
-    it("stays hidden when off even when the experiment flag would enable the card", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(isCitizenshipUiEnabled).not.toHaveBeenCalled();
-    });
-
-    it("ships with the real flag ON (citizenship launched — 0065 §6)", () => {
-      // Guards against an accidental revert to OFF: reads the real module,
-      // bypassing this file's mock. Citizenship launched in 0065 §6 (owner
-      // ruling 2026-09-26); turning the constant back to false is the
-      // code-level rollback, at which point this test flips too.
-      const realConstants = jest.requireActual<
-        typeof import("../../src/client/flashist/FlashistFacade")
-      >("../../src/client/flashist/FlashistFacade").flashistConstants;
-      expect(realConstants.features.CITIZENSHIP_CARD_ENABLED).toBe(true);
-    });
-  });
-
-  describe("citizenship_ui experiment flag", () => {
-    it("renders nothing and fires no analytics when the flag is disabled", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-      expect(loadProfile).not.toHaveBeenCalled();
-    });
-
-    it("renders the card and fires Citizenship:Seen when the flag is enabled", async () => {
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent).toContain("citizenship_card.title");
-      expect(card.classList.contains("hidden")).toBe(false);
-      expect(logEventAnalytics).toHaveBeenCalledWith("Citizenship:Seen");
-    });
-
-    it("stays hidden in degraded mode when the flag reads false (task 0291)", async () => {
-      // isYandexDegraded() is `yaGamesAvailable && !yandexSdkPlayerObject`, so
-      // it covers two shapes: the SDK never loaded, where the flag fetch needs
-      // it and so resolves false (genuinely unreadable); and the SDK loaded but
-      // getPlayer() failed, where getFlags() still works and a false flag is a
-      // real switch-off. The card used to bypass the gate for both (fail OPEN);
-      // 0291 withdrew that — degraded mode fails CLOSED either way.
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      isYandexDegraded.mockReturnValue(true);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-      expect(loadProfile).not.toHaveBeenCalled();
-    });
+    expect(card.textContent).toContain("citizenship_card.title");
+    expect(card.classList.contains("hidden")).toBe(false);
+    expect(logEventAnalytics).toHaveBeenCalledWith("Citizenship:Seen");
   });
 
   describe("guest state", () => {
@@ -862,26 +769,6 @@ describe("CitizenshipCard", () => {
       return show;
     }
 
-    it("kill switch OFF: no claim (verification 13)", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-      loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
-
-      const card = await appendCard({ visible: true });
-      await settle(card);
-
-      expect(claimTenureGrant).not.toHaveBeenCalled();
-    });
-
-    it("citizenship_ui flag disabled: no claim", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
-
-      const card = await appendCard({ visible: true });
-      await settle(card);
-
-      expect(claimTenureGrant).not.toHaveBeenCalled();
-    });
-
     it("enabled: claims once, after the first profile read", async () => {
       loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
 
@@ -1180,7 +1067,7 @@ describe("CitizenshipCard", () => {
         .mockResolvedValue({ ...NON_CITIZEN_PROFILE, xp: 55 });
     });
 
-    it("C1. gate reveal, the player joins while the claim is pending: no popup until back on the start screen", async () => {
+    it("C1. the player joins while the claim is pending: no popup until back on the start screen", async () => {
       const show = appendModal();
       const claim = deferredClaim();
 
@@ -1207,7 +1094,7 @@ describe("CitizenshipCard", () => {
       );
     });
 
-    it("C2. gate reveal, the player joins during the first profile read: no popup until back", async () => {
+    it("C2. the player joins during the first profile read: no popup until back", async () => {
       const show = appendModal();
       let answerFirstRead: (value: unknown) => void = () => {};
       loadProfile.mockReset();
@@ -1238,20 +1125,11 @@ describe("CitizenshipCard", () => {
       expect(show).toHaveBeenCalledTimes(1);
     });
 
-    it("C3. late reveal (0329): recovers on the start screen, the player leaves during the claim: no popup until back", async () => {
+    it("C3. the player leaves during the claim: no popup until back", async () => {
       const show = appendModal();
-      let recover: () => void = () => {};
-      whenPlatformRecoveredLate.mockReturnValue(
-        new Promise<void>((resolve) => {
-          recover = () => resolve();
-        }),
-      );
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
       const claim = deferredClaim();
 
       const card = await appendCard({ visible: true });
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      recover();
       await settle(card);
       expect(card.classList.contains("hidden")).toBe(false);
       expect(claimTenureGrant).toHaveBeenCalledTimes(1);
@@ -1416,16 +1294,6 @@ describe("CitizenshipCard", () => {
       expect(getCitizenshipStatus()).toBe("not_citizen");
     });
 
-    it("publishes nothing (stays unknown) while the card is disabled", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      loadProfile.mockResolvedValue({
-        ...NON_CITIZEN_PROFILE,
-        isCitizen: true,
-      });
-      await appendCard({ visible: true });
-      expect(getCitizenshipStatus()).toBe("unknown");
-    });
-
     it("publishes citizen right after a server-confirmed grant, before the re-fetch settles", async () => {
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
       loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
@@ -1497,22 +1365,6 @@ describe("CitizenshipCard", () => {
       publishPaidCitizenship(true, "test-account");
       loadProfile.mockResolvedValue(view);
       await appendCard({ visible: true });
-      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
-    });
-
-    it("publishes nothing when CITIZENSHIP_CARD_ENABLED is off", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-      loadProfile.mockResolvedValue(PAID_PROFILE);
-      await appendCard({ visible: true });
-      expect(loadProfile).not.toHaveBeenCalled();
-      expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
-    });
-
-    it("publishes nothing when citizenship_ui is off", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      loadProfile.mockResolvedValue(PAID_PROFILE);
-      await appendCard({ visible: true });
-      expect(loadProfile).not.toHaveBeenCalled();
       expect(isCurrentPlayerPaidCitizen("test-account")).toBe(false);
     });
 
@@ -1642,14 +1494,6 @@ describe("CitizenshipCard", () => {
       expect(getApprovedName()).toEqual({ kind: "unknown" });
     });
 
-    it("publishes nothing while the card is disabled", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      loadProfile.mockResolvedValue(APPROVED_PROFILE);
-      await appendCard({ visible: true });
-      expect(getApprovedName()).toEqual({ kind: "unknown" });
-      expect(loadProfile).not.toHaveBeenCalled();
-    });
-
     it("a failed re-read after a good one leaves the approved name in place", async () => {
       loadProfile.mockResolvedValue(APPROVED_PROFILE);
       await appendCard({ visible: true });
@@ -1727,6 +1571,40 @@ describe("CitizenshipCard", () => {
       xp: 100,
       isCitizen: true,
     };
+
+    it("keeps the new account unknown when the old citizen profile arrives late", async () => {
+      const account = FlashistFacade.instance
+        .currentYandexAccountId as jest.Mock;
+      updateYandexAccount("test-account");
+      const pending = deferredRead();
+      loadProfile.mockReturnValueOnce(pending.promise);
+      const card = await appendCard({ visible: true });
+      try {
+        account.mockReturnValue("B");
+        updateYandexAccount("B");
+        pending.resolve({ ...CITIZEN_PROFILE, isVerifiedRead: true });
+        await settle(card);
+        expect(getCitizenshipStatus()).toBe("unknown");
+        expect(getProfileVerificationStatus()).toBe("unknown");
+        expect(card.snapshot().profile).toBeNull();
+      } finally {
+        account.mockReturnValue("test-account");
+        updateYandexAccount("test-account");
+      }
+    });
+
+    it("drops the first A profile even after A → B → A", async () => {
+      updateYandexAccount("test-account");
+      const pending = deferredRead();
+      loadProfile.mockReturnValueOnce(pending.promise);
+      const card = await appendCard({ visible: true });
+      updateYandexAccount("B");
+      updateYandexAccount("test-account");
+      pending.resolve({ ...CITIZEN_PROFILE, isVerifiedRead: true });
+      await settle(card);
+      expect(getCitizenshipStatus()).toBe("unknown");
+      expect(card.snapshot().profile).toBeNull();
+    });
 
     it("the first read landing after the reconciliation re-read is dropped", async () => {
       getCatalogProduct.mockReturnValue(CITIZENSHIP_PRODUCT);
@@ -1980,299 +1858,19 @@ describe("CitizenshipCard", () => {
     });
   });
 
-  // ── Task 0329: a card hidden on a degraded boot re-checks its gate when the
-  // Yandex platform recovers late. Owner ruling Q1 (2026-09-28): the card
-  // listens whenever the flag check hides it; on the signal it re-reads the flag
-  // and reveals only if the flag is really on (0291 fail-closed kept).
-  describe("late platform recovery (task 0329)", () => {
-    async function settle(card: CitizenshipCard): Promise<void> {
-      for (let i = 0; i < 4; i++) {
-        await flushMicrotasks();
-        await flushLit(card);
-      }
-    }
-
-    /** The facade's recovery signal, resolved by hand. */
-    function deferredRecovery(): { recover: () => void } {
-      let recover: () => void = () => {};
-      whenPlatformRecoveredLate.mockReturnValue(
-        new Promise<void>((resolve) => {
-          recover = () => resolve();
-        }),
-      );
-      return { recover: () => recover() };
-    }
-
-    const reconcile = () =>
-      window.dispatchEvent(new CustomEvent(PURCHASES_RECONCILED_EVENT));
-
-    it("reveals the card when the flag is on after a late recovery", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-      const card = await appendCard({ visible: true });
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(card.textContent!.trim()).toBe("");
-      expect(loadProfile).not.toHaveBeenCalled();
-
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      recovery.recover();
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(false);
-      expect(card.textContent).toContain("citizenship_card.title");
-      expect(logEventAnalytics).toHaveBeenCalledWith("Citizenship:Seen");
-      expect(loadProfile).toHaveBeenCalledTimes(1);
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(2);
-    });
-
-    it("publishes the citizenship status once revealed (perk no longer unknown)", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-      loadProfile.mockResolvedValue({
-        ...NON_CITIZEN_PROFILE,
-        isCitizen: true,
-      });
-
-      const card = await appendCard({ visible: true });
-      expect(getCitizenshipStatus()).toBe("unknown");
-
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      recovery.recover();
-      await settle(card);
-
-      expect(getCitizenshipStatus()).toBe("citizen");
-    });
-
-    it("stays hidden when the flag is still off after recovery", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-
-      const card = await appendCard({ visible: true });
-      recovery.recover();
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(card.textContent!.trim()).toBe("");
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(2);
-      expect(loadProfile).not.toHaveBeenCalled();
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-      expect(getCitizenshipStatus()).toBe("unknown");
-    });
-
-    it("stays hidden when the platform never recovers", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-
-      const card = await appendCard({ visible: true });
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(whenPlatformRecoveredLate).toHaveBeenCalledTimes(1);
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(1);
-      expect(loadProfile).not.toHaveBeenCalled();
-    });
-
-    // Owner ruling Q2 on 0326: `Citizenship:Earned:XP` is dormant (0250 S1,
-    // D4), so one server read per refresh stands in for it.
-    it("reads the profile once across a recovery; reconciliation reads only after the reveal", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-      loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
-
-      const card = await appendCard({ visible: true });
-      // Hidden: the reconciliation listener is not registered yet.
-      reconcile();
-      await settle(card);
-      expect(loadProfile).not.toHaveBeenCalled();
-
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      recovery.recover();
-      await settle(card);
-      expect(loadProfile).toHaveBeenCalledTimes(1);
-      expect(claimTenureGrant).toHaveBeenCalledTimes(1);
-
-      reconcile();
-      await settle(card);
-      expect(loadProfile).toHaveBeenCalledTimes(2);
-      expect(claimTenureGrant).toHaveBeenCalledTimes(1);
-    });
-
-    it("does nothing extra for a card already shown at the gate", async () => {
-      const recovery = deferredRecovery();
-
-      const card = await appendCard({ visible: true });
-      recovery.recover();
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(false);
-      expect(whenPlatformRecoveredLate).not.toHaveBeenCalled();
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(1);
-      expect(loadProfile).toHaveBeenCalledTimes(1);
-      expect(
-        logEventAnalytics.mock.calls.filter(
-          ([event]) => event === "Citizenship:Seen",
-        ),
-      ).toHaveLength(1);
-    });
-
-    it("does not reveal a card disconnected before the signal", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-      const card = await appendCard({ visible: true });
-      card.remove();
-      isCitizenshipUiEnabled.mockResolvedValue(true);
-      recovery.recover();
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(1);
-      expect(loadProfile).not.toHaveBeenCalled();
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-    });
-
-    it("does not reveal a card disconnected while the second flag read is pending", async () => {
-      const recovery = deferredRecovery();
-      isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-      const card = await appendCard({ visible: true });
-      let resolveFlag: (value: boolean) => void = () => {};
-      isCitizenshipUiEnabled.mockReturnValue(
-        new Promise<boolean>((resolve) => {
-          resolveFlag = resolve;
-        }),
-      );
-      recovery.recover();
-      await settle(card);
-      expect(isCitizenshipUiEnabled).toHaveBeenCalledTimes(2);
-
-      card.remove();
-      resolveFlag(true);
-      await settle(card);
-
-      expect(card.classList.contains("hidden")).toBe(true);
-      expect(loadProfile).not.toHaveBeenCalled();
-      expect(logEventAnalytics).not.toHaveBeenCalled();
-    });
-
-    it("never subscribes when the local CITIZENSHIP_CARD_ENABLED flag is off", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-
-      await appendCard({ visible: true });
-
-      expect(whenPlatformRecoveredLate).not.toHaveBeenCalled();
-    });
-
-    // Review R1: `YaGames.init()` has no upper bound, so the recovery can land
-    // after the player joined a lobby or match. The late reveal (and with it the
-    // tenure gift popup and Citizenship:Seen) waits for the start screen — a
-    // lobby or match is never interrupted (the 0303 rule).
-    describe("recovery while away from the start screen (review R1)", () => {
-      /** A stand-in for the real <tenure-grant-modal> in the page. */
-      function appendModal(): jest.Mock {
-        const modal = document.createElement("tenure-grant-modal");
-        const show = jest.fn();
-        Object.assign(modal, { show });
-        document.body.appendChild(modal);
-        return show;
-      }
-
-      let away = false;
-      beforeEach(() => {
-        away = false;
-        setStartScreenPresenceSource(() => away);
-        loadProfile.mockResolvedValue(NON_CITIZEN_PROFILE);
-        claimTenureGrant.mockResolvedValue({
-          status: "granted",
-          xpAwarded: 30,
-          xp: 55,
-        });
-      });
-
-      it("waits for the start screen: no reveal, gift popup or Seen during a lobby or match", async () => {
-        const show = appendModal();
-        const recovery = deferredRecovery();
-        isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-        const card = await appendCard({ visible: true });
-        away = true; // the player joined a lobby, then the platform recovered
-        isCitizenshipUiEnabled.mockResolvedValue(true);
-        recovery.recover();
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(true);
-        expect(loadProfile).not.toHaveBeenCalled();
-        expect(claimTenureGrant).not.toHaveBeenCalled();
-        expect(show).not.toHaveBeenCalled();
-        expect(logEventAnalytics).not.toHaveBeenCalled();
-
-        away = false; // back on the start screen (left the lobby)
-        reportBackOnStartScreen();
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(false);
-        expect(logEventAnalytics).toHaveBeenCalledWith("Citizenship:Seen");
-        expect(claimTenureGrant).toHaveBeenCalledTimes(1);
-        expect(show).toHaveBeenCalledTimes(1);
-        expect(loadProfile).toHaveBeenCalledTimes(2); // first read + gift re-read
-      });
-
-      it("reveals at once when the player is on the start screen", async () => {
-        const show = appendModal();
-        const recovery = deferredRecovery();
-        isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-        const card = await appendCard({ visible: true });
-        isCitizenshipUiEnabled.mockResolvedValue(true);
-        recovery.recover();
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(false);
-        expect(logEventAnalytics).toHaveBeenCalledWith("Citizenship:Seen");
-        expect(show).toHaveBeenCalledTimes(1);
-      });
-
-      it("does not reveal a card disconnected while it waits for the start screen", async () => {
-        const recovery = deferredRecovery();
-        isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-        const card = await appendCard({ visible: true });
-        away = true;
-        isCitizenshipUiEnabled.mockResolvedValue(true);
-        recovery.recover();
-        await settle(card);
-
-        card.remove();
-        away = false;
-        reportBackOnStartScreen();
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(true);
-        expect(loadProfile).not.toHaveBeenCalled();
-        expect(claimTenureGrant).not.toHaveBeenCalled();
-        expect(logEventAnalytics).not.toHaveBeenCalled();
-      });
-
-      // Task 0336 deliberately reverses this test's old assertion (the popup
-      // opened at once): the gate reveal is unchanged, but its gift popup now
-      // waits for the start screen like every other path.
-      it("a card shown at the gate while away still reveals, but its gift popup waits (task 0336)", async () => {
-        const show = appendModal();
-        away = true; // the gate reveal itself is not the late path: no wait
-
-        const card = await appendCard({ visible: true });
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(false);
-        expect(show).not.toHaveBeenCalled();
-
-        away = false;
-        reportBackOnStartScreen();
-        await settle(card);
-
-        expect(show).toHaveBeenCalledTimes(1);
-      });
-    });
+  it("ignores a disconnected card when platform initialization finishes late", async () => {
+    let finish!: () => void;
+    jest.mocked(flashist_waitGameInitComplete).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const card = await appendCard({ visible: true });
+    card.remove();
+    finish();
+    await flushMicrotasks();
+    expect(loadProfile).not.toHaveBeenCalled();
+    expect(claimTenureGrant).not.toHaveBeenCalled();
   });
 
   // Task 0397: the session status line (owner rulings Q1–Q3, 2026-10-06) and
@@ -2481,78 +2079,6 @@ describe("CitizenshipCard", () => {
         );
       });
 
-      // Review R1: the marker is consumed on the load after the restart even
-      // when the card never shows on it, so it cannot reach a later load.
-      it.each([
-        [
-          "killed",
-          () => {
-            flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-          },
-        ],
-        [
-          "hidden by the flag",
-          () => {
-            isCitizenshipUiEnabled.mockResolvedValue(false);
-          },
-        ],
-      ])(
-        "a card %s on the next load still consumes the marker",
-        async (_label, disableCard) => {
-          sessionStorage.setItem(PROFILE_READ_RESTART_MARKER_KEY, "1");
-          disableCard();
-
-          const hiddenCard = await appendCard({ visible: true });
-
-          expect(hiddenCard.classList.contains("hidden")).toBe(true);
-          expect(sessionStorage.getItem(PROFILE_READ_RESTART_MARKER_KEY)).toBe(
-            null,
-          );
-
-          // A much later load whose read fails: no recent restart, so the
-          // plain couldn't-load text, never "still not working".
-          hiddenCard.remove();
-          resetProfileReadRestartForTests();
-          flashistConstants.features.CITIZENSHIP_CARD_ENABLED = true;
-          isCitizenshipUiEnabled.mockResolvedValue(true);
-          loadProfile.mockResolvedValue(FAILED_READ);
-
-          const laterCard = await appendCard({ visible: true });
-
-          expect(laterCard.textContent).toContain(
-            "citizenship_status.read_failed",
-          );
-          expect(laterCard.textContent).not.toContain(
-            "citizenship_status.still_failing",
-          );
-        },
-      );
-
-      it("a card hidden at boot and revealed late on the same load still says still not working", async () => {
-        sessionStorage.setItem(PROFILE_READ_RESTART_MARKER_KEY, "1");
-        let recover: () => void = () => {};
-        whenPlatformRecoveredLate.mockReturnValue(
-          new Promise<void>((resolve) => {
-            recover = () => resolve();
-          }),
-        );
-        isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-        loadProfile.mockResolvedValue(FAILED_READ);
-
-        const card = await appendCard({ visible: true });
-        expect(card.classList.contains("hidden")).toBe(true);
-        expect(sessionStorage.getItem(PROFILE_READ_RESTART_MARKER_KEY)).toBe(
-          null,
-        );
-
-        isCitizenshipUiEnabled.mockResolvedValue(true);
-        recover();
-        await settle(card);
-
-        expect(card.classList.contains("hidden")).toBe(false);
-        expect(card.textContent).toContain("citizenship_status.still_failing");
-      });
-
       // 0278 Situation B: an authorized player whose read comes back
       // non-authoritative (failed login, D3 latch) — never a bare 0 XP card
       // with no action.
@@ -2716,22 +2242,6 @@ describe("CitizenshipCard", () => {
         expect(checkingLine(card)).not.toBeNull();
         expect(card.textContent).not.toContain(THANKS);
       });
-
-      it("kill switch off: hidden with the card", async () => {
-        flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-        loadProfile.mockResolvedValue(VERIFIED_PAID);
-        const card = await appendCard({ visible: true });
-
-        expect(card.textContent).not.toContain(THANKS);
-      });
-
-      it("citizenship_ui off: hidden with the card", async () => {
-        isCitizenshipUiEnabled.mockResolvedValue(false);
-        loadProfile.mockResolvedValue(VERIFIED_PAID);
-        const card = await appendCard({ visible: true });
-
-        expect(card.textContent).not.toContain(THANKS);
-      });
     });
 
     it("a purchases-reconciled re-read updates the line without a reload", async () => {
@@ -2746,28 +2256,6 @@ describe("CitizenshipCard", () => {
       expect(restartButton(card)).toBeNull();
       expect(card.textContent).toContain("citizenship_status.verified_paid");
       expect(reloadApp).not.toHaveBeenCalled();
-    });
-
-    it("kill switch off: nothing renders and nothing publishes", async () => {
-      flashistConstants.features.CITIZENSHIP_CARD_ENABLED = false;
-      loadProfile.mockResolvedValue(FAILED_READ);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(getProfileVerificationStatus()).toBe("unknown");
-      expect(statusEvents()).toEqual([]);
-      expect(whenYandexAuthorizedLate).not.toHaveBeenCalled();
-    });
-
-    it("citizenship_ui off: nothing renders and nothing publishes", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
-      loadProfile.mockResolvedValue(FAILED_READ);
-
-      const card = await appendCard({ visible: true });
-
-      expect(card.textContent!.trim()).toBe("");
-      expect(getProfileVerificationStatus()).toBe("unknown");
     });
 
     it("a superseded read publishes nothing", async () => {
@@ -2819,6 +2307,7 @@ describe("CitizenshipCard", () => {
         expect(checkingLine(card)).toBeNull();
         expect(card.textContent).toContain("citizenship_status.unverified");
         expect(loadProfile).toHaveBeenCalledTimes(2);
+        expect(maybeClaimTenureGrant).toHaveBeenCalledTimes(2);
       });
 
       it("card showing as guest: a re-read that fails ends in couldn't-load + button", async () => {
@@ -2844,38 +2333,6 @@ describe("CitizenshipCard", () => {
 
         expect(loadProfile).toHaveBeenCalledTimes(1);
         expect(card.textContent).toContain("citizenship_status.unverified");
-      });
-
-      it("late SDK, card hidden (0329): the reveal shows checking, then the real state; no extra read", async () => {
-        const fireLateLogin = deferredLateLogin();
-        let recover: () => void = () => {};
-        whenPlatformRecoveredLate.mockReturnValue(
-          new Promise<void>((resolve) => {
-            recover = () => resolve();
-          }),
-        );
-        isCitizenshipUiEnabled.mockResolvedValueOnce(false);
-
-        const card = await appendCard({ visible: true });
-        expect(card.classList.contains("hidden")).toBe(true);
-
-        // The late player and the late recovery land while the card is hidden.
-        fireLateLogin();
-        await settle(card);
-        expect(loadProfile).not.toHaveBeenCalled();
-
-        const resolve = pendingRead();
-        isCitizenshipUiEnabled.mockResolvedValue(true);
-        recover();
-        await settle(card);
-        expect(card.classList.contains("hidden")).toBe(false);
-        expect(checkingLine(card)).not.toBeNull();
-
-        resolve(VERIFIED_PAID);
-        await settle(card);
-
-        expect(card.textContent).toContain("citizenship_status.verified_paid");
-        expect(loadProfile).toHaveBeenCalledTimes(1);
       });
 
       it("a reconnected card ignores the old connection's subscription", async () => {
@@ -3420,7 +2877,9 @@ describe("CitizenshipCard", () => {
 
     describe("getCitizenshipOffer()", () => {
       it("is checking while the card is not revealed", async () => {
-        isCitizenshipUiEnabled.mockResolvedValue(false);
+        jest
+          .mocked(flashist_waitGameInitComplete)
+          .mockReturnValue(new Promise(() => {}));
         const card = await appendCard({ visible: true });
 
         expect(card.getCitizenshipOffer()).toEqual({ kind: "checking" });
@@ -3920,13 +3379,14 @@ describe("CitizenshipCard", () => {
       expect(card.snapshot().profile?.entitlements).toBeNull();
     });
 
-    it("snapshot() is unrevealed behind the flag, and a guest before login", async () => {
-      isCitizenshipUiEnabled.mockResolvedValue(false);
+    it("snapshot() waits for platform init, then shows a guest before login", async () => {
+      jest
+        .mocked(flashist_waitGameInitComplete)
+        .mockReturnValueOnce(new Promise(() => {}));
       const hidden = await appendCard({ visible: true });
       await settle(hidden);
       expect(hidden.snapshot().isRevealed).toBe(false);
       hidden.remove();
-      isCitizenshipUiEnabled.mockResolvedValue(true);
 
       const card = await appendCard({ visible: true });
       await settle(card);

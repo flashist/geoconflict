@@ -65,6 +65,7 @@ import {
 } from "./ProfileReadRestart";
 import { isOnStartScreen, whenOnStartScreen } from "./StartScreenPresence";
 import { maybeClaimTenureGrant } from "./TenureGrantClaim";
+import { accountGeneration, onYandexAccountChanged } from "./YandexAccount";
 import type {
   TenureGrantModal,
   TenureGrantModalParams,
@@ -132,6 +133,7 @@ export class CitizenshipCard
   implements PurchaseProfileSource
 {
   @state() private appliedProfile: PlayerProfileView | null = null;
+  private unsubscribeAccount?: () => void;
 
   private get profile(): PlayerProfileView | null {
     const accountId = FlashistFacade.instance.currentYandexAccountId();
@@ -152,11 +154,7 @@ export class CitizenshipCard
     };
   }
 
-  // Gated by the "citizenship_ui" Yandex experiment flag: the card renders
-  // nothing (and fires no analytics) until the flag is confirmed enabled.
-  // checkExperimentFlag returns true unconditionally when GAME_ENV === "dev".
-  // Task 0329: a card hidden by the flag check re-checks it once if the Yandex
-  // platform recovers late (recheckWhenPlatformRecovers).
+  // Profile and purchase actions wait for platform initialization.
   @state() private isEnabled = false;
 
   // Paid purchase flow (task 0018): non-blocking error line under the buy CTA.
@@ -191,29 +189,20 @@ export class CitizenshipCard
 
   connectedCallback() {
     super.connectedCallback();
-    // Task 0397 (review R1): consume the Restart game marker on every load,
-    // whatever the card's state. A card killed or hidden on this load must not
-    // leave it in sessionStorage for an unrelated failed read many loads later.
-    // The answer is memoized per page, so a late 0329 reveal still sees it.
+    this.unsubscribeAccount = onYandexAccountChanged(() => {
+      this.appliedProfile = null;
+      this.nameEditing = false;
+      this.nameError = null;
+      this.purchaseError = false;
+      this.requestUpdate();
+    });
     wasRestartedAfterProfileReadFailure(this.sessionStorageOrNull());
-    // Local absolute gate (task 0054): while citizenship is unlaunched the card
-    // must not exist — this beats the dev experiment-flag override below, and
-    // skips analytics and profile loads.
-    if (!flashistConstants.features.CITIZENSHIP_CARD_ENABLED) {
-      this.classList.add("hidden");
-      return;
-    }
+    const generation = this.connectionGeneration;
     flashist_waitGameInitComplete()
-      .then(async () => {
-        const enabled = await FlashistFacade.instance.isCitizenshipUiEnabled();
-        if (!enabled) {
-          // Collapse the host so the start screen keeps the design's rhythm
-          // (an empty flex child would still create a container gap slot).
-          this.classList.add("hidden");
-          this.recheckWhenPlatformRecovers();
-          return;
+      .then(() => {
+        if (generation === this.connectionGeneration && this.isConnected) {
+          return this.revealCard();
         }
-        await this.revealCard();
       })
       .catch((error) => {
         console.warn("Failed to load profile for citizenship card:", error);
@@ -221,7 +210,7 @@ export class CitizenshipCard
   }
 
   disconnectedCallback() {
-    // Task 0329: a recovery waiter from this connection must do nothing.
+    this.unsubscribeAccount?.();
     this.connectionGeneration++;
     window.removeEventListener(
       PURCHASES_RECONCILED_EVENT,
@@ -234,14 +223,9 @@ export class CitizenshipCard
     super.disconnectedCallback();
   }
 
-  // Bumped on every disconnect; a promise cannot be unsubscribed, so a waiter
-  // compares the generation it started in (task 0329).
+  // Ignore late callbacks from an earlier connection.
   private connectionGeneration = 0;
 
-  /**
-   * The one path that shows the card — from the first flag check at the gate,
-   * and from the re-check after a late platform recovery (task 0329).
-   */
   private async revealCard(): Promise<void> {
     this.classList.remove("hidden");
     this.isEnabled = true;
@@ -268,8 +252,9 @@ export class CitizenshipCard
     this.requestUpdate();
     await this.updateComplete;
     this.maybeReportSeen();
+    const owner = accountGeneration();
     await this.refreshProfile();
-    this.startTenureClaim();
+    if (owner === accountGeneration()) this.startTenureClaim();
   }
 
   /**
@@ -280,11 +265,7 @@ export class CitizenshipCard
    * logs in. The card shows "checking" meanwhile, never a login button to a
    * logged-in player, and ends in a real state — or "couldn't load" with its
    * Restart game button if that login fails.
-   *
-   * Guarded by the connection generation like recheckWhenPlatformRecovers().
-   * A signal that lands before this reveal's own read is issued does nothing:
-   * that read already sees the login (and a hidden card's 0329 reveal does its
-   * own read), so there is never a second read for it.
+   * A signal before the first read needs no retry because that read sees the login.
    */
   private rereadWhenYandexAuthorizesLate(): void {
     const generation = this.connectionGeneration;
@@ -303,57 +284,14 @@ export class CitizenshipCard
         publishProfileVerificationStatus("unknown");
         this.requestUpdate();
         // The single read path — never a second loadPlayerProfileView() caller.
-        void this.refreshProfile();
+        const owner = accountGeneration();
+        return this.refreshProfile().then(() => {
+          if (owner === accountGeneration()) this.startTenureClaim();
+        });
       })
       .catch((error) => {
         console.warn(
           "Failed to re-read the citizenship card after a late Yandex login:",
-          error,
-        );
-      });
-  }
-
-  /**
-   * Task 0329: the flag check hid the card. On a degraded boot the flags may
-   * simply have been missing, so wait for the facade's late-recovery signal
-   * (fires at most once per page, never on a healthy boot) and ask the flag
-   * again. Reveals only on a real `enabled` — a flag that is really off keeps
-   * the card hidden, so 0291's fail-closed rule holds. Subscribes whenever the
-   * card hides (owner ruling Q1, 2026-09-28): asking the facade "were the flags
-   * missing?" afterwards would race the recovery itself.
-   *
-   * The recovery can land after the player joined a lobby or match, so the
-   * reveal waits for the start screen (review R1): its tenure gift popup must
-   * never cover a live match, and Citizenship:Seen fires only once the card can
-   * be seen. The gate reveal needs no wait for the card itself; its gift popup
-   * waits for the start screen in startTenureClaim (task 0336), as this one's
-   * does.
-   */
-  private recheckWhenPlatformRecovers(): void {
-    const generation = this.connectionGeneration;
-    const isStillWanted = () =>
-      generation === this.connectionGeneration &&
-      this.isConnected &&
-      !this.isEnabled;
-    void FlashistFacade.instance
-      .whenPlatformRecoveredLate()
-      .then(async () => {
-        if (!isStillWanted()) {
-          return;
-        }
-        const enabled = await FlashistFacade.instance.isCitizenshipUiEnabled();
-        if (!enabled || !isStillWanted()) {
-          return;
-        }
-        await whenOnStartScreen();
-        if (!isStillWanted()) {
-          return;
-        }
-        await this.revealCard();
-      })
-      .catch((error) => {
-        console.warn(
-          "Failed to re-check the citizenship card after platform recovery:",
           error,
         );
       });
@@ -375,7 +313,9 @@ export class CitizenshipCard
 
   private async refreshProfile(): Promise<void> {
     const readNumber = ++this.profileReadsIssued;
+    const owner = accountGeneration();
     const profile = await loadPlayerProfileView();
+    if (owner !== accountGeneration()) return;
     if (readNumber < this.newestAppliedProfileRead) {
       return; // superseded: settle normally, apply nothing
     }
@@ -466,10 +406,8 @@ export class CitizenshipCard
   }
 
   /**
-   * The one-time tenure XP grant (task 0253). Only reachable from the enabled
-   * path of connectedCallback — behind CITIZENSHIP_CARD_ENABLED and the
-   * citizenship_ui flag — after the first profile read. Fire-and-forget: the
-   * card never waits on it. TenureGrantClaim decides everything else (login
+   * The one-time tenure XP grant (task 0253) follows the first profile read.
+   * The card never waits on it. TenureGrantClaim decides everything else (login
    * outcome, once per load) and never throws.
    *
    * The popup opens ONLY on `granted` with XP > 0. The profile is re-read with
@@ -487,17 +425,19 @@ export class CitizenshipCard
    */
   private startTenureClaim(): void {
     void (async () => {
+      const owner = accountGeneration();
       const wasCitizen = this.isCitizenNow();
       const result = await maybeClaimTenureGrant();
       if (
         result.status !== "granted" ||
+        owner !== accountGeneration() ||
         result.xpAwarded <= 0 ||
         !this.isConnected
       ) {
         return;
       }
       // Task 0336: never over a lobby or match — held until the start screen.
-      const thankYouClosed = this.showTenureThankYouOnStartScreen({
+      const thankYouClosed = this.showTenureThankYouOnStartScreen(owner, {
         xpAwarded: result.xpAwarded,
         xp: result.xp,
       });
@@ -508,6 +448,7 @@ export class CitizenshipCard
         return;
       }
       await thankYouClosed;
+      if (owner !== accountGeneration()) return;
       dispatchCitizenshipGrantedMidSession("tenure");
     })().catch((error) => {
       console.warn("Tenure grant claim failed:", error);
@@ -526,9 +467,11 @@ export class CitizenshipCard
    * popup still held back when a match starts shows on that leave instead.
    */
   private async showTenureThankYouOnStartScreen(
+    owner: number,
     params: TenureGrantModalParams,
   ): Promise<void> {
     await whenOnStartScreen();
+    if (owner !== accountGeneration()) return;
     const modal =
       document.querySelector<TenureGrantModal>("tenure-grant-modal");
     if (modal === null || !this.isConnected) {

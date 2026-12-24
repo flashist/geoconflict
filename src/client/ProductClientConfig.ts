@@ -224,7 +224,6 @@ export function canShowPatternOffers(): boolean {
   return (
     FlashistFacade.instance.yaGamesAvailable &&
     !FlashistFacade.instance.isYandexDegraded() &&
-    FlashistFacade.instance.isCitizenshipSurfacesEnabledSync() &&
     FlashistFacade.instance.isTerritoryPatternsPurchaseUiEnabledSync()
   );
 }

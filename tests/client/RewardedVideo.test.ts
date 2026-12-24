@@ -170,6 +170,30 @@ describe("FlashistFacade.showRewardedVideo (task 0488)", () => {
     expect(isPlatformDialogOpen()).toBe(false);
   });
 
+  it.each(["onClose", "onError"] as const)(
+    "ignores late rewards after %s while a retry is active",
+    async (end) => {
+      const attempts: RewardedCallbacks[] = [];
+      const facade = makeFacade(makeSdk((cb) => attempts.push(cb)));
+      const onRewarded = jest.fn();
+      const first = facade.showRewardedVideo(onRewarded, jest.fn());
+      attempts[0].onOpen();
+      attempts[0][end](new Error("ended"));
+      await first;
+      const retry = facade.showRewardedVideo(onRewarded, jest.fn());
+      attempts[1].onOpen();
+      attempts[0].onRewarded();
+      attempts[0].onRewarded();
+      expect(onRewarded).not.toHaveBeenCalled();
+      expect(callsOf(events.AD_REWARDED_WATCHED)).toHaveLength(0);
+      attempts[1].onRewarded();
+      attempts[1].onClose();
+      await expect(retry).resolves.toBe("watched");
+      expect(onRewarded).toHaveBeenCalledTimes(1);
+      expect(callsOf(events.AD_REWARDED_WATCHED)).toHaveLength(1);
+    },
+  );
+
   it("showRewardedVideo throwing: error, no reward, never muted", async () => {
     const onRewarded = jest.fn();
     const setMuted = jest.fn();

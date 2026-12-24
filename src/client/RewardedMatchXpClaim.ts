@@ -12,6 +12,7 @@ import {
   flashistConstants,
 } from "./flashist/FlashistFacade";
 import { profileFetch } from "./ProfileSession";
+import { accountGeneration } from "./YandexAccount";
 
 const REWARDED_MATCH_XP_FETCH_TIMEOUT_MS = 10_000;
 
@@ -32,6 +33,10 @@ type AttemptOutcome = RewardedMatchXpClaimResult | { status: "retry" };
 
 const claimsByGameId = new Map<string, Promise<RewardedMatchXpClaimResult>>();
 
+export function hasRewardedMatchXpClaim(gameId: string): boolean {
+  return claimsByGameId.has(gameId);
+}
+
 /** Test seam — forget every claim of this page load. */
 export function resetRewardedMatchXpClaimsForTests(): void {
   claimsByGameId.clear();
@@ -47,14 +52,16 @@ const sleep = (ms: number): Promise<void> =>
 export function claimRewardedMatchXp(
   gameId: string,
   wait: (ms: number) => Promise<void> = sleep,
+  owner = accountGeneration(),
 ): Promise<RewardedMatchXpClaimResult> {
   const existing = claimsByGameId.get(gameId);
   if (existing !== undefined) {
     return existing;
   }
-  const claim = runClaim(gameId, wait)
+  const claim = runClaim(gameId, wait, owner)
     .catch((): RewardedMatchXpClaimResult => ({ status: "failed" }))
     .then((result) => {
+      if (owner !== accountGeneration()) return { status: "failed" as const };
       logResult(result);
       return result;
     });
@@ -65,9 +72,12 @@ export function claimRewardedMatchXp(
 async function runClaim(
   gameId: string,
   wait: (ms: number) => Promise<void>,
+  owner: number,
 ): Promise<RewardedMatchXpClaimResult> {
   for (let attempt = 0; ; attempt++) {
+    if (owner !== accountGeneration()) return { status: "failed" };
     const outcome = await attemptClaim(gameId);
+    if (owner !== accountGeneration()) return { status: "failed" };
     if (outcome.status !== "retry" && outcome.status !== "not_credited") {
       return outcome;
     }

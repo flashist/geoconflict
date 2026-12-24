@@ -1,4 +1,5 @@
 import type { PlayerProfileView } from "./PlayerProfileView";
+import { onYandexAccountChanged } from "./YandexAccount";
 
 /**
  * The page's one answer to "is this player a citizen?" (task 0302), for
@@ -6,7 +7,7 @@ import type { PlayerProfileView } from "./PlayerProfileView";
  * it already reads the profile, so no second profile fetch is made and
  * `Citizenship:Earned:XP` cannot fire twice.
  *
- * - `unknown`: nothing published yet (profile still loading, card disabled).
+ * - `unknown`: nothing published yet (profile still loading).
  * - `not_citizen`: guest, non-citizen, or a profile read that failed.
  * - `citizen`: a successfully read citizen profile, or a paid grant the server
  *   confirmed.
@@ -67,7 +68,7 @@ export function subscribeCitizenshipStatus(
  *   `Citizenship:Earned:XP` cannot fire twice.
  * - Paid comes from the VERIFIED owner view only (ADR-116 Decision 4): an
  *   unverified read, a failed read and a guest all derive false.
- * - false means "not paid, OR unknown" (nothing published yet, card disabled,
+ * - false means "not paid, OR unknown" (nothing published yet,
  *   failed read). The ad gate treats it as "show the ad": every unknown fails
  *   OPEN for ads.
  *
@@ -170,6 +171,12 @@ export function subscribeProfileVerificationStatus(
     verificationStatusListeners.delete(listener);
   };
 }
+
+onYandexAccountChanged(() => {
+  publishPaidCitizenship(false, null);
+  publishProfileVerificationStatus("unknown");
+  publishCitizenshipStatus("unknown");
+});
 
 export function resetCitizenshipStatusForTests(): void {
   currentStatus = "unknown";

@@ -2,6 +2,7 @@ import { LitElement, css, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { CITIZENSHIP_XP_THRESHOLD } from "../core/profile/Citizenship";
 import { translateText } from "./Utils";
+import { onYandexAccountChanged } from "./YandexAccount";
 
 export interface TenureGrantModalParams {
   /** XP the grant added. */
@@ -13,8 +14,7 @@ export interface TenureGrantModalParams {
 /**
  * One-time "thank you" notice for the tenure XP grant (task 0253; ADR-112 as
  * amended 2026-09-15). Opened by the citizenship card only after the SERVER
- * answered `granted` with XP > 0, so it is only reachable behind the
- * citizenship kill switch. Follows GameStartingModal.
+ * answered `granted` with XP > 0. Follows GameStartingModal.
  */
 @customElement("tenure-grant-modal")
 export class TenureGrantModal extends LitElement {
@@ -27,6 +27,7 @@ export class TenureGrantModal extends LitElement {
   // Task 0303: the card waits for this before offering the restart popup, so
   // the two popups come one after the other, never stacked.
   private onClosed: (() => void) | null = null;
+  private unsubscribeAccount?: () => void;
 
   static styles = css`
     .modal-overlay {
@@ -119,6 +120,8 @@ export class TenureGrantModal extends LitElement {
   }
 
   show(params: TenureGrantModalParams, onClosed?: () => void) {
+    this.unsubscribeAccount?.();
+    this.unsubscribeAccount = onYandexAccountChanged(() => this.close());
     this.params = params;
     this.onClosed = onClosed ?? null;
     this.isVisible = true;
@@ -126,6 +129,8 @@ export class TenureGrantModal extends LitElement {
   }
 
   hide() {
+    this.unsubscribeAccount?.();
+    this.unsubscribeAccount = undefined;
     this.isVisible = false;
     this.requestUpdate();
   }
@@ -138,6 +143,7 @@ export class TenureGrantModal extends LitElement {
    */
   close() {
     this.onClosed = null;
+    this.params = null;
     this.hide();
   }
 

@@ -445,11 +445,13 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     expect(verifications).toEqual([]);
   });
 
-  test("the check is counted before the resolve: a paused-creation 503 still records one outcome", async () => {
+  test("the check is counted before a failed resolve", async () => {
     const { metrics, verifications } = recordingMetrics();
     const res = await withSupertest(
       createApp(
-        mockRepo(),
+        mockRepo({
+          resolveOrCreatePlayer: jest.fn().mockRejectedValue(new Error("db down")),
+        }),
         undefined,
         undefined,
         undefined,
@@ -457,7 +459,6 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
         {
           metrics,
           playerSignatureSecret: SIGNATURE_SECRET,
-          loginCreateEnabled: false,
         },
       ),
       async (agent) =>
@@ -465,7 +466,7 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
           .post("/v1/login")
           .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
     );
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(500);
     expect(verifications).toEqual(["ok"]);
   });
 
@@ -709,8 +710,8 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
     },
   );
 
-  describe("creation switch off + a valid signature (task 0274 × 0340)", () => {
-    const pausedApp = (repo: ProfileRepo) =>
+  describe("valid signature on both resolution paths", () => {
+    const signedApp = (repo: ProfileRepo) =>
       createApp(
         repo,
         undefined,
@@ -720,19 +721,18 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
         {
           metrics: noopProfileMetrics,
           playerSignatureSecret: SIGNATURE_SECRET,
-          loginCreateEnabled: false,
         },
       );
 
     test("an existing player → 200 and vfy:true, found without creating", async () => {
       const repo = mockRepo({
-        resolveExistingPlayer: jest.fn().mockResolvedValue({
+        resolveOrCreatePlayer: jest.fn().mockResolvedValue({
           playerId: PLAYER_ID,
           created: false,
           profile: fullProfile(),
         }),
       });
-      const res = await withSupertest(pausedApp(repo), async (agent) =>
+      const res = await withSupertest(signedApp(repo), async (agent) =>
         agent
           .post("/v1/login")
           .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
@@ -741,24 +741,31 @@ describe("POST /v1/login — signed player data, S2 + S3a (tasks 0325, 0340)", (
       const claims = mintedClaims(res.body);
       expect(claims.vfy).toBe(true);
       expect(claims.pid).toBe(PLAYER_ID);
-      expect(repo.resolveExistingPlayer).toHaveBeenCalledWith(
+      expect(repo.resolveOrCreatePlayer).toHaveBeenCalledWith(
         "yandex_games",
         PLATFORM_USER_ID,
+        "login",
       );
-      expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
+      expect(repo.resolveExistingPlayer).not.toHaveBeenCalled();
     });
 
-    test("a new id → 503 `creation_paused`, no token, nothing written", async () => {
-      const repo = mockRepo(); // resolveExistingPlayer → null
-      const res = await withSupertest(pausedApp(repo), async (agent) =>
+    test("a new id gets a verified session without a grant lookup", async () => {
+      const repo = mockRepo({
+        resolveOrCreatePlayer: jest.fn().mockResolvedValue({
+          playerId: PLAYER_ID,
+          created: true,
+          profile: fullProfile(),
+        }),
+      });
+      const res = await withSupertest(signedApp(repo), async (agent) =>
         agent
           .post("/v1/login")
           .send({ ...BASE, signature: signFor(PLATFORM_USER_ID) }),
       );
-      expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: "creation_paused" });
-      expect(res.body.session).toBeUndefined();
-      expect(repo.resolveOrCreatePlayer).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(res.body.created).toBe(true);
+      expect(mintedClaims(res.body)).toMatchObject({ vfy: true, pid: PLAYER_ID });
+      expect(repo.resolveOrCreatePlayer).toHaveBeenCalledTimes(1);
       expect(repo.hasXpGrant).not.toHaveBeenCalled();
     });
   });

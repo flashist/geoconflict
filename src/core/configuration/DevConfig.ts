@@ -1,3 +1,4 @@
+import { serverFeatures } from "./GameFeatureFlags";
 import { UnitInfo, UnitType } from "../game/Game";
 import { UserSettings } from "../game/UserSettings";
 import { GameConfig } from "../Schemas";
@@ -25,7 +26,7 @@ export class DevServerConfig extends DefaultServerConfig {
   aiPlayersConfig(): AiPlayersConfig {
     return {
       ...super.aiPlayersConfig(),
-      enabled: true,
+      enabled: serverFeatures.devAiPlayersEnabled,
     };
   }
 

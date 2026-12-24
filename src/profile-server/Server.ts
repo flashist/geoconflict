@@ -13,14 +13,10 @@
 import * as dotenv from "dotenv";
 import http from "http";
 import { buildInfo } from "./BuildInfo";
-import {
-  CONSUME_PERMANENT_PURCHASES,
-  consumePermanentBootLine,
-} from "./ConsumePermanentSetting";
+import { permanentPurchasePolicyBootLine } from "./ConsumePermanentSetting";
 import { createPool } from "./Db";
 import { InboxRepository } from "./InboxRepository";
 import { logger } from "./Logger";
-import { parseLoginCreateEnabled } from "./LoginCreationSwitch";
 import { NameChangeRepository } from "./NameChangeRepository";
 import { PaymentsRepository } from "./PaymentsRepository";
 import { PlayerIdentityRepository } from "./PlayerIdentityRepository";
@@ -48,18 +44,7 @@ log.info(
 
 const pool = createPool();
 
-// ── Monitoring + the creation switch (task 0274, S5) ─────────────────────────
-// The switch is read BEFORE the app is built (it is a boot-time constant, not a
-// per-request lookup) and its effective state is logged and exported as a gauge —
-// a lever nobody can see the position of is not a lever. A LITERAL process.env
-// read, so the config-parity checker can see it.
-const loginCreateEnabled = parseLoginCreateEnabled(
-  process.env.PROFILE_LOGIN_CREATE_ENABLED,
-  log,
-);
-log.info(
-  `login creation ${loginCreateEnabled ? "ENABLED" : "PAUSED"} (PROFILE_LOGIN_CREATE_ENABLED)`,
-);
+log.info("POST /v1/login resolves or creates profiles");
 
 // Approximate player count from the planner's statistics: no count(*) on the box's
 // only database every export cycle. reltuples is -1 until the table is ANALYZEd,
@@ -76,7 +61,6 @@ try {
   metrics = startProfileTelemetry(log, {
     pool,
     countPlayersEstimate,
-    loginCreateEnabled,
     serviceVersion: buildInfo.version,
   });
 } catch (error) {
@@ -140,12 +124,7 @@ if (yandexPaymentsSecret.length === 0) {
     "YANDEX_PAYMENTS_SECRET is not set — payments endpoints disabled (503)",
   );
 }
-// Task 0506: a lever nobody can see the position of is not a lever.
-if (CONSUME_PERMANENT_PURCHASES) {
-  log.warn(consumePermanentBootLine(true));
-} else {
-  log.info(consumePermanentBootLine(false));
-}
+log.info(permanentPurchasePolicyBootLine);
 // Operator Telegram notifications for pending name-change requests (task 0067).
 // SAME bot, SAME chat, SAME proxy and SAME env var names as the game server's
 // feedback/subscribe sends (owner ruling (a): reuse the existing pipeline).
@@ -208,13 +187,11 @@ const app = createApp(
   {
     paymentsRepo: new PaymentsRepository(pool, inbox, undefined, metrics),
     yandexPaymentsSecret,
-    consumePermanent: CONSUME_PERMANENT_PURCHASES,
   },
   inbox,
   nameChange,
   { secret: sessionSecret },
   {
-    loginCreateEnabled,
     metrics,
     buildInfo,
     // Task 0325: the SAME Yandex per-game key signs player data as signs purchases,

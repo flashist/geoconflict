@@ -38,22 +38,21 @@ import {
   type CitizenshipGrantedMidSessionDetail,
 } from "../../src/client/CitizenshipRestartOffer";
 import { flashist_logEventAnalytics } from "../../src/client/flashist/FlashistFacade";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 import type { PaymentProductId } from "../../src/core/profile/PaymentsContract";
 
 const TEST_ITEM = "test_item" as unknown as PaymentProductId;
 
 const logEventAnalytics = flashist_logEventAnalytics as jest.Mock;
 
-function setup(options: { away?: boolean; surfacesEnabled?: boolean } = {}) {
+function setup(options: { away?: boolean } = {}) {
   const state = {
     away: options.away ?? false,
-    surfacesEnabled: options.surfacesEnabled ?? true,
   };
   const showPrompt = jest.fn();
   const reload = jest.fn();
   const offer = createCitizenshipRestartOffer({
     isAwayFromStartScreen: () => state.away,
-    isSurfacesEnabled: async () => state.surfacesEnabled,
     showPrompt,
     reload,
   });
@@ -82,6 +81,19 @@ describe("createCitizenshipRestartOffer", () => {
     state.away = false;
     offer.onBackOnStartScreen();
     expect(showPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an earlier account's pending restart even after returning to it", async () => {
+    updateYandexAccount("A");
+    const { state, offer, showPrompt, reload } = setup({ away: true });
+    await offer.onGranted();
+    updateYandexAccount("B");
+    updateYandexAccount("A");
+    state.away = false;
+    offer.onBackOnStartScreen();
+    expect(showPrompt).not.toHaveBeenCalled();
+    expect(offer.restart()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("a match starting drops the waiting popup: nothing shows afterwards", async () => {
@@ -114,20 +126,6 @@ describe("createCitizenshipRestartOffer", () => {
     offer.onBackOnStartScreen();
 
     expect(showPrompt).toHaveBeenCalledTimes(1);
-  });
-
-  it("kill switch off: never shown, not even later", async () => {
-    const { state, offer, showPrompt } = setup({
-      away: true,
-      surfacesEnabled: false,
-    });
-
-    await offer.onGranted();
-    state.away = false;
-    offer.onBackOnStartScreen();
-    await offer.onGranted();
-
-    expect(showPrompt).not.toHaveBeenCalled();
   });
 
   it("restart() logs Restart and reloads when no match is live", () => {

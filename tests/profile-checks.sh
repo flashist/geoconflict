@@ -412,7 +412,7 @@ reset_fixture; : > "$WORK/df.fail"; run_checks
 reset_fixture; echo 91 > "$WORK/disk.pct"; run_checks PROFILE_CHECKS_DISK_PATHS="/ /var/lib/docker"
 [ "$RC" -ne 0 ] && body | grep -q '/var/lib/docker is 91% full' && ok "every path in PROFILE_CHECKS_DISK_PATHS is checked" || no "second path not checked: $(body)"
 
-echo "=== C21: players growth (task 0274, check 10) — the switch's trigger, on the box ==="
+echo "=== C21: players growth (task 0274, check 10) — the daily growth backstop ==="
 # A1 pages from Uptrace; this is the backstop for the day Uptrace itself is down. It
 # compares against the PREVIOUS run's count, scaled to 24 h, so a 48-hour gap after a
 # missed cron does not read as double the growth.

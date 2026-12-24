@@ -12,14 +12,11 @@ jest.mock("../../src/core/configuration/ConfigLoader", () => ({
 
 const getYandexUniqueId = jest.fn();
 const isYandexAuthorized = jest.fn();
-const isCitizenshipSurfacesEnabled = jest.fn();
 jest.mock("../../src/client/flashist/FlashistFacade", () => ({
   FlashistFacade: {
     instance: {
       getYandexUniqueId: (...args: unknown[]) => getYandexUniqueId(...args),
       isYandexAuthorized: (...args: unknown[]) => isYandexAuthorized(...args),
-      isCitizenshipSurfacesEnabled: (...args: unknown[]) =>
-        isCitizenshipSurfacesEnabled(...args),
     },
   },
   flashist_logEventAnalytics: jest.fn(),
@@ -49,6 +46,7 @@ import {
   resetProfileSessionForTests,
 } from "../../src/client/ProfileSession";
 import { flashist_logEventAnalytics } from "../../src/client/flashist/FlashistFacade";
+import { updateYandexAccount } from "../../src/client/YandexAccount";
 import { getServerConfigFromClient } from "../../src/core/configuration/ConfigLoader";
 import {
   EXPECTED_BEARER,
@@ -110,7 +108,6 @@ describe("maybeClaimTenureGrant", () => {
     getServerConfig.mockResolvedValue({ profileApiUrl: () => API_BASE });
     getYandexUniqueId.mockResolvedValue("yandex-1");
     isYandexAuthorized.mockResolvedValue(true);
-    isCitizenshipSurfacesEnabled.mockResolvedValue(true);
     await primeProfileSession();
     logEvent.mockClear();
   });
@@ -120,13 +117,28 @@ describe("maybeClaimTenureGrant", () => {
   });
 
   describe("sends nothing", () => {
-    it("when the citizenship gate is off (verification 13)", async () => {
-      isCitizenshipSurfacesEnabled.mockResolvedValue(false);
+    it("does not send A's evidence when the account changes during config lookup", async () => {
       const fetchMock = stubFetch(200, {});
-      await expect(maybeClaimTenureGrant()).resolves.toEqual({
-        status: "skipped",
+      getServerConfig.mockImplementationOnce(async () => {
+        getYandexUniqueId.mockResolvedValue("B");
+        updateYandexAccount("B");
+        return { profileApiUrl: () => API_BASE };
       });
+      await expect(maybeClaimTenureGrant()).resolves.toEqual({ status: "skipped" });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(tenureEvents()).toEqual([]);
+    });
+
+    it("ignores a granted body decoded after an account switch", async () => {
+      const fetchMock = stubFetch(200, {});
+      fetchMock.mockResolvedValueOnce({
+        status: 200,
+        json: async () => {
+          updateYandexAccount("other");
+          return { status: "granted", xpAwarded: 5, xp: 5 };
+        },
+      });
+      await expect(maybeClaimTenureGrant()).resolves.toEqual({ status: "skipped" });
       expect(tenureEvents()).toEqual([]);
     });
 
@@ -139,6 +151,37 @@ describe("maybeClaimTenureGrant", () => {
       });
       expect(fetchMock).not.toHaveBeenCalled();
       expect(tenureEvents()).toEqual([]);
+    });
+
+    it("allows one concurrent claim after a guest becomes authorized", async () => {
+      resetProfileSessionForTests();
+      isYandexAuthorized.mockResolvedValue(false);
+      await expect(maybeClaimTenureGrant()).resolves.toEqual({
+        status: "skipped",
+      });
+      isYandexAuthorized.mockResolvedValue(true);
+      const fetchMock = stubFetch(200, {
+        status: "granted",
+        xpAwarded: 5,
+        xp: 5,
+      });
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => loginResponseBody(),
+      });
+      const results = await Promise.all([
+        maybeClaimTenureGrant(),
+        maybeClaimTenureGrant(),
+      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([
+        "granted",
+        "skipped",
+      ]);
+      expect(
+        fetchMock.mock.calls.filter(([url]) => url === CLAIM_URL),
+      ).toHaveLength(1);
+      expect(tenureEvents()).toEqual([[CLAIMED, 5]]);
     });
 
     it("when the login failed this load", async () => {
