@@ -37,3 +37,11 @@ The 2026-12-19 plan above remains the historical approved implementation. Mark c
 ### Implementation detail
 
 Use existing Yandex experiment flag retrieval/client feature marker, exact `enabled` value and fail-closed default without the generic dev bypass. Add the remote condition to the existing `canShowPatternOffers()` and preserve price/catalog, SDK/citizenship checks. Enable only three already approved shared `saleEnabled` / paid pattern access entries, reuse verified ownership and signed reconciliation. Guard every actual new purchase entry including late login/resume/stale CTA and intent/payment check; existing authorized in-flight payment/recovery and verified owned pattern use remain independent of the purchase UI gate. Keep the default and three free designs available. UI flag is an exposure control, and server-global sale settings allow otherwise eligible direct API intent attempts under existing signed-payment/verified authorization; Mark selected UI-controlled rollout rather than a new server allowlist. Test official marker/flag missing/invalid/failure/disabled/enabled, no dev bypass, exact item, owned/withdrawn/recovery, citizenship/ad behavior, current complete unit suite, isolated production bundle and browser role/cohort smoke, targeted PostgreSQL if available, and independent review. No production deployment or dashboard action. Revalidate relevant changes under 0532 before public release; 0527 observation continues through its separate scope.
+
+## 2026-12-25 MSK — Mark’s decision via Lead
+
+«Сделай так, чтобы этот флаг скрывал и этот квадрат тоже: territory_patterns_purchase_ui».
+
+The local implementation hides the square preview and the entire home-screen picker, including free and owned choices, until the Yandex SDK is ready with a player object and returns exactly `enabled`. In v27, `tester=1` marks the test browser across accounts. The default is `disabled`. With any other value, unavailable SDK or flags, an error or degraded SDK, the picker stays hidden even after returning from a match.
+
+The saved choice persists. The game still applies it when access permits and restores purchases under the existing rules. See [verification step 10](../0555-verify-combined-release-and-retire-yandex-flags/brief.md#verification-steps).

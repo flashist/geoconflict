@@ -44,8 +44,8 @@ export const experiments = {
   // Исключение: ProductClientConfig.canShowPatternOffers читает текущие
   // флаги синхронно даже в dev, без запроса. До загрузки, при сбое, неверном
   // типе или несовпадении → false. Нужны также YaGames и отсутствие деградации.
-  // TerritoryPatternsModal проверяет при рендере, getProductCatalogPrice при чтении
-  // цены узора. Выбор уже доступного узора обходится без этой проверки.
+  // Флаг скрывает вход в выбор узоров и платные предложения в модалке.
+  // Применение сохранённого доступного узора от флага не зависит.
   TERRITORY_PATTERNS_PURCHASE_UI_FLAG_NAME: "territory_patterns_purchase_ui",
   TERRITORY_PATTERNS_PURCHASE_UI_ENABLED_VALUE: enabledValue,
 

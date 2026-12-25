@@ -3,7 +3,11 @@
  */
 import fs from "fs";
 import path from "path";
+import { bindPatternPickerVisibility } from "../../src/client/ProductClientConfig";
 import { setStartScreenControlsHidden } from "../../src/client/StartScreenControls";
+import { FlashistFacade } from "../../src/client/flashist/FlashistFacade";
+
+jest.mock("gameanalytics");
 
 const client = path.resolve(__dirname, "../../src/client");
 const resources = path.resolve(__dirname, "../../resources");
@@ -16,24 +20,41 @@ function template(name: string): Document {
 }
 
 describe("territory pattern picker entry points", () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it.each(["index.html", "yandex-games_iframe.html"])(
-    "%s exposes a single picker button in a visible row",
+    "%s hides the whole picker before boot and respects the gate on return",
     (name) => {
       const page = template(name);
       const buttons = page.querySelectorAll(
         "#territory-patterns-input-preview-button",
       );
       expect(buttons).toHaveLength(1);
-      const picker = buttons[0].closest("territory-patterns-modal");
-      expect(picker).not.toBeNull();
+      const picker = page.getElementById("territory-patterns-picker")!;
+      expect(buttons[0].closest("territory-patterns-modal")).toBe(picker);
+      expect(picker.hidden).toBe(true);
       expect(picker?.closest(".container__row")).not.toBeNull();
       expect(picker?.closest("[style*='display: none']")).toBeNull();
       expect(picker?.closest(".hidden, .flashist-hide")).toBeNull();
       expect(page.getElementById("license-credits")).not.toBeNull();
-      setStartScreenControlsHidden(true, page);
-      expect(picker?.classList.contains("hidden")).toBe(true);
-      setStartScreenControlsHidden(false, page);
-      expect(picker?.classList.contains("hidden")).toBe(false);
+      const facade = Object.assign(Object.create(FlashistFacade.prototype), {
+        yaGamesAvailable: true,
+        yandexSdkPlayerObject: { isAuthorized: () => false },
+      });
+      jest.spyOn(FlashistFacade, "instance", "get").mockReturnValue(facade);
+      for (const value of [undefined, "disabled", "enabled"]) {
+        facade.yandexExperimentFlags = { territory_patterns_purchase_ui: value };
+        bindPatternPickerVisibility(picker);
+        expect(picker.hidden).toBe(value !== "enabled");
+        setStartScreenControlsHidden(true, page);
+        expect(picker.classList.contains("hidden")).toBe(true);
+        setStartScreenControlsHidden(false, page);
+        expect(picker.classList.contains("hidden")).toBe(false);
+        expect(picker.hidden).toBe(value !== "enabled");
+      }
+      facade.yaGamesAvailable = false;
+      bindPatternPickerVisibility(picker);
+      expect(picker.hidden).toBe(true);
     },
   );
 

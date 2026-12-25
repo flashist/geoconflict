@@ -14,6 +14,8 @@ import {
   AFTER_MATCH_EXIT_KEY,
 } from "../../src/client/PlatformDegradedAnalytics";
 import { SDK_LOADER_SCRIPT_ID } from "../../src/client/SdkLoaderRetry";
+import { bindPatternPickerVisibility } from "../../src/client/ProductClientConfig";
+import { setStartScreenControlsHidden } from "../../src/client/StartScreenControls";
 
 jest.mock("gameanalytics");
 
@@ -41,6 +43,13 @@ type Internals = {
 // Omit drops the class's private members, which would otherwise collapse the
 // intersection with these test-only views of them to `never`.
 type TestFacade = Omit<FlashistFacade, keyof Internals> & Internals;
+
+function bindPicker(facade: TestFacade, picker: HTMLElement): void {
+  jest
+    .spyOn(FlashistFacade, "instance", "get")
+    .mockReturnValue(facade as unknown as FlashistFacade);
+  bindPatternPickerVisibility(picker);
+}
 
 const guestPlayer = { isAuthorized: () => false };
 const FLAGS = { vk_link: "enabled" };
@@ -243,6 +252,37 @@ describe("Session:PlatformDegraded:{Cause} — the check at the game-init gate",
       await check;
 
       expect(degradedCalls()).toHaveLength(0);
+    });
+
+    it("keeps the picker hidden when the flag request fails", async () => {
+      const slow = slowFlagsFacade();
+      const picker = document.createElement("territory-patterns-modal");
+      bindPicker(slow.facade, picker);
+      const check = slow.facade.logPlatformDegradedEvent();
+      await flush();
+      slow.reject(new Error("offline"));
+      await check;
+      expect(picker.hidden).toBe(true);
+      expect(slow.getFlags).toHaveBeenCalledTimes(1);
+    });
+
+    it("applies late flags without revealing the picker during a match", async () => {
+      const slow = slowFlagsFacade();
+      const page = document.implementation.createHTMLDocument();
+      const picker = page.createElement("territory-patterns-modal");
+      picker.id = "territory-patterns-picker";
+      page.body.append(picker);
+      const check = slow.facade.logPlatformDegradedEvent();
+      await flush();
+      bindPicker(slow.facade, picker);
+      expect(picker.hidden).toBe(true);
+      setStartScreenControlsHidden(true, page);
+      slow.resolve({ territory_patterns_purchase_ui: "enabled" });
+      await check;
+      expect(picker.classList.contains("hidden")).toBe(true);
+      setStartScreenControlsHidden(false, page);
+      expect(picker.hidden).toBe(false);
+      expect(slow.getFlags).toHaveBeenCalledTimes(1);
     });
 
     it("ignores a purchase flag arriving after the request timeout", async () => {
@@ -652,6 +692,35 @@ describe("Session:PlatformRecovered — flags arriving late", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+  });
+
+  it("waits for the player after late SDK flags enable the picker", async () => {
+    const facade = degradedBootFacade({
+      playerInitResultPromise: Promise.resolve(),
+    });
+    const picker = document.createElement("territory-patterns-modal");
+    bindPicker(facade, picker);
+    expect(picker.hidden).toBe(true);
+    const getFlags = jest.fn().mockResolvedValue({
+      territory_patterns_purchase_ui: "enabled",
+    });
+    let resolvePlayer!: (player: typeof guestPlayer) => void;
+    const getPlayer = jest.fn(
+      () =>
+        new Promise<typeof guestPlayer>((resolve) => {
+          resolvePlayer = resolve;
+        }),
+    );
+    win.flashist_sdkScriptReadyPromise = Promise.resolve();
+    win.YaGames = { init: jest.fn().mockResolvedValue({ getFlags, getPlayer }) };
+    await facade.yandexSdkInit();
+    await flush();
+    expect(facade.isTerritoryPatternsPurchaseUiEnabledSync()).toBe(true);
+    expect(picker.hidden).toBe(true);
+    resolvePlayer(guestPlayer);
+    await flush();
+    expect(picker.hidden).toBe(false);
+    expect(getFlags).toHaveBeenCalledTimes(1);
   });
 
   it("fires once, after a degraded-without-flags check plus late flags", async () => {

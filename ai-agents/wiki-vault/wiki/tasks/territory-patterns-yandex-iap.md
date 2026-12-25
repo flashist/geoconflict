@@ -20,11 +20,12 @@ Activate the owner-approved paid patterns `diagonal`, `mountain_ridge`, `circuit
 - Local attribution and packaged LICENSE checks passed. Verify release compliance with the applicable CC BY-SA notices, attribution, change information, ShareAlike and preservation of licensed rights. Investigate actual new rights claims; only owner-approved original replacements where needed.
 - Owner reports adding all three catalog products and having two existing test accounts. Actual SDK/catalog confirmation of exact IDs/descriptions, price/currency, approval and availability remains pending. Real Yandex test buy and actual pattern use visible to peers, same verified account on another device without repurchase, denial for other/unverified account, cancellation/failure, recovery/idempotence and verified owner-only entitlement list. Verify ad behavior and item analytics (new grant vs recovery). Record B4 migration/grant/privacy evidence and residual 0497 concern before public activation.
 
+**25.12.2026 МСК · Решение Марка через Lead.** В локальной версии `territory_patterns_purchase_ui` открывает весь выбор узоров на главном экране, включая белый квадрат предпросмотра, бесплатные и уже купленные узоры. Нужны точное `enabled` и готовый SDK Яндекса с объектом игрока, в том числе гостя. Иначе весь выбор скрыт даже в dev. Сохранённый узор применяется при наличии прав, покупки восстанавливаются. Это заменяет правило от 23 декабря, когда флаг скрывал только предложения покупки. В v27 для браузера с `tester=1` ожидается `enabled`, для остальных — `disabled`. Смена аккаунта сохраняет маркер. Проверить фактический ответ SDK и видимость при запуске и после матча по шагу 10 [[tasks/verify-combined-release-and-retire-yandex-flags]]. Источники — `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md` и `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/plan.md`, решение от 25 декабря.
 ## Outcome
 
 **24.12.2026 · Общий выпуск.** [[tasks/verify-combined-release-and-retire-yandex-flags]] собирает свидетельства 0529 и повторную проверку на новой версии. 0529 сохраняет отдельные критерии покупки и применения. Снимок v27 требует сверки с опубликованными правилами и ответами SDK. Выпуск не подтверждён.
 
-**2026-12-24 MSK — current checkpoint.** The console step in the earlier status line is complete. The 0547 report under `## Границы сверки` records v27 with `territory_patterns_purchase_ui` set to `disabled` by default and `enabled` for `tester=1`. Publication and SDK delivery are unverified. P7 remains blocked pending the final 0527 assessment, authorized release and purchaser verification.
+**2026-12-24 MSK — v27 configuration.** The console step in the earlier status line is complete. The 0547 report under `## Границы сверки` records v27 with `territory_patterns_purchase_ui` set to `disabled` by default and `enabled` for `tester=1`. Publication and SDK delivery are unverified. P7 remains blocked pending the final 0527 assessment, authorized release and purchaser verification.
 
 **2026-12-23 MSK — local rollout amendment complete; 0529 remains Blocked.** Owner selected «Да, реализовать по этому плану». The owner reports completing catalog entry and having two test accounts; console contents, approval, availability and SDK prices have no independent verification. Current shared switches are enabled locally and new offers default hidden through the runtime flag.
 
@@ -53,6 +54,8 @@ Owner selected «Да, принять локальную реализацию и
 Source anchors: `brief.md` — `2026-12-19 MSK — local implementation complete`, `Owner ruling — pre-release verification gate`, `Owner ruling — bounded local verification`, `What to build`, `Verification steps`, `Notes`; `ai-agents/sprints/sprint-11.md` — `Addendum — 0529 local implementation complete`. Sibling context: `worklog.md` — `Server/shared Build worker — interface coordination`, `Final combined verification after R1–R6`, `Final post-R7 production/browser verification`; `review.md` — `Round 3 — R7 closure`, `Coder response`.
 
 ## Related
+
+- [[tasks/centralize-game-feature-flags]] — 0548, чтение флага.
 
 - [[tasks/territory-patterns]]
 - [[tasks/territory-patterns-pre-release-verification]]

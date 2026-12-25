@@ -5345,3 +5345,11 @@ bidirectional ([[tasks/profile-identity-s1-database-rekeying]],
 - Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-11]].
 - Ingested: `ai-agents/sprints/backlog.md` → updated [[wiki/decisions/sprint-backlog]].
 - 0531 — перенос в Sprint 11 P17, Backlog по решению Марка через Lead. Обновлён index.md.
+
+## 2026-12-25 — Ingest · 0529, видимость выбора узоров и проверка
+- Ingested: `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/brief.md` → updated [[wiki/tasks/territory-patterns-yandex-iap]], [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]], [[wiki/systems/shared-purchase-flow]].
+- Ingested: `ai-agents/tasks/backlog/0529-enable-yandex-iap-for-territory-patterns/plan.md` → updated [[wiki/tasks/territory-patterns-yandex-iap]], [[wiki/systems/shared-purchase-flow]].
+- Ingested: `ai-agents/tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md` → updated [[wiki/tasks/verify-combined-release-and-retire-yandex-flags]], [[wiki/decisions/sprint-11]].
+- Ingested: `ai-agents/tasks/done/0547-review-feature-flags-and-game-defaults/report.md` → updated [[wiki/tasks/review-feature-flags-and-game-defaults]].
+- Ingested: `ai-agents/tasks/done/0548-centralize-game-feature-flags/worklog.md` → updated [[wiki/tasks/centralize-game-feature-flags]].
+- Ingested: `ai-agents/sprints/sprint-11.md` → updated [[wiki/decisions/sprint-11]].

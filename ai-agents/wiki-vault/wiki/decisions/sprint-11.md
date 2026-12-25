@@ -18,7 +18,7 @@ The owner approved the first two placements below. Source — `ai-agents/sprints
 | `0009` · P4 | Done (agent-closed — not owner-verified) | Local findings accepted by Q4; current runtime, legacy traffic/egress and recipient geography UNKNOWN. No current production proof or additional residual gate. See [[tasks/upstream-api-and-pattern-entitlements]]. |
 | `0008` · P5 | Done (agent-closed — not owner-verified) | Owner-approved local fail-closed implementation, 15 s grace / 5 s retry / 3 s timeout, default until valid catalogue, last-good retention and per-worker logging. Review Ready to merge, zero defects; no production deployment or validation. [[tasks/privilege-refresher-fail-closed-migration]]. |
 | `0011` · P6 | Done (agent-closed — not owner-verified) | Owner-approved local picker/preview/rendering, trusted selection, license/credits, EN/RU notice and legacy gutter decoupling; three free rules enabled and three paid candidates disabled at 0011 completion. [[tasks/territory-patterns]]. |
-| `0529` · P7 | 🚧 Blocked — runtime purchase UI gate implemented, tester flag confirmed in v27, awaiting 0527 assessment, authorized combined release and renewed verification on the new version | Three durable products at 499 Yan each; shared paid sale/access switches enabled locally, runtime purchase offers default off. Owner reports catalog entries and two existing test accounts; SDK/catalog confirmation pending. Round 4 closed-out. Сверить опубликованные правила и ответы SDK обеим группам с v27. [[tasks/territory-patterns-yandex-iap]]. |
+| `0529` · P7 | 🚧 Blocked — whole picker gate implemented locally, tester flag confirmed in v27, awaiting 0527 assessment, authorized combined release and renewed verification on the new version | Three durable products at 499 Yan each; shared paid sale/access switches enabled locally, picker including the white square hidden by default. Owner reports catalog entries and two existing test accounts; SDK/catalog confirmation pending. Round 4 closed-out. Сверить опубликованные правила и ответы SDK обеим группам с v27. [[tasks/territory-patterns-yandex-iap]]. |
 | `0530` · P8 | Done (agent-closed — not owner-verified) | Owner-approved local trusted Profile exact-pattern admission, minimal private backend decision; fallback preserves play. Round 3 Ready to merge, R1–R3 resolved. Six candidates disabled at 0530 completion. No production proof, build or deploy. [[tasks/multiplayer-pattern-ownership]]. |
 | `0532` · P9 | Done (agent-closed — not owner-verified) | Full unit suite and two local matches passed on the reviewed candidate. Owner accepted the Mac substitute and transient paint differences. Relevant 23 December amendment revalidation passed within 0529; prior residuals carry forward. [[tasks/territory-patterns-pre-release-verification]]. |
 
@@ -69,12 +69,16 @@ See `ai-agents/sprints/sprint-11.md` under `Addendum — 0532 verification compl
 
 **24.12.2026 МСК.** Марк через Lead перенёс [[tasks/investigate-in-match-display-name-stop-list]] (0531) с доски Backlog в Sprint 11 P17. Статус Backlog до согласования плана. Исследование отдельно от выпуска, без зависимостей и блокировок. Источник — `ai-agents/sprints/sprint-11.md`, `Addendum — 0531 moved from Backlog`.
 
+**25.12.2026 МСК · P7.** В локальной версии `territory_patterns_purchase_ui` открывает весь выбор узоров на главном экране, включая белый квадрат предпросмотра, бесплатные и уже купленные узоры. Нужны точное `enabled` и готовый SDK Яндекса с объектом игрока, в том числе гостя. Иначе весь выбор скрыт даже в dev. Сохранённый узор применяется при наличии прав, покупки восстанавливаются. После отдельно разрешённого выпуска проверить обе группы v27 при запуске и после матча по шагу 10 [[tasks/verify-combined-release-and-retire-yandex-flags]]. Источники — `ai-agents/sprints/sprint-11.md` и `ai-agents/tasks/backlog/0555-verify-combined-release-and-retire-yandex-flags/brief.md`.
+
 ## Consequences
 The earliest final assessment is 26 December 2026 at 00:00 UTC (03:00 MSK). These board updates report work in progress and contain no observation results, full-day aggregates or PASS. The transfer keeps the existing dates. It grants no extension or waiver. P1 records insertion order and the board still flags its merit ranking for owner confirmation.
 
 **19 December — original placement.** `0528` was in Backlog at P3 by insertion order. The board recommended placing it directly after `0527`, pending owner confirmation. Waiting preserves the weekly observation. `0497` remains blocked on verification.
 
 ## Related
+
+- [[tasks/territory-patterns-yandex-iap]] — 0529, видимость выбора узоров.
 
 - [[tasks/investigate-in-match-display-name-stop-list]] — 0531 → Sprint 11 P17, Backlog до согласования плана (24.12.2026 МСК).
 

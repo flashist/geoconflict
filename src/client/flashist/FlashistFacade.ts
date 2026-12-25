@@ -1730,6 +1730,14 @@ export class FlashistFacade {
   protected yandexInitExperimentsPromise: Promise<any>;
   protected yandexExperimentFlags: any;
 
+  // Flags and player data can arrive independently after the boot deadline.
+  private onYandexStateChanged?: () => void;
+
+  public watchYandexState(update: () => void): void {
+    this.onYandexStateChanged = update;
+    update();
+  }
+
   protected async loadExperimentFlags(): Promise<void> {
     await this.yandexInitPromise;
 
@@ -1775,6 +1783,7 @@ export class FlashistFacade {
     }
 
     this.yandexExperimentFlags = experiments;
+    this.onYandexStateChanged?.();
   }
 
   protected logExperimentEvents(): void {
@@ -1859,7 +1868,7 @@ export class FlashistFacade {
   }
 
   public isTerritoryPatternsPurchaseUiEnabledSync(): boolean {
-    // Paid offers require the actual remote flag even in dev.
+    // The picker and paid offers require the actual remote flag even in dev.
     return (
       this.yandexExperimentFlags?.[
         flashistConstants.experiments.TERRITORY_PATTERNS_PURCHASE_UI_FLAG_NAME
@@ -2406,6 +2415,7 @@ export class FlashistFacade {
     this.sdkPlayer = player;
     updateYandexAccount(this.currentYandexAccountId());
     if (owner !== accountGeneration()) this.signedPlayerPrefetch = undefined;
+    this.onYandexStateChanged?.();
   }
   protected async initPlayer(): Promise<void> {
     await this.yandexInitPromise;

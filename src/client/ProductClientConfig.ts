@@ -228,6 +228,13 @@ export function canShowPatternOffers(): boolean {
   );
 }
 
+export function bindPatternPickerVisibility(picker: HTMLElement): void {
+  // Match transitions toggle the hidden class independently of this gate.
+  FlashistFacade.instance.watchYandexState(() => {
+    picker.hidden = !canShowPatternOffers();
+  });
+}
+
 export function getProductCatalogPrice(
   productId: PaymentProductId,
 ): string | null {

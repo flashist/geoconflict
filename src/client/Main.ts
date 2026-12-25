@@ -74,6 +74,7 @@ import { PrivateLobbyAccess } from "./PrivateLobbyAccess";
 import { reconcilePurchasesNow } from "./PaymentsReconciliation";
 import {
   getProductCatalogPrice,
+  bindPatternPickerVisibility,
   getProductClientConfig,
 } from "./ProductClientConfig";
 import { runProductPurchase } from "./ProductPurchase";
@@ -512,6 +513,7 @@ class Client {
     }
     this.patternsModal.previewButton = patternButton;
     this.patternsModal.refresh();
+    bindPatternPickerVisibility(this.patternsModal);
     patternButton.addEventListener("click", () => {
       this.patternsModal.open();
     });
